@@ -1714,6 +1714,7 @@ window.LoroI18n = (() => {
     'press the button, look for': 'pulsa el botón, busca',
     'press the button and turn on': 'pulsa el botón y activa',
     'Checking what you have installed…': 'Comprobando qué tienes instalado…',
+    'Loro is not answering. It may have been closed: open it again (Loro Setup) and reload this page.': 'Loro no responde. Puede que se haya cerrado: ábrelo de nuevo (Loro Setup) y recarga esta página.',
     'You have not added a folder yet.': 'Todavía no has añadido ninguna carpeta.',
     'Easiest': 'Más fácil',
     'Connecting from outside with Tailscale (recommended)': 'Cómo conectarte desde fuera con Tailscale (recomendado)',

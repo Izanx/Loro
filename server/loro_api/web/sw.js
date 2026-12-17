@@ -1,4 +1,4 @@
-const CACHE_NAME = 'loro-shell-v6';
+const CACHE_NAME = 'loro-shell-v7';
 const SHELL_URLS = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/static/api.js', '/static/ws.js'];
 
 self.addEventListener('install', (event) => {

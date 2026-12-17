@@ -44,7 +44,7 @@ def repository_help(repository: str, kind: str, system: str) -> list[Step]:
         return [
             step(i18n.t("Access works, but there are no versions. They are published with tags in the repository:")),
             step("Servidor", "git tag server-v2.0.0 && git push origin server-v2.0.0"),
-            step(i18n.t("Android app"), "git tag app-v0.8.0 && git push origin app-v0.8.0"),
+            step(i18n.t("Android app"), "git tag app-v0.8.1 && git push origin app-v0.8.0"),
         ]
     if kind in ("missing", "invalid"):
         return [

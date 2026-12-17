@@ -11,7 +11,9 @@ window.LoroEngines = (() => {
   let onChange = () => {};
 
   async function api(path, options = {}) {
-    const res = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...options });
+    let res;
+    try { res = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...options }); }
+    catch (_) { throw new Error(LoroI18n.t('Loro is not answering. It may have been closed: open it again (Loro Setup) and reload this page.')); }  // the server is not there (closed): not a bare «Failed to fetch»
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.detail || `Error ${res.status}`);
     return data;
