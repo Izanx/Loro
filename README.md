@@ -298,3 +298,7 @@ Questions, ideas and show-and-tell go to the [Discussions](../../discussions); b
 ## License
 
 MIT License, see [LICENSE](LICENSE).
+
+---
+
+<sub>Loro is an open-source remote control for Claude Code, Codex CLI, Antigravity (agy) and OpenCode: use your coding agents from your phone (Android app or mobile web) or any browser, self-hosted on Windows, macOS and Linux, with a multi-agent orchestrator, MCP tools and voice input.</sub>

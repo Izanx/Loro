@@ -268,3 +268,7 @@ Las preguntas, las ideas y lo que quieras enseñar van a las [Discusiones](../..
 ## Licencia
 
 Licencia MIT, ver [LICENSE](LICENSE).
+
+---
+
+<sub>Loro es un control remoto de código abierto para Claude Code, Codex CLI, Antigravity (agy) y OpenCode: usa tus agentes de programación desde el móvil (app Android o web móvil) o desde cualquier navegador, autoalojado en Windows, macOS y Linux, con orquestador multiagente, herramientas MCP y dictado por voz.</sub>
