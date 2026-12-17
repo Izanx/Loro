@@ -184,21 +184,40 @@ function Install-Loro {
     $python = $null
     if ($pythonPath) { $python = Test-Python $pythonPath @() }
     else {
+        # A Python installed a minute ago (winget, python.org) is not on the PATH of this window yet: read the PATH again from Windows.
+        $freshPath = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+        foreach ($dir in ($freshPath -split ';')) {
+            if ($dir -and -not (($env:Path -split ';') -contains $dir)) { $env:Path = $env:Path + ';' + $dir }
+        }
         foreach ($candidate in @(@('py', '-3.13'), @('py', '-3.12'), @('py', '-3.11'), @('python'), @('python3'))) {
             if (-not (Get-Command $candidate[0] -ErrorAction SilentlyContinue)) { continue }
             $prefix = @(); if ($candidate.Count -gt 1) { $prefix = @($candidate[1]) }
             $python = Test-Python $candidate[0] $prefix
             if ($python) { break }
         }
+        # Still nothing: look in the places where the Windows installers put Python, whatever the PATH says.
+        if (-not $python) {
+            $roots = @((Join-Path $env:LOCALAPPDATA 'Programs\Python'), $env:ProgramFiles, ${env:ProgramFiles(x86)}, 'C:\')
+            foreach ($root in $roots) {
+                if (-not $root -or -not (Test-Path $root)) { continue }
+                $folders = Get-ChildItem -Path $root -Directory -Filter 'Python3*' -ErrorAction SilentlyContinue | Sort-Object Name -Descending
+                foreach ($folder in $folders) {
+                    $exe = Join-Path $folder.FullName 'python.exe'
+                    if (Test-Path $exe) { $python = Test-Python $exe @() }
+                    if ($python) { break }
+                }
+                if ($python) { break }
+            }
+        }
     }
     if (-not $python) {
         Write-Fail (T 'Python 3.11 or newer was not found.' 'No se ha encontrado Python 3.11 o m\u00e1s reciente.')
         Write-Host ('    ' + (T 'Install it with winget:' 'Inst\u00e1lalo con winget:') + '  winget install -e --id Python.Python.3.12')
         Write-Host ('    ' + (T 'or download it from' 'o desc\u00e1rgalo de') + ' https://www.python.org/downloads/')
-        Write-Host ('    ' + (T 'Then open a new terminal and run this installer again.' 'Despu\u00e9s abre una terminal nueva y vuelve a ejecutar este instalador.'))
+        Write-Host ('    ' + (T 'Then close this window, open a new one and run this installer again.' 'Despu\u00e9s cierra esta ventana, abre una nueva y vuelve a ejecutar este instalador.'))
         return
     }
-    $pyVersion = (& $python -c 'import sys; print("%d.%d.%d" % sys.version_info[:3])')
+    $pyVersion = (& $python -c "import sys; print('.'.join(str(n) for n in sys.version_info[:3]))")
     Write-Ok "Python $pyVersion  $python"
 
     # ------------------------------------------------------------ where Loro comes from

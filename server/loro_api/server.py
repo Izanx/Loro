@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import mimetypes
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -160,6 +161,19 @@ from .turn_knowledge import TurnKnowledge
 from .turn_pipeline import TurnPipeline
 from .usage_service import UsageService
 
+
+def register_static_types() -> None:
+    """The browser refuses a script served as text/plain (the server sends `nosniff`), and Python takes the type of a
+    file from the Windows registry, where some programs leave `.js` as text/plain. Say the types we serve ourselves."""
+    for extension, kind in (
+        (".js", "text/javascript"), (".mjs", "text/javascript"), (".css", "text/css"), (".html", "text/html"),
+        (".json", "application/json"), (".svg", "image/svg+xml"), (".webmanifest", "application/manifest+json"),
+        (".woff2", "font/woff2"), (".ttf", "font/ttf"), (".png", "image/png"), (".jpg", "image/jpeg"),
+    ):
+        mimetypes.add_type(kind, extension)
+
+
+register_static_types()
 
 def create_app(
     cfg_mgr: ConfigManager | None = None,

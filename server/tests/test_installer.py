@@ -41,6 +41,11 @@ class InstallerFilesTests(unittest.TestCase):
         """Windows PowerShell reads a file without a BOM as ANSI: accents are `\\u` escapes instead."""
         (ROOT / "install.ps1").read_bytes().decode("ascii")
 
+    def test_python_snippets_do_not_carry_double_quotes_inside_single_quotes(self) -> None:
+        """Windows PowerShell 5.1 drops the double quotes of an argument passed to a program: `-c 'print("%d")'` breaks."""
+        text = (ROOT / "install.ps1").read_text(encoding="ascii")
+        self.assertEqual(re.findall(r"-c '[^'\n]*\"[^'\n]*'", text), [])
+
     def test_the_shell_script_parses_and_answers_help(self) -> None:
         script = str(ROOT / "install.sh")
         self.assertEqual(subprocess.run(["sh", "-n", script], capture_output=True).returncode, 0)
