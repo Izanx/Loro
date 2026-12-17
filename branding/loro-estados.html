@@ -1,0 +1,510 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Loro · estados</title>
+<style>
+body { margin: 0; font-family: system-ui, sans-serif; background: #11161d; color: #e6e9ee; padding: 20px; }
+h1 { font-size: 20px; margin: 0 0 4px; } p.lead { margin: 0 0 18px; color: #9aa7b6; font-size: 14px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.card { margin: 0; background: #1b222c; border: 1px solid #2a3340; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.bird svg { width: 100%; height: auto; display: block; }
+figcaption b { display: block; font-size: 15px; } figcaption span { font-size: 12.5px; color: #9aa7b6; }
+.sil { background: #fff; color: #11161d; } .sil figcaption span { color: #4b5563; }
+.row { display: flex; align-items: flex-end; gap: 18px; padding: 8px; }
+h2 { font-size: 16px; margin: 26px 0 10px; }
+
+.loro { overflow: visible; }
+.loro .all, .loro .eyes, .loro .eyes rect, .loro .crest path, .loro .beak-lower, .loro .beak-top, .loro .x, .loro .x * { transform-box: view-box; }
+.loro .all { transform-origin: 256px 380px; }
+.loro .eyes rect { transform-box: fill-box; transform-origin: center; }
+.loro .crest path { transform-origin: 256px 184px; }
+.loro .beak-lower { transform-box: fill-box; transform-origin: 50% 0%; }
+.loro .beak-top { transform-origin: 256px 258px; }
+
+/* parado */
+.s-idle .all { animation: breathe 4s ease-in-out infinite; }
+.s-idle .eyes rect { animation: blink 4.2s infinite; }
+.s-idle .eyes { animation: look 7s ease-in-out infinite; }
+.s-idle .crest path { animation: sway 3.4s ease-in-out infinite; }
+/* trabajando */
+.s-working .all { animation: bob 1.3s ease-in-out infinite; }
+.s-working .crest path { animation: fan 1.3s ease-in-out infinite; }
+.s-working .eyes { animation: scan 1.6s ease-in-out infinite; }
+.s-working .eyes rect { animation: blink 3s infinite; }
+.s-working .gear { animation: spin 2.4s linear infinite; transform-origin: 0 0; }
+/* pensando */
+.s-thinking .eyes { animation: lookup 3.2s ease-in-out infinite; }
+.s-thinking .all { animation: ponder 3.2s ease-in-out infinite; }
+.s-thinking .dots circle { animation: dot 1.5s ease-in-out infinite both; }
+.s-thinking .dots circle:nth-child(2) { animation-delay: .25s; }
+.s-thinking .dots circle:nth-child(3) { animation-delay: .5s; }
+/* esperando */
+.s-waiting .eyes rect { animation: slowblink 3.6s infinite; }
+.s-waiting .all { animation: rock 3.6s ease-in-out infinite; }
+.s-waiting .crest path { animation: sway 3.6s ease-in-out infinite; }
+.loro .x .hg { transform-box: fill-box; transform-origin: 50% 50%; }
+.s-waiting .hg { animation: hgflip 4s ease-in-out infinite; }
+.s-waiting .hg-top { animation: hgtop 4s ease-in infinite; }
+.s-waiting .hg-bot { animation: hgbot 4s ease-in infinite; }
+.s-waiting .hg-stream { animation: hgstream 4s linear infinite; }
+.loro .x .hg-stream { transform-box: fill-box; transform-origin: 50% 0; }
+/* duda */
+.s-doubt .all { animation: tiltq 2.8s ease-in-out infinite; }
+.s-doubt .eyes rect:first-child { animation: squint 2.8s ease-in-out infinite; }
+.s-doubt .crest path { animation: perk 2.8s ease-in-out infinite; }
+.s-doubt .ask { animation: pop 2.8s ease-in-out infinite; transform-origin: 120px 120px; }
+/* escuchando */
+.s-listening .all { animation: lean 2.6s ease-in-out infinite; }
+.s-listening .eyes { transform: translateX(-7px); }
+.s-listening .waves path { animation: wave 1.5s ease-out infinite both; }
+.s-listening .waves .w2 { animation-delay: .2s; }
+.s-listening .waves .w3 { animation-delay: .4s; }
+.s-listening .eyes rect { animation: blink 5s infinite; }
+/* hablando */
+.s-talking .beak-lower { animation: talk .3s ease-in-out infinite alternate; }
+.s-talking .beak-top { animation: talkup .3s ease-in-out infinite alternate; }
+.s-talking .all { animation: nod 1.2s ease-in-out infinite; }
+.s-talking .eyes rect { animation: blink 3.6s infinite; }
+/* terminado */
+.s-done .eyes rect { transform: translateY(6px) scaleY(.32); }
+.s-done .all { animation: hop 1.8s ease-in-out infinite; }
+.s-done .crest path { animation: fan 1.8s ease-in-out infinite; }
+.s-done .sparks path { animation: twinkle 1.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.s-done .sparks .s2 { animation-delay: .4s; }
+.s-done .sparks .s3 { animation-delay: .8s; }
+/* sin cuota / en pausa */
+.s-sleeping .eyes rect { transform: translateY(14px) scaleY(.12); }
+.s-sleeping .all { animation: breathe 5s ease-in-out infinite; }
+.s-sleeping .crest path { transform: rotate(10deg); }
+.s-sleeping .zz text { animation: zz 3s ease-in infinite both; }
+.s-sleeping .zz .z2 { animation-delay: 1s; }
+.s-sleeping .zz .z3 { animation-delay: 2s; }
+/* error */
+.s-error .eyes rect { fill: #F87171; }
+.s-error .all { animation: shake 2.2s ease-in-out infinite; }
+.s-error .bang { animation: pop 2.2s ease-in-out infinite; transform-origin: 120px 120px; }
+
+@keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+@keyframes slowblink { 0%, 80%, 100% { transform: scaleY(1); } 88% { transform: scaleY(.1); } }
+@keyframes look { 0%, 30%, 100% { transform: translateX(0); } 40%, 55% { transform: translateX(-8px); } 65%, 80% { transform: translateX(8px); } }
+@keyframes scan { 0%, 100% { transform: translateX(-7px); } 50% { transform: translateX(7px); } }
+@keyframes lookup { 0%, 100% { transform: translate(0, 0); } 30%, 70% { transform: translate(6px, -10px); } }
+@keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.018); } }
+@keyframes sway { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-4deg); } }
+@keyframes fan { 0%, 100% { transform: rotate(0deg) scale(1); } 50% { transform: rotate(7deg) scale(1.07); } }
+@keyframes perk { 0%, 20%, 100% { transform: rotate(0deg); } 30%, 80% { transform: rotate(9deg) scale(1.05); } }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+@keyframes hop { 0%, 60%, 100% { transform: translateY(0) scale(1); } 20% { transform: translateY(-22px) scale(1.02); } 35% { transform: translateY(0) scale(1.03, .97); } }
+@keyframes ponder { 0%, 100% { transform: rotate(0deg); } 30%, 70% { transform: rotate(4deg); } }
+@keyframes rock { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
+@keyframes tiltq { 0%, 15%, 100% { transform: rotate(0deg); } 25%, 85% { transform: rotate(12deg); } }
+@keyframes lean { 0%, 100% { transform: rotate(0deg); } 30%, 70% { transform: rotate(-8deg); } }
+@keyframes nod { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(1.5deg) translateY(-2px); } }
+@keyframes squint { 0%, 15%, 100% { transform: scaleY(1); } 25%, 85% { transform: scaleY(.55); } }
+@keyframes talk { from { transform: translateY(0); } to { transform: translateY(9px); } }
+@keyframes talkup { from { transform: translateY(0); } to { transform: translateY(-3px); } }
+@keyframes spin { from { transform: translate(118px, 108px) rotate(0deg); } to { transform: translate(118px, 108px) rotate(360deg); } }
+@keyframes dot { 0%, 100% { opacity: 0; transform: translateY(6px); } 30%, 70% { opacity: 1; transform: translateY(0); } }
+@keyframes hgflip { 0%, 74% { transform: rotate(0deg); } 88%, 100% { transform: rotate(180deg); } }
+@keyframes hgtop { 0% { transform: translateY(0); } 72%, 100% { transform: translateY(37px); } }
+@keyframes hgbot { 0% { transform: translateY(20px); } 72%, 100% { transform: translateY(-13px); } }
+@keyframes hgstream { 0% { opacity: 0; transform: scaleY(0); } 4% { opacity: 1; transform: scaleY(1); } 68% { opacity: 1; transform: scaleY(1); } 72%, 100% { opacity: 0; transform: scaleY(1); } }
+@keyframes pop { 0%, 18% { opacity: 0; transform: translateY(10px) scale(.4); } 28% { opacity: 1; transform: translateY(-6px) scale(1.15); } 36%, 82% { opacity: 1; transform: translateY(0) scale(1); } 92%, 100% { opacity: 0; transform: translateY(-4px) scale(.9); } }
+@keyframes wave { 0% { opacity: 0; transform: translateX(10px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateX(-12px); } }
+@keyframes twinkle { 0%, 100% { opacity: 0; transform: scale(.3) rotate(0deg); } 40%, 60% { opacity: 1; transform: scale(1) rotate(45deg); } }
+@keyframes zz { 0% { opacity: 0; transform: translate(0, 10px); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(24px, -40px); } }
+@keyframes shake { 0%, 50%, 100% { transform: translateX(0); } 8%, 24% { transform: translateX(-8px) rotate(-2deg); } 16%, 32% { transform: translateX(8px) rotate(2deg); } 40% { transform: translateX(0); } }
+@media (prefers-reduced-motion: reduce) { .loro, .loro * { animation: none !important; } }
+
+</style>
+<h1>Loro · estados animados</h1><p class="lead">Una prueba: cada tarjeta es un estado de la app. Con «reducir movimiento» activado se quedan quietos.</p>
+<div class="grid"><figure class="card"><div class="bird"><svg xmlns="http://www.w3.org/2000/svg" viewBox="20 20 472 400" class="loro s-idle" role="img" aria-label="Loro"><g class="all">
+  
+  <g class="ears">
+    <path class="ear-l-band" d="M132 222 L113 230 L113 306 L132 314 Z" fill="#C3CED9"/>
+    <ellipse class="ear-l" cx="112" cy="268" rx="12" ry="40" fill="#FFFFFF"/>
+    <path class="ear-r-band" d="M380 222 L399 230 L399 306 L380 314 Z" fill="#C3CED9"/>
+    <ellipse class="ear-r" cx="400" cy="268" rx="12" ry="40" fill="#FFFFFF"/>
+  </g>
+  <path class="head" fill="#FFFFFF"
+        d="M129 252 C129 182 185 138 256 138 C327 138 383 182 383 252 L383 296 C383 352 330 383 256 383 C182 383 129 352 129 296 Z"/>
+  <path class="visor" fill="#18202A"
+        d="M155 238 C155 222 166 213 183 211 C232 207 280 207 329 211 C346 213 356 222 356 238 L356 286 C356 302 344 314 326 314 L305 314 L284 302 L228 302 L207 314 L186 314 C168 314 155 302 155 286 Z"/>
+  <g class="eyes" fill="#3DD9F5">
+    <rect class="eye-l" x="187" y="240" width="20" height="46" rx="10"/>
+    <rect class="eye-r" x="305" y="240" width="20" height="46" rx="10"/>
+  </g>
+  <g class="beak">
+    <ellipse class="beak-lower" cx="256" cy="308" rx="39" ry="50" fill="#F29E1B"/>
+    <g class="beak-top"><path class="beak-upper" fill="#FBBF24"
+          d="M217 304 C217 274 234 258 256 258 C278 258 295 274 295 304 C291 318 282 320 275 323 C267 327 263 342 256 348 C249 342 245 327 237 323 C230 320 221 318 217 304 Z"/>
+    <ellipse cx="256" cy="287" rx="8" ry="28" fill="#FCD34D"/>
+    <ellipse cx="239" cy="279" rx="3" ry="4.5" fill="#D98207" transform="rotate(25 239 279)"/>
+    <ellipse cx="273" cy="279" rx="3" ry="4.5" fill="#D98207" transform="rotate(-25 273 279)"/></g>
+  </g>
+  <g class="crest">
+    <path class="feather-yellow" fill="#FBBF24"
+          d="M300 150 C326 132 352 130 386 133 C378 146 368 151 362 152 L351 145 L356 154 C338 158 318 156 300 150 Z"/>
+    <path class="feather-blue" fill="#1FB0D2"
+          d="M258 183 C276 140 316 108 372 79 C373 99 367 111 357 118 L339 118 L350 123 C318 136 282 152 258 183 Z"/>
+    <path class="feather-red" fill="#EF3B36"
+          d="M256 184 C250 140 280 100 319 34 C333 56 334 74 329 84 L310 96 L325 95 C300 125 268 150 256 184 Z"/>
+    <path class="feather-green" fill="#22B45F"
+          d="M256 184 C228 166 214 126 236 94 C238 106 242 114 244 117 C252 98 264 86 279 76 L282 95 C292 70 306 54 319 34 C302 78 264 122 256 184 Z"/>
+  </g>
+</g></svg></div><figcaption><b>Parado</b><span>Respira, parpadea y mira a los lados; la cresta se mece.</span></figcaption></figure><figure class="card"><div class="bird"><svg xmlns="http://www.w3.org/2000/svg" viewBox="20 20 472 400" class="loro s-working" role="img" aria-label="Loro"><g class="all">
+  
+  <g class="ears">
+    <path class="ear-l-band" d="M132 222 L113 230 L113 306 L132 314 Z" fill="#C3CED9"/>
+    <ellipse class="ear-l" cx="112" cy="268" rx="12" ry="40" fill="#FFFFFF"/>
+    <path class="ear-r-band" d="M380 222 L399 230 L399 306 L380 314 Z" fill="#C3CED9"/>
+    <ellipse class="ear-r" cx="400" cy="268" rx="12" ry="40" fill="#FFFFFF"/>
+  </g>
+  <path class="head" fill="#FFFFFF"
+        d="M129 252 C129 182 185 138 256 138 C327 138 383 182 383 252 L383 296 C383 352 330 383 256 383 C182 383 129 352 129 296 Z"/>
+  <path class="visor" fill="#18202A"
+        d="M155 238 C155 222 166 213 183 211 C232 207 280 207 329 211 C346 213 356 222 356 238 L356 286 C356 302 344 314 326 314 L305 314 L284 302 L228 302 L207 314 L186 314 C168 314 155 302 155 286 Z"/>
+  <g class="eyes" fill="#3DD9F5">
+    <rect class="eye-l" x="187" y="240" width="20" height="46" rx="10"/>
+    <rect class="eye-r" x="305" y="240" width="20" height="46" rx="10"/>
+  </g>
+  <g class="beak">
+    <ellipse class="beak-lower" cx="256" cy="308" rx="39" ry="50" fill="#F29E1B"/>
+    <g class="beak-top"><path class="beak-upper" fill="#FBBF24"
+          d="M217 304 C217 274 234 258 256 258 C278 258 295 274 295 304 C291 318 282 320 275 323 C267 327 263 342 256 348 C249 342 245 327 237 323 C230 320 221 318 217 304 Z"/>
+    <ellipse cx="256" cy="287" rx="8" ry="28" fill="#FCD34D"/>
+    <ellipse cx="239" cy="279" rx="3" ry="4.5" fill="#D98207" transform="rotate(25 239 279)"/>
+    <ellipse cx="273" cy="279" rx="3" ry="4.5" fill="#D98207" transform="rotate(-25 273 279)"/></g>
+  </g>
+  <g class="crest">
+    <path class="feather-yellow" fill="#FBBF24"
+          d="M300 150 C326 132 352 130 386 133 C378 146 368 151 362 152 L351 145 L356 154 C338 158 318 156 300 150 Z"/>
+    <path class="feather-blue" fill="#1FB0D2"
+          d="M258 183 C276 140 316 108 372 79 C373 99 367 111 357 118 L339 118 L350 123 C318 136 282 152 258 183 Z"/>
+    <path class="feather-red" fill="#EF3B36"
+          d="M256 184 C250 140 280 100 319 34 C333 56 334 74 329 84 L310 96 L325 95 C300 125 268 150 256 184 Z"/>
+    <path class="feather-green" fill="#22B45F"
+          d="M256 184 C228 166 214 126 236 94 C238 106 242 114 244 117 C252 98 264 86 279 76 L282 95 C292 70 306 54 319 34 C302 78 264 122 256 184 Z"/>
+  </g>
+</g><g class="x gear" transform="translate(118 108)"><path fill="#9AA7B6" d="M-6 -30h12l2 9a22 22 0 0 1 7 4l9-3 6 10-7 6a22 22 0 0 1 0 8l7 6-6 10-9-3a22 22 0 0 1-7 4l-2 9h-12l-2-9a22 22 0 0 1-7-4l-9 3-6-10 7-6a22 22 0 0 1 0-8l-7-6 6-10 9 3a22 22 0 0 1 7-4z"/><circle r="9" fill="#11161d"/></g></svg></div><figcaption><b>Trabajando</b><span>Se balancea, la cresta se abre y los ojos van de un lado a otro; gira un engranaje.</span></figcaption></figure><figure class="card"><div class="bird"><svg xmlns="http://www.w3.org/2000/svg" viewBox="20 20 472 400" class="loro s-thinking" role="img" aria-label="Loro"><g class="all">
+  
+  <g class="ears">
+    <path class="ear-l-band" d="M132 222 L113 230 L113 306 L132 314 Z" fill="#C3CED9"/>
+    <ellipse class="ear-l" cx="112" cy="268" rx="12" ry="40" fill="#FFFFFF"/>
+    <path class="ear-r-band" d="M380 222 L399 230 L399 306 L380 314 Z" fill="#C3CED9"/>
+    <ellipse class="ear-r" cx="400" cy="268" rx="12" ry="40" fill="#FFFFFF"/>
+  </g>
+  <path class="head" fill="#FFFFFF"
+        d="M129 252 C129 182 185 138 256 138 C327 138 383 182 383 252 L383 296 C383 352 330 383 256 383 C182 383 129 352 129 296 Z"/>
+  <path class="visor" fill="#18202A"
+        d="M155 238 C155 222 166 213 183 211 C232 207 280 207 329 211 C346 213 356 222 356 238 L356 286 C356 302 344 314 326 314 L305 314 L284 302 L228 302 L207 314 L186 314 C168 314 155 302 155 286 Z"/>
+  <g class="eyes" fill="#3DD9F5">
+    <rect class="eye-l" x="187" y="240" width="20" height="46" rx="10"/>
+    <rect class="eye-r" x="305" y="240" width="20" height="46" rx="10"/>
+  </g>
+  <g class="beak">
+    <ellipse class="beak-lower" cx="256" cy="308" rx="39" ry="50" fill="#F29E1B"/>
+    <g class="beak-top"><path class="beak-upper" fill="#FBBF24"
+          d="M217 304 C217 274 234 258 256 258 C278 258 295 274 295 304 C291 318 282 320 275 323 C267 327 263 342 256 348 C249 342 245 327 237 323 C230 320 221 318 217 304 Z"/>
+    <ellipse cx="256" cy="287" rx="8" ry="28" fill="#FCD34D"/>
+    <ellipse cx="239" cy="279" rx="3" ry="4.5" fill="#D98207" transform="rotate(25 239 279)"/>
+    <ellipse cx="273" cy="279" rx="3" ry="4.5" fill="#D98207" transform="rotate(-25 273 279)"/></g>
+  </g>
+  <g class="crest">
+    <path class="feather-yellow" fill="#FBBF24"
+          d="M300 150 C326 132 352 130 386 133 C378 146 368 151 362 152 L351 145 L356 154 C338 158 318 156 300 150 Z"/>
+    <path class="feather-blue" fill="#1FB0D2"
+          d="M258 183 C276 140 316 108 372 79 C373 99 367 111 357 118 L339 118 L350 123 C318 136 282 152 258 183 Z"/>
+    <path class="feather-red" fill="#EF3B36"
+          d="M256 184 C250 140 280 100 319 34 C333 56 334 74 329 84 L310 96 L325 95 C300 125 268 150 256 184 Z"/>
+    <path class="feather-green" fill="#22B45F"
+          d="M256 184 C228 166 214 126 236 94 C238 106 242 114 244 117 C252 98 264 86 279 76 L282 95 C292 70 306 54 319 34 C302 78 264 122 256 184 Z"/>
+  </g>
+</g><g class="x dots" fill="#E6E9EE"><circle cx="96" cy="128" r="11"/><circle cx="132" cy="112" r="11"/><circle cx="168" cy="96" r="11"/></g></svg></div><figcaption><b>Pensando</b><span>Mira hacia arriba y aparecen tres puntos, uno tras otro.</span></figcaption></figure><figure class="card"><div class="bird"><svg xmlns="http://www.w3.org/2000/svg" viewBox="20 20 472 400" class="loro s-waiting" role="img" aria-label="Loro"><g class="all">
+  
+  <g class="ears">
+    <path class="ear-l-band" d="M132 222 L113 230 L113 306 L132 314 Z" fill="#C3CED9"/>
+    <ellipse class="ear-l" cx="112" cy="268" rx="12" ry="40" fill="#FFFFFF"/>
+    <path class="ear-r-band" d="M380 222 L399 230 L399 306 L380 314 Z" fill="#C3CED9"/>
+    <ellipse class="ear-r" cx="400" cy="268" rx="12" ry="40" fill="#FFFFFF"/>
+  </g>
+  <path class="head" fill="#FFFFFF"
+        d="M129 252 C129 182 185 138 256 138 C327 138 383 182 383 252 L383 296 C383 352 330 383 256 383 C182 383 129 352 129 296 Z"/>
+  <path class="visor" fill="#18202A"
+        d="M155 238 C155 222 166 213 183 211 C232 207 280 207 329 211 C346 213 356 222 356 238 L356 286 C356 302 344 314 326 314 L305 314 L284 302 L228 302 L207 314 L186 314 C168 314 155 302 155 286 Z"/>
+  <g class="eyes" fill="#3DD9F5">
+    <rect class="eye-l" x="187" y="240" width="20" height="46" rx="10"/>
+    <rect class="eye-r" x="305" y="240" width="20" height="46" rx="10"/>
+  </g>
+  <g class="beak">
+    <ellipse class="beak-lower" cx="256" cy="308" rx="39" ry="50" fill="#F29E1B"/>
+    <g class="beak-top"><path class="beak-upper" fill="#FBBF24"
+          d="M217 304 C217 274 234 258 256 258 C278 258 295 274 295 304 C291 318 282 320 275 323 C267 327 263 342 256 348 C249 342 245 327 237 323 C230 320 221 318 217 304 Z"/>
+    <ellipse cx="256" cy="287" rx="8" ry="28" fill="#FCD34D"/>
+    <ellipse cx="239" cy="279" rx="3" ry="4.5" fill="#D98207" transform="rotate(25 239 279)"/>
+    <ellipse cx="273" cy="279" rx="3" ry="4.5" fill="#D98207" transform="rotate(-25 273 279)"/></g>
+  </g>
+  <g class="crest">
+    <path class="feather-yellow" fill="#FBBF24"
+          d="M300 150 C326 132 352 130 386 133 C378 146 368 151 362 152 L351 145 L356 154 C338 158 318 156 300 150 Z"/>
+    <path class="feather-blue" fill="#1FB0D2"
+          d="M258 183 C276 140 316 108 372 79 C373 99 367 111 357 118 L339 118 L350 123 C318 136 282 152 258 183 Z"/>
+    <path class="feather-red" fill="#EF3B36"
+          d="M256 184 C250 140 280 100 319 34 C333 56 334 74 329 84 L310 96 L325 95 C300 125 268 150 256 184 Z"/>
+    <path class="feather-green" fill="#22B45F"
+          d="M256 184 C228 166 214 126 236 94 C238 106 242 114 244 117 C252 98 264 86 279 76 L282 95 C292 70 306 54 319 34 C302 78 264 122 256 184 Z"/>
+  </g>
+</g><defs><clipPath id="hg-top"><path d="M-15 -31C-15 -13 -3 -7 -3 0H3C3 -7 15 -13 15 -31Z"/></clipPath><clipPath id="hg-bot"><path d="M-3 0C-3 7 -15 13 -15 31H15C15 13 3 7 3 0Z"/></clipPath></defs><g class="x glass" transform="translate(112 112) scale(1.3)"><g class="hg"><path d="M-18 -32C-18 -12 -5 -6 -5 0C-5 6 -18 12 -18 32H18C18 12 5 6 5 0C5 -6 18 -12 18 -32Z" fill="#9AA7B6" fill-opacity=".14" stroke="#C3CED9" stroke-width="3.5" stroke-linejoin="round"/><g clip-path="url(#hg-top)"><rect class="hg-top" x="-20" y="-32" width="40" height="34" fill="#FBBF24"/></g><g clip-path="url(#hg-bot)"><path class="hg-bot" d="M-20 60V20C-8 10 8 10 20 20V60Z" fill="#FBBF24"/></g><rect class="hg-stream" x="-1.2" y="-1" width="2.4" height="31" fill="#FBBF24"/><rect x="-26" y="-41" width="52" height="9" rx="4.5" fill="#9AA7B6"/><rect x="-26" y="32" width="52" height="9" rx="4.5" fill="#9AA7B6"/></g></g></svg></div><figcaption><b>Esperando tu respuesta</b><span>Parpadea despacio y se mece; el reloj de arena se da la vuelta.</span></figcaption></figure><figure class="card"><div class="bird"><svg xmlns="http://www.w3.org/2000/svg" viewBox="20 20 472 400" class="loro s-doubt" role="img" aria-label="Loro"><g class="all">
+  
+  <g class="ears">
+    <path class="ear-l-band" d="M132 222 L113 230 L113 306 L132 314 Z" fill="#C3CED9"/>
+    <ellipse class="ear-l" cx="112" cy="268" rx="12" ry="40" fill="#FFFFFF"/>
+    <path class="ear-r-band" d="M380 222 L399 230 L399 306 L380 314 Z" fill="#C3CED9"/>
+    <ellipse class="ear-r" cx="400" cy="268" rx="12" ry="40" fill="#FFFFFF"/>
+  </g>
+  <path class="head" fill="#FFFFFF"
+        d="M129 252 C129 182 185 138 256 138 C327 138 383 182 383 252 L383 296 C383 352 330 383 256 383 C182 383 129 352 129 296 Z"/>
+  <path class="visor" fill="#18202A"
+        d="M155 238 C155 222 166 213 183 211 C232 207 280 207 329 211 C346 213 356 222 356 238 L356 286 C356 302 344 314 326 314 L305 314 L284 302 L228 302 L207 314 L186 314 C168 314 155 302 155 286 Z"/>
+  <g class="eyes" fill="#3DD9F5">
+    <rect class="eye-l" x="187" y="240" width="20" height="46" rx="10"/>
+    <rect class="eye-r" x="305" y="240" width="20" height="46" rx="10"/>
+  </g>
+  <g class="beak">
+    <ellipse class="beak-lower" cx="256" cy="308" rx="39" ry="50" fill="#F29E1B"/>
+    <g class="beak-top"><path class="beak-upper" fill="#FBBF24"
+          d="M217 304 C217 274 234 258 256 258 C278 258 295 274 295 304 C291 318 282 320 275 323 C267 327 263 342 256 348 C249 342 245 327 237 323 C230 320 221 318 217 304 Z"/>
+    <ellipse cx="256" cy="287" rx="8" ry="28" fill="#FCD34D"/>
+    <ellipse cx="239" cy="279" rx="3" ry="4.5" fill="#D98207" transform="rotate(25 239 279)"/>
+    <ellipse cx="273" cy="279" rx="3" ry="4.5" fill="#D98207" transform="rotate(-25 273 279)"/></g>
+  </g>
+  <g class="crest">
+    <path class="feather-yellow" fill="#FBBF24"
+          d="M300 150 C326 132 352 130 386 133 C378 146 368 151 362 152 L351 145 L356 154 C338 158 318 156 300 150 Z"/>
+    <path class="feather-blue" fill="#1FB0D2"
+          d="M258 183 C276 140 316 108 372 79 C373 99 367 111 357 118 L339 118 L350 123 C318 136 282 152 258 183 Z"/>
+    <path class="feather-red" fill="#EF3B36"
+          d="M256 184 C250 140 280 100 319 34 C333 56 334 74 329 84 L310 96 L325 95 C300 125 268 150 256 184 Z"/>
+    <path class="feather-green" fill="#22B45F"
+          d="M256 184 C228 166 214 126 236 94 C238 106 242 114 244 117 C252 98 264 86 279 76 L282 95 C292 70 306 54 319 34 C302 78 264 122 256 184 Z"/>
+  </g>
+</g><text class="x ask" x="120" y="140" font-family="system-ui,sans-serif" font-weight="800" font-size="96" fill="#FBBF24" text-anchor="middle">?</text></svg></div><figcaption><b>Tiene una duda</b><span>Ladea la cabeza, entorna un ojo y salta la interrogación.</span></figcaption></figure><figure class="card"><div class="bird"><svg xmlns="http://www.w3.org/2000/svg" viewBox="20 20 472 400" class="loro s-listening" role="img" aria-label="Loro"><g class="all">
+  
+  <g class="ears">
+    <path class="ear-l-band" d="M132 222 L113 230 L113 306 L132 314 Z" fill="#C3CED9"/>
+    <ellipse class="ear-l" cx="112" cy="268" rx="12" ry="40" fill="#FFFFFF"/>
+    <path class="ear-r-band" d="M380 222 L399 230 L399 306 L380 314 Z" fill="#C3CED9"/>
+    <ellipse class="ear-r" cx="400" cy="268" rx="12" ry="40" fill="#FFFFFF"/>
+  </g>
+  <path class="head" fill="#FFFFFF"
+        d="M129 252 C129 182 185 138 256 138 C327 138 383 182 383 252 L383 296 C383 352 330 383 256 383 C182 383 129 352 129 296 Z"/>
+  <path class="visor" fill="#18202A"
+        d="M155 238 C155 222 166 213 183 211 C232 207 280 207 329 211 C346 213 356 222 356 238 L356 286 C356 302 344 314 326 314 L305 314 L284 302 L228 302 L207 314 L186 314 C168 314 155 302 155 286 Z"/>
+  <g class="eyes" fill="#3DD9F5">
+    <rect class="eye-l" x="187" y="240" width="20" height="46" rx="10"/>
+    <rect class="eye-r" x="305" y="240" width="20" height="46" rx="10"/>
+  </g>
+  <g class="beak">
+    <ellipse class="beak-lower" cx="256" cy="308" rx="39" ry="50" fill="#F29E1B"/>
+    <g class="beak-top"><path class="beak-upper" fill="#FBBF24"
+          d="M217 304 C217 274 234 258 256 258 C278 258 295 274 295 304 C291 318 282 320 275 323 C267 327 263 342 256 348 C249 342 245 327 237 323 C230 320 221 318 217 304 Z"/>
+    <ellipse cx="256" cy="287" rx="8" ry="28" fill="#FCD34D"/>
+    <ellipse cx="239" cy="279" rx="3" ry="4.5" fill="#D98207" transform="rotate(25 239 279)"/>
+    <ellipse cx="273" cy="279" rx="3" ry="4.5" fill="#D98207" transform="rotate(-25 273 279)"/></g>
+  </g>
+  <g class="crest">
+    <path class="feather-yellow" fill="#FBBF24"
+          d="M300 150 C326 132 352 130 386 133 C378 146 368 151 362 152 L351 145 L356 154 C338 158 318 156 300 150 Z"/>
+    <path class="feather-blue" fill="#1FB0D2"
+          d="M258 183 C276 140 316 108 372 79 C373 99 367 111 357 118 L339 118 L350 123 C318 136 282 152 258 183 Z"/>
+    <path class="feather-red" fill="#EF3B36"
+          d="M256 184 C250 140 280 100 319 34 C333 56 334 74 329 84 L310 96 L325 95 C300 125 268 150 256 184 Z"/>
+    <path class="feather-green" fill="#22B45F"
+          d="M256 184 C228 166 214 126 236 94 C238 106 242 114 244 117 C252 98 264 86 279 76 L282 95 C292 70 306 54 319 34 C302 78 264 122 256 184 Z"/>
+  </g>
+</g><g class="x waves" fill="none" stroke="#3DD9F5" stroke-width="7" stroke-linecap="round"><path class="w1" d="M82 248 a24 24 0 0 0 0 40"/><path class="w2" d="M64 232 a44 44 0 0 0 0 72"/><path class="w3" d="M46 216 a64 64 0 0 0 0 104"/></g></svg></div><figcaption><b>Escuchando</b><span>Se inclina hacia ti y le llegan ondas de sonido al oído.</span></figcaption></figure><figure class="card"><div class="bird"><svg xmlns="http://www.w3.org/2000/svg" viewBox="20 20 472 400" class="loro s-talking" role="img" aria-label="Loro"><g class="all">
+  
+  <g class="ears">
+    <path class="ear-l-band" d="M132 222 L113 230 L113 306 L132 314 Z" fill="#C3CED9"/>
+    <ellipse class="ear-l" cx="112" cy="268" rx="12" ry="40" fill="#FFFFFF"/>
+    <path class="ear-r-band" d="M380 222 L399 230 L399 306 L380 314 Z" fill="#C3CED9"/>
+    <ellipse class="ear-r" cx="400" cy="268" rx="12" ry="40" fill="#FFFFFF"/>
+  </g>
+  <path class="head" fill="#FFFFFF"
+        d="M129 252 C129 182 185 138 256 138 C327 138 383 182 383 252 L383 296 C383 352 330 383 256 383 C182 383 129 352 129 296 Z"/>
+  <path class="visor" fill="#18202A"
+        d="M155 238 C155 222 166 213 183 211 C232 207 280 207 329 211 C346 213 356 222 356 238 L356 286 C356 302 344 314 326 314 L305 314 L284 302 L228 302 L207 314 L186 314 C168 314 155 302 155 286 Z"/>
+  <g class="eyes" fill="#3DD9F5">
+    <rect class="eye-l" x="187" y="240" width="20" height="46" rx="10"/>
+    <rect class="eye-r" x="305" y="240" width="20" height="46" rx="10"/>
+  </g>
+  <g class="beak">
+    <ellipse class="beak-lower" cx="256" cy="308" rx="39" ry="50" fill="#F29E1B"/>
+    <g class="beak-top"><path class="beak-upper" fill="#FBBF24"
+          d="M217 304 C217 274 234 258 256 258 C278 258 295 274 295 304 C291 318 282 320 275 323 C267 327 263 342 256 348 C249 342 245 327 237 323 C230 320 221 318 217 304 Z"/>
+    <ellipse cx="256" cy="287" rx="8" ry="28" fill="#FCD34D"/>
+    <ellipse cx="239" cy="279" rx="3" ry="4.5" fill="#D98207" transform="rotate(25 239 279)"/>
+    <ellipse cx="273" cy="279" rx="3" ry="4.5" fill="#D98207" transform="rotate(-25 273 279)"/></g>
+  </g>
+  <g class="crest">
+    <path class="feather-yellow" fill="#FBBF24"
+          d="M300 150 C326 132 352 130 386 133 C378 146 368 151 362 152 L351 145 L356 154 C338 158 318 156 300 150 Z"/>
+    <path class="feather-blue" fill="#1FB0D2"
+          d="M258 183 C276 140 316 108 372 79 C373 99 367 111 357 118 L339 118 L350 123 C318 136 282 152 258 183 Z"/>
+    <path class="feather-red" fill="#EF3B36"
+          d="M256 184 C250 140 280 100 319 34 C333 56 334 74 329 84 L310 96 L325 95 C300 125 268 150 256 184 Z"/>
+    <path class="feather-green" fill="#22B45F"
+          d="M256 184 C228 166 214 126 236 94 C238 106 242 114 244 117 C252 98 264 86 279 76 L282 95 C292 70 306 54 319 34 C302 78 264 122 256 184 Z"/>
+  </g>
+</g></svg></div><figcaption><b>Hablando</b><span>Abre y cierra el pico al ritmo de la voz.</span></figcaption></figure><figure class="card"><div class="bird"><svg xmlns="http://www.w3.org/2000/svg" viewBox="20 20 472 400" class="loro s-done" role="img" aria-label="Loro"><g class="all">
+  
+  <g class="ears">
+    <path class="ear-l-band" d="M132 222 L113 230 L113 306 L132 314 Z" fill="#C3CED9"/>
+    <ellipse class="ear-l" cx="112" cy="268" rx="12" ry="40" fill="#FFFFFF"/>
+    <path class="ear-r-band" d="M380 222 L399 230 L399 306 L380 314 Z" fill="#C3CED9"/>
+    <ellipse class="ear-r" cx="400" cy="268" rx="12" ry="40" fill="#FFFFFF"/>
+  </g>
+  <path class="head" fill="#FFFFFF"
+        d="M129 252 C129 182 185 138 256 138 C327 138 383 182 383 252 L383 296 C383 352 330 383 256 383 C182 383 129 352 129 296 Z"/>
+  <path class="visor" fill="#18202A"
+        d="M155 238 C155 222 166 213 183 211 C232 207 280 207 329 211 C346 213 356 222 356 238 L356 286 C356 302 344 314 326 314 L305 314 L284 302 L228 302 L207 314 L186 314 C168 314 155 302 155 286 Z"/>
+  <g class="eyes" fill="#3DD9F5">
+    <rect class="eye-l" x="187" y="240" width="20" height="46" rx="10"/>
+    <rect class="eye-r" x="305" y="240" width="20" height="46" rx="10"/>
+  </g>
+  <g class="beak">
+    <ellipse class="beak-lower" cx="256" cy="308" rx="39" ry="50" fill="#F29E1B"/>
+    <g class="beak-top"><path class="beak-upper" fill="#FBBF24"
+          d="M217 304 C217 274 234 258 256 258 C278 258 295 274 295 304 C291 318 282 320 275 323 C267 327 263 342 256 348 C249 342 245 327 237 323 C230 320 221 318 217 304 Z"/>
+    <ellipse cx="256" cy="287" rx="8" ry="28" fill="#FCD34D"/>
+    <ellipse cx="239" cy="279" rx="3" ry="4.5" fill="#D98207" transform="rotate(25 239 279)"/>
+    <ellipse cx="273" cy="279" rx="3" ry="4.5" fill="#D98207" transform="rotate(-25 273 279)"/></g>
+  </g>
+  <g class="crest">
+    <path class="feather-yellow" fill="#FBBF24"
+          d="M300 150 C326 132 352 130 386 133 C378 146 368 151 362 152 L351 145 L356 154 C338 158 318 156 300 150 Z"/>
+    <path class="feather-blue" fill="#1FB0D2"
+          d="M258 183 C276 140 316 108 372 79 C373 99 367 111 357 118 L339 118 L350 123 C318 136 282 152 258 183 Z"/>
+    <path class="feather-red" fill="#EF3B36"
+          d="M256 184 C250 140 280 100 319 34 C333 56 334 74 329 84 L310 96 L325 95 C300 125 268 150 256 184 Z"/>
+    <path class="feather-green" fill="#22B45F"
+          d="M256 184 C228 166 214 126 236 94 C238 106 242 114 244 117 C252 98 264 86 279 76 L282 95 C292 70 306 54 319 34 C302 78 264 122 256 184 Z"/>
+  </g>
+</g><g class="x sparks" fill="#FBBF24"><path class="s1" d="M110 120l7 18 18 7-18 7-7 18-7-18-18-7 18-7z"/><path class="s2" d="M420 200l5 12 12 5-12 5-5 12-5-12-12-5 12-5z"/><path class="s3" d="M84 210l4 9 9 4-9 4-4 9-4-9-9-4 9-4z"/></g></svg></div><figcaption><b>Terminado</b><span>Ojos contentos, un saltito y destellos.</span></figcaption></figure><figure class="card"><div class="bird"><svg xmlns="http://www.w3.org/2000/svg" viewBox="20 20 472 400" class="loro s-sleeping" role="img" aria-label="Loro"><g class="all">
+  
+  <g class="ears">
+    <path class="ear-l-band" d="M132 222 L113 230 L113 306 L132 314 Z" fill="#C3CED9"/>
+    <ellipse class="ear-l" cx="112" cy="268" rx="12" ry="40" fill="#FFFFFF"/>
+    <path class="ear-r-band" d="M380 222 L399 230 L399 306 L380 314 Z" fill="#C3CED9"/>
+    <ellipse class="ear-r" cx="400" cy="268" rx="12" ry="40" fill="#FFFFFF"/>
+  </g>
+  <path class="head" fill="#FFFFFF"
+        d="M129 252 C129 182 185 138 256 138 C327 138 383 182 383 252 L383 296 C383 352 330 383 256 383 C182 383 129 352 129 296 Z"/>
+  <path class="visor" fill="#18202A"
+        d="M155 238 C155 222 166 213 183 211 C232 207 280 207 329 211 C346 213 356 222 356 238 L356 286 C356 302 344 314 326 314 L305 314 L284 302 L228 302 L207 314 L186 314 C168 314 155 302 155 286 Z"/>
+  <g class="eyes" fill="#3DD9F5">
+    <rect class="eye-l" x="187" y="240" width="20" height="46" rx="10"/>
+    <rect class="eye-r" x="305" y="240" width="20" height="46" rx="10"/>
+  </g>
+  <g class="beak">
+    <ellipse class="beak-lower" cx="256" cy="308" rx="39" ry="50" fill="#F29E1B"/>
+    <g class="beak-top"><path class="beak-upper" fill="#FBBF24"
+          d="M217 304 C217 274 234 258 256 258 C278 258 295 274 295 304 C291 318 282 320 275 323 C267 327 263 342 256 348 C249 342 245 327 237 323 C230 320 221 318 217 304 Z"/>
+    <ellipse cx="256" cy="287" rx="8" ry="28" fill="#FCD34D"/>
+    <ellipse cx="239" cy="279" rx="3" ry="4.5" fill="#D98207" transform="rotate(25 239 279)"/>
+    <ellipse cx="273" cy="279" rx="3" ry="4.5" fill="#D98207" transform="rotate(-25 273 279)"/></g>
+  </g>
+  <g class="crest">
+    <path class="feather-yellow" fill="#FBBF24"
+          d="M300 150 C326 132 352 130 386 133 C378 146 368 151 362 152 L351 145 L356 154 C338 158 318 156 300 150 Z"/>
+    <path class="feather-blue" fill="#1FB0D2"
+          d="M258 183 C276 140 316 108 372 79 C373 99 367 111 357 118 L339 118 L350 123 C318 136 282 152 258 183 Z"/>
+    <path class="feather-red" fill="#EF3B36"
+          d="M256 184 C250 140 280 100 319 34 C333 56 334 74 329 84 L310 96 L325 95 C300 125 268 150 256 184 Z"/>
+    <path class="feather-green" fill="#22B45F"
+          d="M256 184 C228 166 214 126 236 94 C238 106 242 114 244 117 C252 98 264 86 279 76 L282 95 C292 70 306 54 319 34 C302 78 264 122 256 184 Z"/>
+  </g>
+</g><g class="x zz" fill="#9AA7B6" font-family="system-ui,sans-serif" font-weight="800"><text class="z1" x="408" y="210" font-size="40">z</text><text class="z2" x="430" y="170" font-size="52">z</text><text class="z3" x="456" y="124" font-size="64">z</text></g></svg></div><figcaption><b>Sin cuota / en pausa</b><span>Ojos cerrados, respira despacio y salen zetas.</span></figcaption></figure><figure class="card"><div class="bird"><svg xmlns="http://www.w3.org/2000/svg" viewBox="20 20 472 400" class="loro s-error" role="img" aria-label="Loro"><g class="all">
+  
+  <g class="ears">
+    <path class="ear-l-band" d="M132 222 L113 230 L113 306 L132 314 Z" fill="#C3CED9"/>
+    <ellipse class="ear-l" cx="112" cy="268" rx="12" ry="40" fill="#FFFFFF"/>
+    <path class="ear-r-band" d="M380 222 L399 230 L399 306 L380 314 Z" fill="#C3CED9"/>
+    <ellipse class="ear-r" cx="400" cy="268" rx="12" ry="40" fill="#FFFFFF"/>
+  </g>
+  <path class="head" fill="#FFFFFF"
+        d="M129 252 C129 182 185 138 256 138 C327 138 383 182 383 252 L383 296 C383 352 330 383 256 383 C182 383 129 352 129 296 Z"/>
+  <path class="visor" fill="#18202A"
+        d="M155 238 C155 222 166 213 183 211 C232 207 280 207 329 211 C346 213 356 222 356 238 L356 286 C356 302 344 314 326 314 L305 314 L284 302 L228 302 L207 314 L186 314 C168 314 155 302 155 286 Z"/>
+  <g class="eyes" fill="#3DD9F5">
+    <rect class="eye-l" x="187" y="240" width="20" height="46" rx="10"/>
+    <rect class="eye-r" x="305" y="240" width="20" height="46" rx="10"/>
+  </g>
+  <g class="beak">
+    <ellipse class="beak-lower" cx="256" cy="308" rx="39" ry="50" fill="#F29E1B"/>
+    <g class="beak-top"><path class="beak-upper" fill="#FBBF24"
+          d="M217 304 C217 274 234 258 256 258 C278 258 295 274 295 304 C291 318 282 320 275 323 C267 327 263 342 256 348 C249 342 245 327 237 323 C230 320 221 318 217 304 Z"/>
+    <ellipse cx="256" cy="287" rx="8" ry="28" fill="#FCD34D"/>
+    <ellipse cx="239" cy="279" rx="3" ry="4.5" fill="#D98207" transform="rotate(25 239 279)"/>
+    <ellipse cx="273" cy="279" rx="3" ry="4.5" fill="#D98207" transform="rotate(-25 273 279)"/></g>
+  </g>
+  <g class="crest">
+    <path class="feather-yellow" fill="#FBBF24"
+          d="M300 150 C326 132 352 130 386 133 C378 146 368 151 362 152 L351 145 L356 154 C338 158 318 156 300 150 Z"/>
+    <path class="feather-blue" fill="#1FB0D2"
+          d="M258 183 C276 140 316 108 372 79 C373 99 367 111 357 118 L339 118 L350 123 C318 136 282 152 258 183 Z"/>
+    <path class="feather-red" fill="#EF3B36"
+          d="M256 184 C250 140 280 100 319 34 C333 56 334 74 329 84 L310 96 L325 95 C300 125 268 150 256 184 Z"/>
+    <path class="feather-green" fill="#22B45F"
+          d="M256 184 C228 166 214 126 236 94 C238 106 242 114 244 117 C252 98 264 86 279 76 L282 95 C292 70 306 54 319 34 C302 78 264 122 256 184 Z"/>
+  </g>
+</g><text class="x bang" x="120" y="140" font-family="system-ui,sans-serif" font-weight="900" font-size="96" fill="#F87171" text-anchor="middle">!</text></svg></div><figcaption><b>Error</b><span>Ojos rojos, sacude la cabeza y aparece una exclamación.</span></figcaption></figure></div>
+<h2>Silueta de una tinta (para el nombre, notificaciones y el icono monocromo)</h2>
+<div class="grid"><figure class="card sil"><div class="row"><svg xmlns="http://www.w3.org/2000/svg" viewBox="96 24 320 368" width="120" height="138" fill="currentColor">
+  <title>Loro</title>
+  <defs><mask id="pA1"><rect width="512" height="512" fill="#fff"/><g fill="#000"><path d="M155 238 C155 222 166 213 183 211 C232 207 280 207 329 211 C346 213 356 222 356 238 L356 286 C356 302 344 314 326 314 L305 314 L284 302 L228 302 L207 314 L186 314 C168 314 155 302 155 286 Z"/><ellipse cx="256" cy="308" rx="45" ry="56"/></g></mask><mask id="pA1-b"><rect width="512" height="512" fill="#fff"/><path d="M219 306 C223 318 230 320 237 323 C245 327 249 340 256 345 C263 340 267 327 275 323 C282 320 289 318 293 306" stroke="#000" stroke-width="7" fill="none" stroke-linecap="round"/></mask><mask id="pA1-n"><rect width="512" height="512" fill="#fff"/><g fill="#000"><ellipse cx="239" cy="281" rx="4.5" ry="6.5" transform="rotate(25 239 281)"/><ellipse cx="273" cy="281" rx="4.5" ry="6.5" transform="rotate(-25 273 281)"/></g></mask></defs>
+  <g mask="url(#pA1)"><path d="M132 222 L113 230 L113 306 L132 314 Z"/><ellipse cx="112" cy="268" rx="12" ry="40"/><path d="M380 222 L399 230 L399 306 L380 314 Z"/><ellipse cx="400" cy="268" rx="12" ry="40"/><path d="M129 252 C129 182 185 138 256 138 C327 138 383 182 383 252 L383 296 C383 352 330 383 256 383 C182 383 129 352 129 296 Z"/><g stroke="currentColor" stroke-width="5" stroke-linejoin="round"><path d="M300 150 C326 132 352 130 386 133 C378 146 368 151 362 152 L351 145 L356 154 C338 158 318 156 300 150 Z"/><path d="M258 183 C276 140 316 108 372 79 C373 99 367 111 357 118 L339 118 L350 123 C318 136 282 152 258 183 Z"/><path d="M256 184 C250 140 280 100 319 34 C333 56 334 74 329 84 L310 96 L325 95 C300 125 268 150 256 184 Z"/><path d="M256 184 C228 166 214 126 236 94 C238 106 242 114 244 117 C252 98 264 86 279 76 L282 95 C292 70 306 54 319 34 C302 78 264 122 256 184 Z"/></g></g>
+  <rect x="187" y="240" width="20" height="46" rx="10"/><rect x="305" y="240" width="20" height="46" rx="10"/><path d="M217 304 C217 274 234 258 256 258 C278 258 295 274 295 304 C291 318 282 320 275 323 C267 327 263 342 256 348 C249 342 245 327 237 323 C230 320 221 318 217 304 Z"/><path d="M256 352 C236 352 222 343 216 330 C226 336 240 342 256 344 C272 342 286 336 296 330 C290 343 276 352 256 352 Z"/>
+</svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="96 24 320 368" width="48" height="55" fill="currentColor">
+  <title>Loro</title>
+  <defs><mask id="pA2"><rect width="512" height="512" fill="#fff"/><g fill="#000"><path d="M155 238 C155 222 166 213 183 211 C232 207 280 207 329 211 C346 213 356 222 356 238 L356 286 C356 302 344 314 326 314 L305 314 L284 302 L228 302 L207 314 L186 314 C168 314 155 302 155 286 Z"/><ellipse cx="256" cy="308" rx="45" ry="56"/></g></mask><mask id="pA2-b"><rect width="512" height="512" fill="#fff"/><path d="M219 306 C223 318 230 320 237 323 C245 327 249 340 256 345 C263 340 267 327 275 323 C282 320 289 318 293 306" stroke="#000" stroke-width="7" fill="none" stroke-linecap="round"/></mask><mask id="pA2-n"><rect width="512" height="512" fill="#fff"/><g fill="#000"><ellipse cx="239" cy="281" rx="4.5" ry="6.5" transform="rotate(25 239 281)"/><ellipse cx="273" cy="281" rx="4.5" ry="6.5" transform="rotate(-25 273 281)"/></g></mask></defs>
+  <g mask="url(#pA2)"><path d="M132 222 L113 230 L113 306 L132 314 Z"/><ellipse cx="112" cy="268" rx="12" ry="40"/><path d="M380 222 L399 230 L399 306 L380 314 Z"/><ellipse cx="400" cy="268" rx="12" ry="40"/><path d="M129 252 C129 182 185 138 256 138 C327 138 383 182 383 252 L383 296 C383 352 330 383 256 383 C182 383 129 352 129 296 Z"/><g stroke="currentColor" stroke-width="5" stroke-linejoin="round"><path d="M300 150 C326 132 352 130 386 133 C378 146 368 151 362 152 L351 145 L356 154 C338 158 318 156 300 150 Z"/><path d="M258 183 C276 140 316 108 372 79 C373 99 367 111 357 118 L339 118 L350 123 C318 136 282 152 258 183 Z"/><path d="M256 184 C250 140 280 100 319 34 C333 56 334 74 329 84 L310 96 L325 95 C300 125 268 150 256 184 Z"/><path d="M256 184 C228 166 214 126 236 94 C238 106 242 114 244 117 C252 98 264 86 279 76 L282 95 C292 70 306 54 319 34 C302 78 264 122 256 184 Z"/></g></g>
+  <rect x="187" y="240" width="20" height="46" rx="10"/><rect x="305" y="240" width="20" height="46" rx="10"/><path d="M217 304 C217 274 234 258 256 258 C278 258 295 274 295 304 C291 318 282 320 275 323 C267 327 263 342 256 348 C249 342 245 327 237 323 C230 320 221 318 217 304 Z"/><path d="M256 352 C236 352 222 343 216 330 C226 336 240 342 256 344 C272 342 286 336 296 330 C290 343 276 352 256 352 Z"/>
+</svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="96 24 320 368" width="24" height="28" fill="currentColor">
+  <title>Loro</title>
+  <defs><mask id="pA3"><rect width="512" height="512" fill="#fff"/><g fill="#000"><path d="M155 238 C155 222 166 213 183 211 C232 207 280 207 329 211 C346 213 356 222 356 238 L356 286 C356 302 344 314 326 314 L305 314 L284 302 L228 302 L207 314 L186 314 C168 314 155 302 155 286 Z"/><ellipse cx="256" cy="308" rx="45" ry="56"/></g></mask><mask id="pA3-b"><rect width="512" height="512" fill="#fff"/><path d="M219 306 C223 318 230 320 237 323 C245 327 249 340 256 345 C263 340 267 327 275 323 C282 320 289 318 293 306" stroke="#000" stroke-width="7" fill="none" stroke-linecap="round"/></mask><mask id="pA3-n"><rect width="512" height="512" fill="#fff"/><g fill="#000"><ellipse cx="239" cy="281" rx="4.5" ry="6.5" transform="rotate(25 239 281)"/><ellipse cx="273" cy="281" rx="4.5" ry="6.5" transform="rotate(-25 273 281)"/></g></mask></defs>
+  <g mask="url(#pA3)"><path d="M132 222 L113 230 L113 306 L132 314 Z"/><ellipse cx="112" cy="268" rx="12" ry="40"/><path d="M380 222 L399 230 L399 306 L380 314 Z"/><ellipse cx="400" cy="268" rx="12" ry="40"/><path d="M129 252 C129 182 185 138 256 138 C327 138 383 182 383 252 L383 296 C383 352 330 383 256 383 C182 383 129 352 129 296 Z"/><g stroke="currentColor" stroke-width="5" stroke-linejoin="round"><path d="M300 150 C326 132 352 130 386 133 C378 146 368 151 362 152 L351 145 L356 154 C338 158 318 156 300 150 Z"/><path d="M258 183 C276 140 316 108 372 79 C373 99 367 111 357 118 L339 118 L350 123 C318 136 282 152 258 183 Z"/><path d="M256 184 C250 140 280 100 319 34 C333 56 334 74 329 84 L310 96 L325 95 C300 125 268 150 256 184 Z"/><path d="M256 184 C228 166 214 126 236 94 C238 106 242 114 244 117 C252 98 264 86 279 76 L282 95 C292 70 306 54 319 34 C302 78 264 122 256 184 Z"/></g></g>
+  <rect x="187" y="240" width="20" height="46" rx="10"/><rect x="305" y="240" width="20" height="46" rx="10"/><path d="M217 304 C217 274 234 258 256 258 C278 258 295 274 295 304 C291 318 282 320 275 323 C267 327 263 342 256 348 C249 342 245 327 237 323 C230 320 221 318 217 304 Z"/><path d="M256 352 C236 352 222 343 216 330 C226 336 240 342 256 344 C272 342 286 336 296 330 C290 343 276 352 256 352 Z"/>
+</svg></div>
+  <figcaption><b>Silueta A</b><span>Pico como en el de color: arriba en tinta, abajo hueco.</span></figcaption></figure><figure class="card sil"><div class="row"><svg xmlns="http://www.w3.org/2000/svg" viewBox="96 24 320 368" width="120" height="138" fill="currentColor">
+  <title>Loro</title>
+  <defs><mask id="pB1"><rect width="512" height="512" fill="#fff"/><g fill="#000"><path d="M155 238 C155 222 166 213 183 211 C232 207 280 207 329 211 C346 213 356 222 356 238 L356 286 C356 302 344 314 326 314 L305 314 L284 302 L228 302 L207 314 L186 314 C168 314 155 302 155 286 Z"/><ellipse cx="256" cy="308" rx="46" ry="57"/></g></mask><mask id="pB1-b"><rect width="512" height="512" fill="#fff"/><path d="M219 306 C223 318 230 320 237 323 C245 327 249 340 256 345 C263 340 267 327 275 323 C282 320 289 318 293 306" stroke="#000" stroke-width="7" fill="none" stroke-linecap="round"/></mask><mask id="pB1-n"><rect width="512" height="512" fill="#fff"/><g fill="#000"><ellipse cx="239" cy="281" rx="4.5" ry="6.5" transform="rotate(25 239 281)"/><ellipse cx="273" cy="281" rx="4.5" ry="6.5" transform="rotate(-25 273 281)"/></g></mask></defs>
+  <g mask="url(#pB1)"><path d="M132 222 L113 230 L113 306 L132 314 Z"/><ellipse cx="112" cy="268" rx="12" ry="40"/><path d="M380 222 L399 230 L399 306 L380 314 Z"/><ellipse cx="400" cy="268" rx="12" ry="40"/><path d="M129 252 C129 182 185 138 256 138 C327 138 383 182 383 252 L383 296 C383 352 330 383 256 383 C182 383 129 352 129 296 Z"/><g stroke="currentColor" stroke-width="5" stroke-linejoin="round"><path d="M300 150 C326 132 352 130 386 133 C378 146 368 151 362 152 L351 145 L356 154 C338 158 318 156 300 150 Z"/><path d="M258 183 C276 140 316 108 372 79 C373 99 367 111 357 118 L339 118 L350 123 C318 136 282 152 258 183 Z"/><path d="M256 184 C250 140 280 100 319 34 C333 56 334 74 329 84 L310 96 L325 95 C300 125 268 150 256 184 Z"/><path d="M256 184 C228 166 214 126 236 94 C238 106 242 114 244 117 C252 98 264 86 279 76 L282 95 C292 70 306 54 319 34 C302 78 264 122 256 184 Z"/></g></g>
+  <rect x="187" y="240" width="20" height="46" rx="10"/><rect x="305" y="240" width="20" height="46" rx="10"/><g mask="url(#pB1-b)"><ellipse cx="256" cy="308" rx="39" ry="50"/></g>
+</svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="96 24 320 368" width="48" height="55" fill="currentColor">
+  <title>Loro</title>
+  <defs><mask id="pB2"><rect width="512" height="512" fill="#fff"/><g fill="#000"><path d="M155 238 C155 222 166 213 183 211 C232 207 280 207 329 211 C346 213 356 222 356 238 L356 286 C356 302 344 314 326 314 L305 314 L284 302 L228 302 L207 314 L186 314 C168 314 155 302 155 286 Z"/><ellipse cx="256" cy="308" rx="46" ry="57"/></g></mask><mask id="pB2-b"><rect width="512" height="512" fill="#fff"/><path d="M219 306 C223 318 230 320 237 323 C245 327 249 340 256 345 C263 340 267 327 275 323 C282 320 289 318 293 306" stroke="#000" stroke-width="7" fill="none" stroke-linecap="round"/></mask><mask id="pB2-n"><rect width="512" height="512" fill="#fff"/><g fill="#000"><ellipse cx="239" cy="281" rx="4.5" ry="6.5" transform="rotate(25 239 281)"/><ellipse cx="273" cy="281" rx="4.5" ry="6.5" transform="rotate(-25 273 281)"/></g></mask></defs>
+  <g mask="url(#pB2)"><path d="M132 222 L113 230 L113 306 L132 314 Z"/><ellipse cx="112" cy="268" rx="12" ry="40"/><path d="M380 222 L399 230 L399 306 L380 314 Z"/><ellipse cx="400" cy="268" rx="12" ry="40"/><path d="M129 252 C129 182 185 138 256 138 C327 138 383 182 383 252 L383 296 C383 352 330 383 256 383 C182 383 129 352 129 296 Z"/><g stroke="currentColor" stroke-width="5" stroke-linejoin="round"><path d="M300 150 C326 132 352 130 386 133 C378 146 368 151 362 152 L351 145 L356 154 C338 158 318 156 300 150 Z"/><path d="M258 183 C276 140 316 108 372 79 C373 99 367 111 357 118 L339 118 L350 123 C318 136 282 152 258 183 Z"/><path d="M256 184 C250 140 280 100 319 34 C333 56 334 74 329 84 L310 96 L325 95 C300 125 268 150 256 184 Z"/><path d="M256 184 C228 166 214 126 236 94 C238 106 242 114 244 117 C252 98 264 86 279 76 L282 95 C292 70 306 54 319 34 C302 78 264 122 256 184 Z"/></g></g>
+  <rect x="187" y="240" width="20" height="46" rx="10"/><rect x="305" y="240" width="20" height="46" rx="10"/><g mask="url(#pB2-b)"><ellipse cx="256" cy="308" rx="39" ry="50"/></g>
+</svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="96 24 320 368" width="24" height="28" fill="currentColor">
+  <title>Loro</title>
+  <defs><mask id="pB3"><rect width="512" height="512" fill="#fff"/><g fill="#000"><path d="M155 238 C155 222 166 213 183 211 C232 207 280 207 329 211 C346 213 356 222 356 238 L356 286 C356 302 344 314 326 314 L305 314 L284 302 L228 302 L207 314 L186 314 C168 314 155 302 155 286 Z"/><ellipse cx="256" cy="308" rx="46" ry="57"/></g></mask><mask id="pB3-b"><rect width="512" height="512" fill="#fff"/><path d="M219 306 C223 318 230 320 237 323 C245 327 249 340 256 345 C263 340 267 327 275 323 C282 320 289 318 293 306" stroke="#000" stroke-width="7" fill="none" stroke-linecap="round"/></mask><mask id="pB3-n"><rect width="512" height="512" fill="#fff"/><g fill="#000"><ellipse cx="239" cy="281" rx="4.5" ry="6.5" transform="rotate(25 239 281)"/><ellipse cx="273" cy="281" rx="4.5" ry="6.5" transform="rotate(-25 273 281)"/></g></mask></defs>
+  <g mask="url(#pB3)"><path d="M132 222 L113 230 L113 306 L132 314 Z"/><ellipse cx="112" cy="268" rx="12" ry="40"/><path d="M380 222 L399 230 L399 306 L380 314 Z"/><ellipse cx="400" cy="268" rx="12" ry="40"/><path d="M129 252 C129 182 185 138 256 138 C327 138 383 182 383 252 L383 296 C383 352 330 383 256 383 C182 383 129 352 129 296 Z"/><g stroke="currentColor" stroke-width="5" stroke-linejoin="round"><path d="M300 150 C326 132 352 130 386 133 C378 146 368 151 362 152 L351 145 L356 154 C338 158 318 156 300 150 Z"/><path d="M258 183 C276 140 316 108 372 79 C373 99 367 111 357 118 L339 118 L350 123 C318 136 282 152 258 183 Z"/><path d="M256 184 C250 140 280 100 319 34 C333 56 334 74 329 84 L310 96 L325 95 C300 125 268 150 256 184 Z"/><path d="M256 184 C228 166 214 126 236 94 C238 106 242 114 244 117 C252 98 264 86 279 76 L282 95 C292 70 306 54 319 34 C302 78 264 122 256 184 Z"/></g></g>
+  <rect x="187" y="240" width="20" height="46" rx="10"/><rect x="305" y="240" width="20" height="46" rx="10"/><g mask="url(#pB3-b)"><ellipse cx="256" cy="308" rx="39" ry="50"/></g>
+</svg></div>
+  <figcaption><b>Silueta B</b><span>Pico entero en tinta, separado por una línea.</span></figcaption></figure><figure class="card sil"><div class="row"><svg xmlns="http://www.w3.org/2000/svg" viewBox="96 24 320 368" width="120" height="138" fill="currentColor">
+  <title>Loro</title>
+  <defs><mask id="pC1"><rect width="512" height="512" fill="#fff"/><g fill="#000"><path d="M155 238 C155 222 166 213 183 211 C232 207 280 207 329 211 C346 213 356 222 356 238 L356 286 C356 302 344 314 326 314 L305 314 L284 302 L228 302 L207 314 L186 314 C168 314 155 302 155 286 Z"/></g></mask><mask id="pC1-b"><rect width="512" height="512" fill="#fff"/><path d="M219 306 C223 318 230 320 237 323 C245 327 249 340 256 345 C263 340 267 327 275 323 C282 320 289 318 293 306" stroke="#000" stroke-width="7" fill="none" stroke-linecap="round"/></mask><mask id="pC1-n"><rect width="512" height="512" fill="#fff"/><g fill="#000"><ellipse cx="239" cy="281" rx="4.5" ry="6.5" transform="rotate(25 239 281)"/><ellipse cx="273" cy="281" rx="4.5" ry="6.5" transform="rotate(-25 273 281)"/></g></mask></defs>
+  <g mask="url(#pC1)"><path d="M132 222 L113 230 L113 306 L132 314 Z"/><ellipse cx="112" cy="268" rx="12" ry="40"/><path d="M380 222 L399 230 L399 306 L380 314 Z"/><ellipse cx="400" cy="268" rx="12" ry="40"/><path d="M129 252 C129 182 185 138 256 138 C327 138 383 182 383 252 L383 296 C383 352 330 383 256 383 C182 383 129 352 129 296 Z"/><g stroke="currentColor" stroke-width="5" stroke-linejoin="round"><path d="M300 150 C326 132 352 130 386 133 C378 146 368 151 362 152 L351 145 L356 154 C338 158 318 156 300 150 Z"/><path d="M258 183 C276 140 316 108 372 79 C373 99 367 111 357 118 L339 118 L350 123 C318 136 282 152 258 183 Z"/><path d="M256 184 C250 140 280 100 319 34 C333 56 334 74 329 84 L310 96 L325 95 C300 125 268 150 256 184 Z"/><path d="M256 184 C228 166 214 126 236 94 C238 106 242 114 244 117 C252 98 264 86 279 76 L282 95 C292 70 306 54 319 34 C302 78 264 122 256 184 Z"/></g></g>
+  <rect x="187" y="240" width="20" height="46" rx="10"/><rect x="305" y="240" width="20" height="46" rx="10"/><g mask="url(#pC1-n)"><path d="M217 304 C217 274 234 258 256 258 C278 258 295 274 295 304 Z"/><ellipse cx="256" cy="304" rx="39" ry="20"/></g>
+</svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="96 24 320 368" width="48" height="55" fill="currentColor">
+  <title>Loro</title>
+  <defs><mask id="pC2"><rect width="512" height="512" fill="#fff"/><g fill="#000"><path d="M155 238 C155 222 166 213 183 211 C232 207 280 207 329 211 C346 213 356 222 356 238 L356 286 C356 302 344 314 326 314 L305 314 L284 302 L228 302 L207 314 L186 314 C168 314 155 302 155 286 Z"/></g></mask><mask id="pC2-b"><rect width="512" height="512" fill="#fff"/><path d="M219 306 C223 318 230 320 237 323 C245 327 249 340 256 345 C263 340 267 327 275 323 C282 320 289 318 293 306" stroke="#000" stroke-width="7" fill="none" stroke-linecap="round"/></mask><mask id="pC2-n"><rect width="512" height="512" fill="#fff"/><g fill="#000"><ellipse cx="239" cy="281" rx="4.5" ry="6.5" transform="rotate(25 239 281)"/><ellipse cx="273" cy="281" rx="4.5" ry="6.5" transform="rotate(-25 273 281)"/></g></mask></defs>
+  <g mask="url(#pC2)"><path d="M132 222 L113 230 L113 306 L132 314 Z"/><ellipse cx="112" cy="268" rx="12" ry="40"/><path d="M380 222 L399 230 L399 306 L380 314 Z"/><ellipse cx="400" cy="268" rx="12" ry="40"/><path d="M129 252 C129 182 185 138 256 138 C327 138 383 182 383 252 L383 296 C383 352 330 383 256 383 C182 383 129 352 129 296 Z"/><g stroke="currentColor" stroke-width="5" stroke-linejoin="round"><path d="M300 150 C326 132 352 130 386 133 C378 146 368 151 362 152 L351 145 L356 154 C338 158 318 156 300 150 Z"/><path d="M258 183 C276 140 316 108 372 79 C373 99 367 111 357 118 L339 118 L350 123 C318 136 282 152 258 183 Z"/><path d="M256 184 C250 140 280 100 319 34 C333 56 334 74 329 84 L310 96 L325 95 C300 125 268 150 256 184 Z"/><path d="M256 184 C228 166 214 126 236 94 C238 106 242 114 244 117 C252 98 264 86 279 76 L282 95 C292 70 306 54 319 34 C302 78 264 122 256 184 Z"/></g></g>
+  <rect x="187" y="240" width="20" height="46" rx="10"/><rect x="305" y="240" width="20" height="46" rx="10"/><g mask="url(#pC2-n)"><path d="M217 304 C217 274 234 258 256 258 C278 258 295 274 295 304 Z"/><ellipse cx="256" cy="304" rx="39" ry="20"/></g>
+</svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="96 24 320 368" width="24" height="28" fill="currentColor">
+  <title>Loro</title>
+  <defs><mask id="pC3"><rect width="512" height="512" fill="#fff"/><g fill="#000"><path d="M155 238 C155 222 166 213 183 211 C232 207 280 207 329 211 C346 213 356 222 356 238 L356 286 C356 302 344 314 326 314 L305 314 L284 302 L228 302 L207 314 L186 314 C168 314 155 302 155 286 Z"/></g></mask><mask id="pC3-b"><rect width="512" height="512" fill="#fff"/><path d="M219 306 C223 318 230 320 237 323 C245 327 249 340 256 345 C263 340 267 327 275 323 C282 320 289 318 293 306" stroke="#000" stroke-width="7" fill="none" stroke-linecap="round"/></mask><mask id="pC3-n"><rect width="512" height="512" fill="#fff"/><g fill="#000"><ellipse cx="239" cy="281" rx="4.5" ry="6.5" transform="rotate(25 239 281)"/><ellipse cx="273" cy="281" rx="4.5" ry="6.5" transform="rotate(-25 273 281)"/></g></mask></defs>
+  <g mask="url(#pC3)"><path d="M132 222 L113 230 L113 306 L132 314 Z"/><ellipse cx="112" cy="268" rx="12" ry="40"/><path d="M380 222 L399 230 L399 306 L380 314 Z"/><ellipse cx="400" cy="268" rx="12" ry="40"/><path d="M129 252 C129 182 185 138 256 138 C327 138 383 182 383 252 L383 296 C383 352 330 383 256 383 C182 383 129 352 129 296 Z"/><g stroke="currentColor" stroke-width="5" stroke-linejoin="round"><path d="M300 150 C326 132 352 130 386 133 C378 146 368 151 362 152 L351 145 L356 154 C338 158 318 156 300 150 Z"/><path d="M258 183 C276 140 316 108 372 79 C373 99 367 111 357 118 L339 118 L350 123 C318 136 282 152 258 183 Z"/><path d="M256 184 C250 140 280 100 319 34 C333 56 334 74 329 84 L310 96 L325 95 C300 125 268 150 256 184 Z"/><path d="M256 184 C228 166 214 126 236 94 C238 106 242 114 244 117 C252 98 264 86 279 76 L282 95 C292 70 306 54 319 34 C302 78 264 122 256 184 Z"/></g></g>
+  <rect x="187" y="240" width="20" height="46" rx="10"/><rect x="305" y="240" width="20" height="46" rx="10"/><g mask="url(#pC3-n)"><path d="M217 304 C217 274 234 258 256 258 C278 258 295 274 295 304 Z"/><ellipse cx="256" cy="304" rx="39" ry="20"/></g>
+</svg></div>
+  <figcaption><b>Silueta C</b><span>Lo más simple: el pico asoma en el visor, con sus orificios.</span></figcaption></figure></div>
+</body></html>

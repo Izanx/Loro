@@ -1,0 +1,167 @@
+/* Fonts offered in Apariencia, the same files the Android app ships (SIL OFL / Ubuntu Font Licence).
+   A browser only downloads the ones in use.
+   size-adjust evens out their apparent size: monospace faces are much wider than the original. */
+@font-face { font-family: 'lo-inter'; src: url('/static/fonts/inter.ttf') format('truetype'); font-weight: 100 900; size-adjust: 94%; font-display: swap; }
+@font-face { font-family: 'lo-jetbrains_mono'; src: url('/static/fonts/jetbrains_mono.ttf') format('truetype'); font-weight: 100 900; size-adjust: 85%; font-display: swap; }
+@font-face { font-family: 'lo-fira_code'; src: url('/static/fonts/fira_code.ttf') format('truetype'); font-weight: 100 900; size-adjust: 86%; font-display: swap; }
+@font-face { font-family: 'lo-ibm_plex_sans'; src: url('/static/fonts/ibm_plex_sans.ttf') format('truetype'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'lo-ibm_plex_mono'; src: url('/static/fonts/ibm_plex_mono.ttf') format('truetype'); font-weight: 100 900; size-adjust: 86%; font-display: swap; }
+@font-face { font-family: 'lo-space_grotesk'; src: url('/static/fonts/space_grotesk.ttf') format('truetype'); font-weight: 100 900; size-adjust: 97%; font-display: swap; }
+@font-face { font-family: 'lo-vt323_regular'; src: url('/static/fonts/vt323_regular.ttf') format('truetype'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'lo-ubuntu_regular'; src: url('/static/fonts/ubuntu_regular.ttf') format('truetype'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'lo-plus_jakarta_sans'; src: url('/static/fonts/plus_jakarta_sans.ttf') format('truetype'); font-weight: 100 900; size-adjust: 96%; font-display: swap; }
+@font-face { font-family: 'lo-literata'; src: url('/static/fonts/literata.ttf') format('truetype'); font-weight: 100 900; size-adjust: 97%; font-display: swap; }
+@font-face { font-family: 'lo-roboto_mono'; src: url('/static/fonts/roboto_mono.ttf') format('truetype'); font-weight: 100 900; size-adjust: 90%; font-display: swap; }
+@font-face { font-family: 'lo-source_code_pro'; src: url('/static/fonts/source_code_pro.ttf') format('truetype'); font-weight: 100 900; size-adjust: 90%; font-display: swap; }
+/* Geologica (SIL OFL, branding/fonts): only for the name «Loro» in the headers, at weight 600. */
+@font-face { font-family: 'lo-geologica'; src: url('/static/fonts/geologica.ttf') format('truetype'); font-weight: 400 800; font-display: swap; }
+
+html[data-font] body, html[data-font] .font-body, html[data-font] .font-sans, html[data-font] .font-title, html[data-font] .font-label { font-family: var(--lo-font-sans) !important; }
+html[data-font] .font-headline, html[data-font] .font-display { font-family: var(--lo-font-display) !important; }
+html[data-font] .font-code, html[data-font] .font-mono, html[data-font] kbd, html[data-font] pre, html[data-font] code, html[data-font] .diff-line { font-family: var(--lo-font-mono) !important; }
+
+.lo-brand { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; }
+.lo-brand svg { width: 100%; height: 100%; overflow: visible; }
+/* The one-ink PARROT (live voice, setup, [data-brand]) blinks and looks around; [data-working] bobs. */
+.lo-brand .lo-eye { transform-box: fill-box; transform-origin: center; }
+.lo-brand:not([data-state]) .lo-eye { animation: lo-blink 4.2s infinite; }
+.lo-brand:not([data-state]) .lo-eyes { animation: lo-glyph-look 6s ease-in-out infinite; }
+.lo-brand[data-working] { animation: lo-glyph-bob 1.4s ease-in-out infinite; }
+.lo-brand[data-working] .lo-eyes { animation-duration: 2.2s; }
+@keyframes lo-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+@keyframes lo-glyph-look { 0%, 40%, 100% { transform: translateX(0); } 55%, 65% { transform: translateX(1px); } 78%, 88% { transform: translateX(-1px); } }
+@keyframes lo-glyph-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12%); } }
+/* C-73: the chat's parrot, with no bubble, centred on the first line of its message (26 px over a 24 px line).
+   Pills, notices and cards draw their first line lower, so the parrot moves down with them. */
+.lo-chat-avatar { display: flex; flex: none; align-items: center; justify-content: center; }
+.lo-chat-avatar[data-chat-avatar="message"]:not(.lo-avatar-bubble) { margin-top: -1px; }
+.lo-chat-avatar[data-chat-avatar="message"]:not(.lo-avatar-bubble):has(+ .lo-assistant-content > [data-avatar-align="steps"]:first-child) { margin-top: 1px; }
+.lo-chat-avatar[data-chat-avatar="message"]:not(.lo-avatar-bubble):has(+ .lo-assistant-content > [data-avatar-align="notice"]:first-child) { margin-top: 4px; }
+.lo-chat-avatar[data-chat-avatar="message"]:not(.lo-avatar-bubble):has(+ .lo-assistant-content > [data-avatar-align="checklist"]:first-child) { margin-top: 6px; }
+/* Another icon chosen in Options keeps the bubble it had, without poses. */
+.lo-chat-avatar.lo-avatar-bubble {
+  width: 32px;
+  height: 32px;
+  border: 1px solid rgb(var(--lo-outline-variant));
+  border-radius: 50%;
+  background: rgb(var(--lo-surface-container));
+}
+.lo-avatar-bubble[data-chat-avatar="welcome"] { width: 56px; height: 56px; }
+.lo-avatar-bubble[data-chat-avatar="message"] { margin-top: 2px; }
+
+/* The colour parrot (viewBox 20 20 472 400): the head, crest to chin, fills the box; the adornments overflow it. */
+.lo-brand[data-state] { position: relative; }
+.lo-brand > .lo-parrot { position: absolute; left: -17.62%; top: -4.01%; width: 135.24%; height: 114.61%; overflow: visible; }
+.lo-parrot .all, .lo-parrot .eyes, .lo-parrot .crest path, .lo-parrot .beak-top { transform-box: view-box; }
+.lo-parrot .all { transform-origin: 256px 380px; }
+.lo-parrot .eyes rect, .lo-parrot .mk, .lo-parrot .lo-mark { transform-box: fill-box; transform-origin: center; }
+.lo-parrot .crest path { transform-origin: 256px 184px; }
+.lo-parrot .beak-lower { transform-box: fill-box; transform-origin: 50% 0%; }
+.lo-parrot .beak-top { transform-origin: 256px 258px; }
+.lo-parrot .mk-sand-top, .lo-parrot .mk-sand-bottom { transform-origin: 50% 100%; }
+.lo-parrot .lo-mark { display: none; }
+.lo-brand[data-state="thinking"] [data-mark="thinking"], .lo-brand[data-state="working"] [data-mark="working"],
+.lo-brand[data-state="waiting"] [data-mark="waiting"], .lo-brand[data-state="doubt"] [data-mark="doubt"],
+.lo-brand[data-state="listening"] [data-mark="listening"], .lo-brand[data-state="done"] [data-mark="done"],
+.lo-brand[data-state="quota"] [data-mark="quota"], .lo-brand[data-state="error"] [data-mark="error"] { display: inline; }
+/* Each pose is a still posture (what stays with «reduce motion» and on old messages) plus its adornment. */
+.lo-brand[data-state="thinking"] .lo-parrot .all { transform: rotate(4deg); }
+.lo-brand[data-state="thinking"] .lo-parrot .eyes { transform: translate(6px, -10px); }
+.lo-brand[data-state="working"] .lo-parrot .eyes { transform: translateX(7px); }
+.lo-brand[data-state="working"] .lo-parrot .crest path { transform: rotate(7deg) scale(1.07); }
+.lo-brand[data-state="waiting"] .lo-parrot .all { transform: rotate(2deg); }
+.lo-brand[data-state="waiting"] .lo-parrot .eyes rect { transform: scaleY(.7); }
+.lo-brand[data-state="doubt"] .lo-parrot .all { transform: rotate(12deg); }
+.lo-brand[data-state="doubt"] .lo-parrot .eye-l { transform: scaleY(.55); }
+.lo-brand[data-state="doubt"] .lo-parrot .crest path { transform: rotate(9deg) scale(1.05); }
+.lo-brand[data-state="listening"] .lo-parrot .all { transform: rotate(-8deg); }
+.lo-brand[data-state="listening"] .lo-parrot .eyes { transform: translateX(-7px); }
+.lo-brand[data-state="talking"] .lo-parrot .beak-lower { transform: translateY(9px); }
+.lo-brand[data-state="talking"] .lo-parrot .beak-top { transform: translateY(-3px); }
+.lo-brand[data-state="done"] .lo-parrot .eyes rect { transform: translateY(6px) scaleY(.32); }
+.lo-brand[data-state="quota"] .lo-parrot .eyes rect { transform: translateY(14px) scaleY(.12); }
+.lo-brand[data-state="quota"] .lo-parrot .crest path { transform: rotate(10deg); }
+.lo-brand[data-state="error"] .lo-parrot .eyes { fill: #F87171; }
+
+/* The loops of branding/loro-estados.html: only the message in progress and the last one carry [data-animated]. */
+.lo-brand[data-state="idle"][data-animated] .lo-parrot .all { animation: lo-breathe 4s ease-in-out infinite; }
+.lo-brand[data-state="idle"][data-animated] .lo-parrot .eyes rect { animation: lo-blink 4.2s infinite; }
+.lo-brand[data-state="idle"][data-animated] .lo-parrot .eyes { animation: lo-look 7s ease-in-out infinite; }
+.lo-brand[data-state="idle"][data-animated] .lo-parrot .crest path { animation: lo-sway 3.4s ease-in-out infinite; }
+.lo-brand[data-state="working"][data-animated] .lo-parrot .all { animation: lo-bob 1.3s ease-in-out infinite; }
+.lo-brand[data-state="working"][data-animated] .lo-parrot .crest path { animation: lo-fan 1.3s ease-in-out infinite; }
+.lo-brand[data-state="working"][data-animated] .lo-parrot .eyes { animation: lo-scan 1.6s ease-in-out infinite; }
+.lo-brand[data-state="working"][data-animated] .lo-parrot .eyes rect { animation: lo-blink 3s infinite; }
+.lo-brand[data-state="working"][data-animated] .lo-parrot .mk-gear { animation: lo-spin 2.4s linear infinite; }
+.lo-brand[data-state="thinking"][data-animated] .lo-parrot .eyes { animation: lo-lookup 3.2s ease-in-out infinite; }
+.lo-brand[data-state="thinking"][data-animated] .lo-parrot .all { animation: lo-ponder 3.2s ease-in-out infinite; }
+.lo-brand[data-state="thinking"][data-animated] .lo-parrot .mk-dot { animation: lo-dot 1.5s ease-in-out infinite both; }
+.lo-brand[data-state="thinking"][data-animated] .lo-parrot .mk-dot.mk-2 { animation-delay: .25s; }
+.lo-brand[data-state="thinking"][data-animated] .lo-parrot .mk-dot.mk-3 { animation-delay: .5s; }
+.lo-brand[data-state="waiting"][data-animated] .lo-parrot .eyes rect { animation: lo-slowblink 3.6s infinite; }
+.lo-brand[data-state="waiting"][data-animated] .lo-parrot .all { animation: lo-rock 3.6s ease-in-out infinite; }
+.lo-brand[data-state="waiting"][data-animated] .lo-parrot .crest path { animation: lo-sway 3.6s ease-in-out infinite; }
+.lo-brand[data-state="waiting"][data-animated] [data-mark="waiting"] { animation: lo-hgflip 4s ease-in-out infinite; }
+.lo-brand[data-state="waiting"][data-animated] .lo-parrot .mk-sand-top { animation: lo-hgtop 4s ease-in infinite; }
+.lo-brand[data-state="waiting"][data-animated] .lo-parrot .mk-sand-bottom { animation: lo-hgbot 4s ease-in infinite; }
+.lo-brand[data-state="doubt"][data-animated] .lo-parrot .all { animation: lo-tiltq 2.8s ease-in-out infinite; }
+.lo-brand[data-state="doubt"][data-animated] .lo-parrot .eye-l { animation: lo-squint 2.8s ease-in-out infinite; }
+.lo-brand[data-state="doubt"][data-animated] .lo-parrot .crest path { animation: lo-perk 2.8s ease-in-out infinite; }
+.lo-brand[data-state="doubt"][data-animated] [data-mark="doubt"] { animation: lo-pop 2.8s ease-in-out infinite; }
+.lo-brand[data-state="listening"][data-animated] .lo-parrot .all { animation: lo-lean 2.6s ease-in-out infinite; }
+.lo-brand[data-state="listening"][data-animated] .lo-parrot .eyes rect { animation: lo-blink 5s infinite; }
+.lo-brand[data-state="listening"][data-animated] .lo-parrot .mk-wave { animation: lo-wave 1.5s ease-out infinite both; }
+.lo-brand[data-state="listening"][data-animated] .lo-parrot .mk-wave.mk-2 { animation-delay: .2s; }
+.lo-brand[data-state="listening"][data-animated] .lo-parrot .mk-wave.mk-3 { animation-delay: .4s; }
+.lo-brand[data-state="talking"][data-animated] .lo-parrot .beak-lower { animation: lo-talk .3s ease-in-out infinite alternate; }
+.lo-brand[data-state="talking"][data-animated] .lo-parrot .beak-top { animation: lo-talkup .3s ease-in-out infinite alternate; }
+.lo-brand[data-state="talking"][data-animated] .lo-parrot .all { animation: lo-nod 1.2s ease-in-out infinite; }
+.lo-brand[data-state="talking"][data-animated] .lo-parrot .eyes rect { animation: lo-blink 3.6s infinite; }
+/* «Done» hops once when a turn ends here and then stays in its still pose (the closed happy eyes above). */
+.lo-brand[data-state="done"][data-animated] .lo-parrot .all { animation: lo-hop 1.8s ease-in-out; }
+.lo-brand[data-state="done"][data-animated] .lo-parrot .crest path { animation: lo-fan 1.8s ease-in-out; }
+.lo-brand[data-state="done"][data-animated] .lo-parrot .mk-spark { animation: lo-twinkle 1.4s ease-in-out both; }
+.lo-brand[data-state="done"][data-animated] .lo-parrot .mk-spark.mk-2 { animation-delay: .2s; }
+.lo-brand[data-state="done"][data-animated] .lo-parrot .mk-spark.mk-3 { animation-delay: .4s; }
+.lo-brand[data-state="quota"][data-animated] .lo-parrot .all { animation: lo-breathe 5s ease-in-out infinite; }
+.lo-brand[data-state="quota"][data-animated] .lo-parrot .mk-z { animation: lo-zz 3s ease-in infinite both; }
+.lo-brand[data-state="quota"][data-animated] .lo-parrot .mk-z.mk-2 { animation-delay: 1s; }
+.lo-brand[data-state="quota"][data-animated] .lo-parrot .mk-z.mk-3 { animation-delay: 2s; }
+.lo-brand[data-state="error"][data-animated] .lo-parrot .all { animation: lo-shake 2.2s ease-in-out infinite; }
+.lo-brand[data-state="error"][data-animated] [data-mark="error"] { animation: lo-pop 2.2s ease-in-out infinite; }
+
+@keyframes lo-slowblink { 0%, 80%, 100% { transform: scaleY(1); } 88% { transform: scaleY(.1); } }
+@keyframes lo-look { 0%, 30%, 100% { transform: translateX(0); } 40%, 55% { transform: translateX(-8px); } 65%, 80% { transform: translateX(8px); } }
+@keyframes lo-scan { 0%, 100% { transform: translateX(-7px); } 50% { transform: translateX(7px); } }
+@keyframes lo-lookup { 0%, 100% { transform: translate(0, 0); } 30%, 70% { transform: translate(6px, -10px); } }
+@keyframes lo-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.018); } }
+@keyframes lo-sway { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-4deg); } }
+@keyframes lo-fan { 0%, 100% { transform: rotate(0deg) scale(1); } 50% { transform: rotate(7deg) scale(1.07); } }
+@keyframes lo-perk { 0%, 20%, 100% { transform: rotate(0deg); } 30%, 80% { transform: rotate(9deg) scale(1.05); } }
+@keyframes lo-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+@keyframes lo-hop { 0%, 60%, 100% { transform: translateY(0) scale(1); } 20% { transform: translateY(-22px) scale(1.02); } 35% { transform: translateY(0) scale(1.03, .97); } }
+@keyframes lo-ponder { 0%, 100% { transform: rotate(0deg); } 30%, 70% { transform: rotate(4deg); } }
+@keyframes lo-rock { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
+@keyframes lo-tiltq { 0%, 15%, 100% { transform: rotate(0deg); } 25%, 85% { transform: rotate(12deg); } }
+@keyframes lo-lean { 0%, 100% { transform: rotate(0deg); } 30%, 70% { transform: rotate(-8deg); } }
+@keyframes lo-nod { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(1.5deg) translateY(-2px); } }
+@keyframes lo-squint { 0%, 15%, 100% { transform: scaleY(1); } 25%, 85% { transform: scaleY(.55); } }
+@keyframes lo-talk { from { transform: translateY(0); } to { transform: translateY(9px); } }
+@keyframes lo-talkup { from { transform: translateY(0); } to { transform: translateY(-3px); } }
+/* Same as loading.js's lo-spin: the gear turns on its own centre. */
+@keyframes lo-spin { to { transform: rotate(360deg); } }
+@keyframes lo-dot { 0%, 100% { opacity: 0; transform: translateY(6px); } 30%, 70% { opacity: 1; transform: translateY(0); } }
+@keyframes lo-hgflip { 0%, 74% { transform: rotate(0deg); } 88%, 100% { transform: rotate(180deg); } }
+/* Without clip paths (one per message would clash): the top sand empties and the bottom one fills up. */
+@keyframes lo-hgtop { 0% { transform: scaleY(1); } 72%, 100% { transform: scaleY(0); } }
+@keyframes lo-hgbot { 0% { transform: scaleY(.15); } 72%, 100% { transform: scaleY(1); } }
+@keyframes lo-pop { 0%, 18% { opacity: 0; transform: translateY(10px) scale(.4); } 28% { opacity: 1; transform: translateY(-6px) scale(1.15); } 36%, 82% { opacity: 1; transform: translateY(0) scale(1); } 92%, 100% { opacity: 0; transform: translateY(-4px) scale(.9); } }
+@keyframes lo-wave { 0% { opacity: 0; transform: translateX(10px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateX(-12px); } }
+@keyframes lo-twinkle { 0%, 100% { opacity: 0; transform: scale(.3) rotate(0deg); } 40%, 60% { opacity: 1; transform: scale(1) rotate(45deg); } }
+@keyframes lo-zz { 0% { opacity: 0; transform: translate(0, 10px); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(24px, -40px); } }
+@keyframes lo-shake { 0%, 50%, 100% { transform: translateX(0); } 8%, 24% { transform: translateX(-8px) rotate(-2deg); } 16%, 32% { transform: translateX(8px) rotate(2deg); } 40% { transform: translateX(0); } }
+@media (prefers-reduced-motion: reduce) { .lo-brand, .lo-brand * { animation: none !important; } }
+
+/* The brand in the headers: the colour head next to «Loro» in Geologica. Only that name uses this face. */
+.lo-wordmark { font-family: 'lo-geologica', system-ui, sans-serif; font-weight: 600; letter-spacing: -0.01em; line-height: 1; }
+.lo-logo { display: block; flex-shrink: 0; }

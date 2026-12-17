@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher foreground: Loro's head in colour (branding/loro-cabeza.svg), inside the adaptive icon's safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.165"
+        android:scaleY="0.165"
+        android:translateX="11.76"
+        android:translateY="19.6">
+        <path
+            android:fillColor="#FFC3CED9"
+            android:pathData="M132,222 L113,230 L113,306 L132,314 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M100,268 A12,40 0 1,1 124,268 A12,40 0 1,1 100,268 Z" />
+        <path
+            android:fillColor="#FFC3CED9"
+            android:pathData="M380,222 L399,230 L399,306 L380,314 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M388,268 A12,40 0 1,1 412,268 A12,40 0 1,1 388,268 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M129,252 C129,182 185,138 256,138 C327,138 383,182 383,252 L383,296 C383,352 330,383 256,383 C182,383 129,352 129,296 Z" />
+        <path
+            android:fillColor="#FF18202A"
+            android:pathData="M155,238 C155,222 166,213 183,211 C232,207 280,207 329,211 C346,213 356,222 356,238 L356,286 C356,302 344,314 326,314 L305,314 L284,302 L228,302 L207,314 L186,314 C168,314 155,302 155,286 Z" />
+        <path
+            android:fillColor="#FF3DD9F5"
+            android:pathData="M197,240 H197 A10,10 0 0,1 207,250 V276 A10,10 0 0,1 197,286 H197 A10,10 0 0,1 187,276 V250 A10,10 0 0,1 197,240 Z" />
+        <path
+            android:fillColor="#FF3DD9F5"
+            android:pathData="M315,240 H315 A10,10 0 0,1 325,250 V276 A10,10 0 0,1 315,286 H315 A10,10 0 0,1 305,276 V250 A10,10 0 0,1 315,240 Z" />
+        <path
+            android:fillColor="#FFF29E1B"
+            android:pathData="M217,308 A39,50 0 1,1 295,308 A39,50 0 1,1 217,308 Z" />
+        <path
+            android:fillColor="#FFFBBF24"
+            android:pathData="M217,304 C217,274 234,258 256,258 C278,258 295,274 295,304 C291,318 282,320 275,323 C267,327 263,342 256,348 C249,342 245,327 237,323 C230,320 221,318 217,304 Z" />
+        <path
+            android:fillColor="#FFFCD34D"
+            android:pathData="M248,287 A8,28 0 1,1 264,287 A8,28 0 1,1 248,287 Z" />
+        <group
+            android:pivotX="239"
+            android:pivotY="279"
+            android:rotation="25">
+            <path
+                android:fillColor="#FFD98207"
+                android:pathData="M236,279 A3,4.5 0 1,1 242,279 A3,4.5 0 1,1 236,279 Z" />
+        </group>
+        <group
+            android:pivotX="273"
+            android:pivotY="279"
+            android:rotation="-25">
+            <path
+                android:fillColor="#FFD98207"
+                android:pathData="M270,279 A3,4.5 0 1,1 276,279 A3,4.5 0 1,1 270,279 Z" />
+        </group>
+        <path
+            android:fillColor="#FFFBBF24"
+            android:pathData="M300,150 C326,132 352,130 386,133 C378,146 368,151 362,152 L351,145 L356,154 C338,158 318,156 300,150 Z" />
+        <path
+            android:fillColor="#FF1FB0D2"
+            android:pathData="M258,183 C276,140 316,108 372,79 C373,99 367,111 357,118 L339,118 L350,123 C318,136 282,152 258,183 Z" />
+        <path
+            android:fillColor="#FFEF3B36"
+            android:pathData="M256,184 C250,140 280,100 319,34 C333,56 334,74 329,84 L310,96 L325,95 C300,125 268,150 256,184 Z" />
+        <path
+            android:fillColor="#FF22B45F"
+            android:pathData="M256,184 C228,166 214,126 236,94 C238,106 242,114 244,117 C252,98 264,86 279,76 L282,95 C292,70 306,54 319,34 C302,78 264,122 256,184 Z" />
+    </group>
+</vector>

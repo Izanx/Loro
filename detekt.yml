@@ -1,0 +1,52 @@
+# Today's warnings live in detekt-baseline.xml (regenerate it with ./gradlew detektBaseline only to drop fixed
+# ones); any new warning fails the build.
+build:
+  maxIssues: 0
+
+complexity:
+  # Generous limits for Compose screens: they flag what keeps growing, not every long layout.
+  LongMethod:
+    active: true
+    threshold: 120
+  LongParameterList:
+    active: false
+  CyclomaticComplexMethod:
+    active: true
+    threshold: 25
+    ignoreSimpleWhenEntries: true
+  TooManyFunctions:
+    active: true
+    thresholdInFiles: 40
+    thresholdInClasses: 40
+    thresholdInInterfaces: 40
+    thresholdInObjects: 40
+    thresholdInEnums: 20
+    ignorePrivate: false
+
+style:
+  MaxLineLength:
+    active: false
+  MagicNumber:
+    active: false
+  ReturnCount:
+    active: false
+  UnusedPrivateMember:
+    active: true
+  WildcardImport:
+    active: false
+  ForbiddenComment:
+    active: false
+
+naming:
+  FunctionNaming:
+    active: false
+  PackageNaming:
+    active: true
+  VariableNaming:
+    active: true
+
+exceptions:
+  TooGenericExceptionCaught:
+    active: false
+  SwallowedException:
+    active: false

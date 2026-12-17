@@ -1,0 +1,79 @@
+# CI: the same checks as `scripts/loro-check.sh lint|test`, which are the ones we run by hand.
+# Runs on every push and pull request. Linux only for now; macOS-only tests may need a separate job.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r server/requirements.txt -r server/requirements-dev.txt
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Web lint tool
+        run: npm install -g oxlint
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Lint (ruff, mypy, oxlint, detekt)
+        run: ./scripts/loro-check.sh lint
+
+      - name: Tests (unittest, Android unit tests)
+        run: ./scripts/loro-check.sh test
+
+  # The installers on the three systems the README promises. Each one installs Loro from this checkout into a
+  # temporary folder (no autostart, no server), checks that the package imports, and removes it again.
+  installers:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install (macOS and Linux)
+        if: runner.os != 'Windows'
+        run: |
+          sh install.sh --yes --no-start --no-autostart --no-open --source "$GITHUB_WORKSPACE" --home "$RUNNER_TEMP/loro-home"
+          "$RUNNER_TEMP/loro-home/venv/bin/python" -c "import loro_api; print('Loro', loro_api.__version__)"
+          sh install.sh --uninstall --home "$RUNNER_TEMP/loro-home"
+          test ! -e "$RUNNER_TEMP/loro-home/venv"
+
+      - name: Install (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          powershell -ExecutionPolicy Bypass -File install.ps1 --yes --no-start --no-autostart --no-open --source "$env:GITHUB_WORKSPACE" --home "$env:RUNNER_TEMP\loro-home"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          & "$env:RUNNER_TEMP\loro-home\venv\Scripts\python.exe" -c "import loro_api; print('Loro', loro_api.__version__)"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          powershell -ExecutionPolicy Bypass -File install.ps1 --uninstall --home "$env:RUNNER_TEMP\loro-home"
+          if (Test-Path "$env:RUNNER_TEMP\loro-home\venv") { exit 1 }

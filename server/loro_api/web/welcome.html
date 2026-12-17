@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark" />
+  <title>Welcome to Loro</title>
+  <link rel="icon" type="image/svg+xml" href="/static/loro-cabeza.svg" />
+  <link rel="icon" type="image/png" href="/icon-192.png" />
+  <link rel="mask-icon" href="/static/loro-silueta.svg" color="#22B45F" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
+  <script src="/static/legacy-storage.js"></script>
+  <script src="/static/wheel-latch.js"></script>
+  <link href="/static/material-symbols.css" rel="stylesheet" />
+  <link href="/static/theme.css" rel="stylesheet" />
+  <link href="/static/dialog.css" rel="stylesheet" />
+  <script>if ((localStorage.getItem('loro_theme') || 'dark') === 'light') document.documentElement.classList.add('light');</script>
+  <style>
+    .step-enter { animation: stepIn .25s ease-out; }
+    @keyframes stepIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  </style>
+  <script src="/static/loading.js"></script>
+  <script src="/static/themes.js"></script>
+  <link href="/static/fonts.css" rel="stylesheet" />
+  <script src="/static/brand.js"></script>
+  <script src="/static/presentation.js"></script>
+  <!-- Last on purpose, as the Tailwind script used to inject its style: the app's own CSS and Google's font CSS come first, so Tailwind's `hidden` and `text-[Npx]` win over `.rp-tab { display: flex }` and `.material-symbols-outlined { font-size: 24px }`. -->
+  <link rel="stylesheet" href="/static/vendor/tailwind.css" />
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="min-h-screen flex flex-col">
+    <header class="sticky top-0 z-20 border-b border-outline-variant/60 bg-surface-container-low/95 backdrop-blur">
+      <div class="max-w-3xl mx-auto px-4 md:px-6 py-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="grid place-items-center w-9 h-9 rounded-full bg-primary-container text-on-primary-container"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">graphic_eq</span></span>
+          <div class="min-w-0">
+            <p class="font-headline text-[17px] text-on-surface">Set up Loro</p>
+            <p id="step-caption" class="font-label text-[12px] text-on-surface-variant truncate">Paso 1</p>
+          </div>
+        </div>
+        <a href="/setup" class="font-label text-[12.5px] text-on-surface-variant hover:text-on-surface">Skip to settings</a>
+      </div>
+      <div class="max-w-3xl mx-auto px-4 md:px-6 pb-3">
+        <ol id="progress" class="steps w-full" aria-label="Progress"></ol>
+      </div>
+    </header>
+
+    <main class="flex-1 w-full max-w-3xl mx-auto px-4 md:px-6 py-6 md:py-10">
+      <div id="banner" role="status" class="hidden mb-4 alert text-[13.5px] font-medium"></div>
+      <div id="step" class="step-enter"></div>
+    </main>
+
+    <footer class="sticky bottom-0 border-t border-outline-variant/60 bg-surface-container-low/95 backdrop-blur">
+      <div class="max-w-3xl mx-auto px-4 md:px-6 py-3 flex items-center justify-between gap-3">
+        <button type="button" id="back" class="btn btn-ghost btn-sm gap-1">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>Back</button>
+        <button type="button" id="next" class="btn btn-primary gap-1.5">
+          <span id="next-label">Empezar</span><span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span></button>
+      </div>
+    </footer>
+  </div>
+
+  <script src="/static/i18n.js"></script>
+  <script src="/static/dialog.js"></script>
+  <script src="/static/safe.js"></script>
+  <script src="/static/engines-ui.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const esc = LoroSafe.esc;
+    let state = null;
+    let perms = null;
+    let projects = [];
+    let reach = 'home';
+    let steps = [];
+    let index = 0;
+
+    function banner(message, ok = true) {
+      const el = $('banner');
+      el.className = `mb-4 alert text-[13.5px] font-medium ${ok ? 'alert-success' : 'alert-error'}`;
+      el.textContent = message;
+    }
+    const clearBanner = () => $('banner').classList.add('hidden');
+
+    async function api(path, options = {}) {
+      const res = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...options });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || `Error ${res.status}`);
+      return data;
+    }
+
+    // ---------- shared visual pieces ----------
+    const title = (icon, text, intro) => `<div class="flex flex-col items-center text-center gap-3 mb-7">
+      <span class="grid place-items-center w-14 h-14 rounded-2xl bg-primary-container text-on-primary-container"><span class="material-symbols-outlined text-[30px]" aria-hidden="true">${icon}</span></span>
+      <h1 class="font-headline text-[26px] md:text-[30px] leading-tight text-on-surface">${text}</h1>
+      <p class="max-w-xl text-[15px] leading-relaxed text-on-surface-variant">${intro}</p></div>`;
+    const tip = (icon, text) => `<div class="alert flex gap-3 p-3.5 text-left">
+      <span class="material-symbols-outlined text-[20px] text-tertiary" aria-hidden="true">${icon}</span>
+      <p class="text-[13.5px] leading-relaxed text-on-surface-variant">${text}</p></div>`;
+    const choice = (name, value, icon, head, text, selected, badge = '') => `<label class="card card-bordered bg-base-100 flex-row gap-3.5 cursor-pointer p-4 transition-colors ${selected ? '!border-primary !bg-surface-container' : 'hover:bg-surface-container'}">
+      <input type="radio" name="${name}" value="${value}" ${selected ? 'checked' : ''} class="radio radio-sm mt-1 shrink-0" />
+      <span class="material-symbols-outlined text-[26px] text-primary" aria-hidden="true">${icon}</span>
+      <span class="min-w-0"><span class="flex flex-wrap items-center gap-2 font-title text-[15px] font-semibold text-on-surface">${head}${badge}</span>
+      <span class="mt-1 block text-[13.5px] leading-relaxed text-on-surface-variant">${text}</span></span></label>`;
+    const statusRow = (ok, label, explain, actions) => `<div class="card card-bordered bg-base-100 ${ok ? '' : '!border-warning/50'} p-4 flex flex-col gap-3">
+      <div class="flex items-start gap-3">
+        <span class="material-symbols-outlined text-[24px] ${ok ? 'text-success' : ok === null ? 'text-on-surface-variant' : 'text-warning'}" aria-hidden="true">${ok ? 'check_circle' : ok === null ? 'help' : 'error'}</span>
+        <div><p class="font-title text-[15px] font-semibold text-on-surface">${label}</p><p class="mt-1 text-[13.5px] leading-relaxed text-on-surface-variant">${explain}</p></div>
+      </div>${actions ? `<div class="flex flex-wrap gap-2 pl-9">${actions}</div>` : ''}</div>`;
+    const smallButton = (attrs, icon, text) => `<button type="button" ${attrs} class="btn btn-sm gap-1.5"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">${icon}</span>${text}</button>`;
+
+    // ---------- steps ----------
+    const STEPS = {
+      welcome: {
+        caption: LoroI18n.t('Welcome'), next: 'Empezar',
+        render: () => title('waving_hand', LoroI18n.t('Talk to your AI agents from your phone'),
+          LoroI18n.t('Loro connects your phone to this computer so you can give work to agents like Claude Code, Codex or Antigravity, by voice or text, wherever you are.')) + `
+          <div class="card card-bordered bg-base-100 grid grid-cols-3 items-center gap-2 md:gap-4 p-5 md:p-7 mb-6 text-center">
+            <div class="flex flex-col items-center gap-2"><span class="material-symbols-outlined text-[40px] text-primary" aria-hidden="true">smartphone</span><span class="font-title text-[13.5px] font-semibold">${LoroI18n.t('Your phone')}</span><span class="text-[12px] text-on-surface-variant">${LoroI18n.t('You speak or type')}</span></div>
+            <div class="flex flex-col items-center gap-1"><span class="material-symbols-outlined text-[28px] text-outline" aria-hidden="true">sync_alt</span><span class="text-[11.5px] text-on-surface-variant">${LoroI18n.t('Secure connection')}</span></div>
+            <div class="flex flex-col items-center gap-2"><span class="material-symbols-outlined text-[40px] text-secondary" aria-hidden="true">laptop_mac</span><span class="font-title text-[13.5px] font-semibold">${LoroI18n.t('This computer')}</span><span class="text-[12px] text-on-surface-variant">${LoroI18n.t('The agent works on your projects')}</span></div>
+          </div>
+          <h2 class="font-title text-[16px] font-semibold mb-3">${LoroI18n.t('In about 5 minutes you will:')}</h2>
+          <ol class="grid gap-2 mb-6">${[
+            ['smart_toy', LoroI18n.t('Check which agents you have and get them ready')],
+            ['folder_open', LoroI18n.t('Say where you keep your projects')],
+            ['wifi', LoroI18n.t('Choose where you will connect from')],
+            ['qr_code_scanner', LoroI18n.t('Pair your phone by scanning a QR code')],
+          ].map(([icon, text], i) => `<li class="flex items-center gap-3 rounded-md bg-surface-container-low border border-outline-variant px-4 py-3"><span class="grid place-items-center w-7 h-7 rounded-full bg-primary-container text-on-primary-container font-title text-[13px] font-bold">${i + 1}</span><span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">${icon}</span><span class="text-[14px]">${text}</span></li>`).join('')}</ol>
+          ${tip('lightbulb', LoroI18n.t('You can change all this later in <strong>Settings</strong>. Nothing you choose here is final.'))}`,
+      },
+
+      permissions: {
+        caption: LoroI18n.t('Mac permissions'), next: LoroI18n.t('Continue'),
+        render: () => title('verified_user', LoroI18n.t('Give Loro permission on your Mac'),
+          LoroI18n.t('macOS protects some folders and the network. Without these permissions the agent could not open some projects and the phone could not find this computer.')) + `
+          <div class="grid gap-3 mb-5">
+            ${statusRow(perms?.disk_access_ok, LoroI18n.t('Full disk access'),
+              `${LoroI18n.t('Needed if your projects are in Documents, Desktop, iCloud or an external disk')}${perms?.external_volumes?.length ? ` (${LoroI18n.t('I see')} ${perms.external_volumes.map(esc).join(', ')})` : ''}.<br><span class="text-on-surface">How:</span> press the button, look for <strong>Loro</strong> in the list and turn it on. If it is not there, press <strong>+</strong> and choose it in Applications.`,
+              smallButton('data-privacy="all_files"', 'open_in_new', LoroI18n.t('Open disk settings')))}
+            ${statusRow(perms?.local_network_ok, LoroI18n.t('Local network'),
+              'Lets your phone find this Mac on your Wi-Fi.<br><span class="text-on-surface">How:</span> press the button and turn on <strong>Loro</strong> in the Local Network list.',
+              smallButton('data-privacy="local_network"', 'open_in_new', LoroI18n.t('Open network settings')))}
+          </div>
+          <div class="flex justify-center">${smallButton('data-recheck-perms', 'refresh', LoroI18n.t('Done, check again'))}</div>`,
+      },
+
+      engines: {
+        caption: LoroI18n.t('Agents'), next: LoroI18n.t('Continue'),
+        render: () => title('smart_toy', LoroI18n.t('Choose your AI agents'),
+          LoroI18n.t('An agent is the program that does the work: it reads your code, changes it and runs commands. You need <strong>at least one</strong> installed and signed in. With several, you can switch between them from the chat.')) + `
+          <div class="mb-5">${tip('payments', LoroI18n.t('Each agent uses your own account (your Claude or ChatGPT subscription, say). Loro charges nothing and sees none of your data: it is only the bridge.'))}</div>
+          <div id="engines" class="flex flex-col gap-4"><p class="text-center text-[13px] text-on-surface-variant">${LoroI18n.t('Checking what you have installed…')}</p></div>`,
+        mount: async () => {
+          const box = $('engines');
+          try { await LoroEngines.load(); } catch (err) { box.innerHTML = `<p class="text-error">${esc(err.message)}</p>`; return; }
+          LoroEngines.render(box, 'wizard');
+          if (!box.dataset.bound) { LoroEngines.bind(box, 'wizard'); box.dataset.bound = '1'; }
+        },
+        leave: async () => {
+          if (LoroEngines.list().some(LoroEngines.ready)) return true;
+          return LoroDialog.confirm({ title: LoroI18n.t('No agent is ready yet'), message: LoroI18n.t('Without an agent Loro cannot do anything. You can go on and finish later in Settings.'), ok: LoroI18n.t('Continue anyway') });
+        },
+      },
+
+      projects: {
+        caption: LoroI18n.t('Projects'), next: LoroI18n.t('Save and continue'),
+        render: () => title('folder_open', LoroI18n.t('Where do you keep your projects?'),
+          LoroI18n.t('Pick the folder that holds your projects. Each subfolder appears in the app as a project, and the agent works inside the one you choose.')) + `
+          <div class="card card-bordered bg-base-100 p-5 flex flex-col gap-4 mb-5">
+            <ul id="projects" class="flex flex-col gap-2"></ul>
+            <div class="flex gap-2">
+              <input id="project-new" placeholder="/Users/you/Projects" class="input input-bordered input-sm flex-1 min-w-0 font-code text-[13px]" />
+              <button type="button" id="project-add" class="btn btn-primary btn-sm">${LoroI18n.t('Add')}</button>
+            </div>
+          </div>
+          ${tip('info', LoroI18n.t('Type the full folder path. On a Mac you can drag the folder from Finder into a Terminal window to see its path.'))}`,
+        mount: () => {
+          const draw = () => {
+            $('projects').innerHTML = projects.length ? projects.map((path, i) => `<li class="flex items-center gap-2 rounded-DEFAULT bg-surface-container border border-outline-variant px-3 py-2.5">
+              <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">folder</span>
+              <code class="flex-1 min-w-0 truncate font-code text-[13px]">${esc(path)}</code>
+              <button type="button" data-remove="${i}" class="btn btn-ghost btn-sm btn-square text-on-surface-variant" aria-label="${esc(LoroI18n.t(`Remove ${path}`))}"><span class="material-symbols-outlined text-[19px]" aria-hidden="true">close</span></button></li>`).join('')
+              : '<li class="text-[13.5px] text-on-surface-variant">You have not added a folder yet.</li>';
+          };
+          draw();
+          $('project-add').onclick = () => {
+            const value = $('project-new').value.trim();
+            if (value && !projects.includes(value)) projects.push(value);
+            $('project-new').value = '';
+            draw();
+          };
+          $('projects').onclick = (event) => {
+            const button = event.target.closest('[data-remove]');
+            if (button) { projects.splice(Number(button.dataset.remove), 1); draw(); }
+          };
+        },
+        leave: async () => {
+          const pending = $('project-new').value.trim();
+          if (pending && !projects.includes(pending)) projects.push(pending);
+          if (!projects.length) { banner(LoroI18n.t('Add at least one project folder.'), false); return false; }
+          await api('/api/setup/config', { method: 'POST', body: JSON.stringify({ projects_dirs: projects, default_workdir: projects[0] }) });
+          return true;
+        },
+      },
+
+      connection: {
+        caption: LoroI18n.t('Connection'), next: LoroI18n.t('Save and continue'),
+        render: () => title('wifi', LoroI18n.t('Where will you use Loro from?'),
+          LoroI18n.t('Depending on your choice, Loro opens only to your home network or also to the internet through a secure service.')) + `
+          <div class="grid gap-3 mb-5">
+            ${choice('reach', 'home', 'home', LoroI18n.t('At home, on the same Wi-Fi'), LoroI18n.t('Phone and computer must be on the same network. The simplest option, nothing else needed.'), reach === 'home', '<span class="badge badge-success badge-sm text-on-success-container">Easiest</span>')}
+            ${choice('reach', 'anywhere', 'public', LoroI18n.t('At home and away'), LoroI18n.t('For using it from the street or from work. You need a service that makes a secure tunnel to your computer; we explain how right below.'), reach === 'anywhere')}
+            ${choice('reach', 'local', 'computer', LoroI18n.t('Only on this computer'), LoroI18n.t('Nobody else can connect. Handy for trying Loro in the browser, but the phone app will not work.'), reach === 'local')}
+          </div>
+          <div id="anywhere-help" class="${reach === 'anywhere' ? '' : 'hidden'} rounded-xl bg-surface-container-low border border-outline-variant p-5 flex flex-col gap-4">
+            <p class="font-title text-[15px] font-semibold">${LoroI18n.t('Connecting from outside with Tailscale (recommended)')}</p>
+            <ol class="flex flex-col gap-2.5 text-[13.5px] leading-relaxed text-on-surface-variant">
+              <li><strong class="text-on-surface">1.</strong> ${LoroI18n.t('Download Tailscale at')} <a href="https://tailscale.com/download" target="_blank" rel="noopener" class="text-primary hover:underline">tailscale.com/download</a> ${LoroI18n.t('and install it on this computer.')}</li>
+              <li><strong class="text-on-surface">2.</strong> ${LoroI18n.t('Install it on your phone too and sign in with the')} <strong>${LoroI18n.t('same account')}</strong>.</li>
+              <li><strong class="text-on-surface">3.</strong> ${LoroI18n.t('The Tailscale app on the computer shows its name, something like')} <code class="font-code text-primary">my-mac.tailnet.ts.net</code>${LoroI18n.t('. Type it here:')}</li>
+            </ol>
+            <input id="public-url" value="${esc(state.config.public_url || '')}" placeholder="my-mac.tailnet.ts.net" class="input input-bordered input-sm font-code text-[13px]" />
+            <p class="text-[12.5px] text-on-surface-variant">${LoroI18n.t('Using Cloudflare Tunnel or your own domain? Type its address here (for example')} <code class="font-code">https://loro.tudominio.com</code>).</p>
+          </div>`,
+        mount: () => {
+          document.querySelectorAll('input[name="reach"]').forEach((input) => input.addEventListener('change', () => { reach = input.value; showStep(); }));
+        },
+        leave: async () => {
+          const host = reach === 'local' ? '127.0.0.1' : '0.0.0.0';
+          const publicUrl = reach === 'anywhere' ? ($('public-url').value || '').trim() : '';
+          const data = await api('/api/setup/config', { method: 'POST', body: JSON.stringify({ host, public_url: publicUrl }) });
+          if (data.restarting) {
+            banner(LoroI18n.t('Applying the connection… the server restarts and you come back here in a few seconds.'));
+            const proto = data.tls_active ? 'https:' : 'http:';
+            setTimeout(() => { location.href = `${proto}//${location.hostname}:${data.config.port}/welcome#${steps[index + 1]}`; }, 3000);
+            return 'redirect';
+          }
+          state = data;
+          return true;
+        },
+      },
+
+      security: {
+        caption: LoroI18n.t('Security'), next: LoroI18n.t('Continue'),
+        render: () => title('shield_lock', LoroI18n.t('Your Loro is protected'),
+          LoroI18n.t('Only devices with your access key can use this computer. The next step shows a QR code to pair each device, so you do not need to write the key down.')) + `
+          <div class="grid gap-3 mb-5">
+            ${statusRow(true, LoroI18n.t('Access key created'), LoroI18n.t('If you ever think someone saw it, generate a new one in Settings → Security.'), '')}
+            <label class="rounded-xl border border-outline-variant bg-surface-container-low p-4 flex items-start gap-3 cursor-pointer">
+              <input type="checkbox" id="terminal" ${state.config.allow_remote_terminal ? 'checked' : ''} class="checkbox checkbox-sm mt-1 w-5 h-5" />
+              <span><span class="font-title text-[15px] font-semibold">${LoroI18n.t('Allow the remote terminal')}</span>
+              <span class="mt-1 block text-[13.5px] leading-relaxed text-on-surface-variant">${LoroI18n.t('Lets you open a console on this computer from your phone and view sites you are building. Very handy, but anyone with your key could run commands.')} <strong>${LoroI18n.t('If unsure, leave it off')}</strong>; puedes activarlo cuando quieras.</span></span>
+            </label>
+          </div>
+          ${tip('policy', LoroI18n.t('What each agent may do with your files (edit, run commands…) was chosen in the Agents step.'))}`,
+        leave: async () => {
+          const wanted = $('terminal').checked;
+          if (wanted !== !!state.config.allow_remote_terminal) {
+            state = await api('/api/setup/config', { method: 'POST', body: JSON.stringify({ allow_remote_terminal: wanted }) });
+          }
+          return true;
+        },
+      },
+
+      pair: {
+        caption: LoroI18n.t('Pair the phone'), next: LoroI18n.t('I have paired it'),
+        render: () => title('qr_code_scanner', LoroI18n.t('Pair your phone'),
+          LoroI18n.t('Scan this code with the Loro app. It holds this computer\'s address and your access key, so you type nothing.')) + `
+          <div class="card card-bordered bg-base-100 grid md:grid-cols-[auto,1fr] gap-6 items-center p-5 md:p-7 mb-5">
+            <div class="flex flex-col items-center gap-2">
+              <img id="pair-qr" alt="QR code to pair the app" class="w-56 h-56 rounded-md bg-white p-2" />
+              <code class="font-code text-[12px] text-on-surface-variant break-all text-center">${esc(state.local_url)}</code>
+            </div>
+            <ol class="flex flex-col gap-3">${[
+              ['download', LoroI18n.t('Install the <strong>Loro</strong> app on your Android.')],
+              ['add_circle', LoroI18n.t('Open it and go to <strong>Settings → Nodes and connection</strong>.')],
+              ['qr_code_scanner', LoroI18n.t('Choose <strong>Scan QR</strong> and point at this code.')],
+              ['check_circle', LoroI18n.t('When you see your projects in the app, you are done!')],
+            ].map(([icon, text], i) => `<li class="flex items-start gap-3"><span class="grid place-items-center shrink-0 w-7 h-7 rounded-full bg-primary-container text-on-primary-container font-title text-[13px] font-bold">${i + 1}</span><span class="pt-0.5 text-[14px] leading-relaxed">${text}</span></li>`).join('')}</ol>
+          </div>
+          ${state.config.host === '127.0.0.1' ? tip('warning', LoroI18n.t('You chose to use it <strong>only on this computer</strong>, so the phone cannot connect. Go back to the Connection step if you want to use the app.')) : tip('devices', LoroI18n.t('You can also use Loro from any computer or tablet browser: open the address above and enter your access key.'))}`,
+      },
+
+      done: {
+        caption: LoroI18n.t('Done!'), next: LoroI18n.t('Open Loro'),
+        render: () => {
+          const ready = LoroEngines.list().filter(LoroEngines.ready);
+          return title('celebration', LoroI18n.t('All set!'), LoroI18n.t('Loro is set up. This is what you prepared:')) + `
+            <div class="grid gap-3 mb-6">
+              ${statusRow(ready.length > 0, ready.length ? `${LoroI18n.t('Agents')}: ${ready.map((e) => esc(e.name)).join(', ')}` : LoroI18n.t('No agent ready yet'), ready.length ? LoroI18n.t('Switch agent whenever you like from the chat menu.') : LoroI18n.t('Finish it in Settings → Engines.'), '')}
+              ${statusRow(projects.length > 0, LoroI18n.t(`${projects.length} project folder${projects.length === 1 ? '' : 's'}`), projects.map(esc).join('<br>') || '—', '')}
+              ${statusRow(state.config.host !== '127.0.0.1', state.config.host !== '127.0.0.1' ? LoroI18n.t('Reachable from your devices') : LoroI18n.t('Only from this computer'), esc(state.local_url), '')}
+            </div>
+            ${tip('record_voice_over', LoroI18n.t('Try saying in the app: <em>“Explain what this project does”</em> or <em>“Open the console”</em>.'))}`;
+        },
+        leave: async () => {
+          await api('/api/setup/onboarding-complete', { method: 'POST' }).catch(() => {});
+          location.href = '/';
+          return 'redirect';
+        },
+      },
+    };
+
+    // ---------- flow ----------
+    // The pairing code is single use and short lived: it is asked for only when this step is on screen.
+    async function loadPairingQr() {
+      try {
+        const data = await api('/api/setup/pair-code', { method: 'POST', body: JSON.stringify({ scope: 'full' }) });
+        if ($('pair-qr')) $('pair-qr').src = data.qr_data_uri;
+      } catch (err) {
+        banner(LoroI18n.t(`Could not create the QR code: ${err.message}`), false);
+      }
+    }
+
+    function showStep() {
+      const id = steps[index];
+      const step = STEPS[id];
+      clearBanner();
+      if (id === 'pair') setTimeout(loadPairingQr, 0);
+      $('step').classList.remove('step-enter'); void $('step').offsetWidth; $('step').classList.add('step-enter');
+      $('step').innerHTML = step.render();
+      $('step-caption').textContent = LoroI18n.t(`Step ${index + 1} of ${steps.length} · ${step.caption}`);
+      $('next-label').textContent = step.next;
+      $('back').disabled = index === 0;
+      $('progress').innerHTML = steps.map((s, i) => `<li class="step ${i <= index ? 'step-primary' : ''}" title="${esc(STEPS[s].caption)}"></li>`).join('');
+      if (location.hash.slice(1) !== id) history.replaceState(null, '', `#${id}`);
+      step.mount?.();
+      window.scrollTo({ top: 0 });
+    }
+
+    $('next').addEventListener('click', async () => {
+      const step = STEPS[steps[index]];
+      $('next').disabled = true;
+      try {
+        const result = step.leave ? await step.leave() : true;
+        if (result === 'redirect') return;
+        if (result && index < steps.length - 1) { index += 1; showStep(); }
+      } catch (err) {
+        banner(err.message, false);
+      } finally {
+        $('next').disabled = false;
+      }
+    });
+    $('back').addEventListener('click', () => { if (index > 0) { index -= 1; showStep(); } });
+
+    document.addEventListener('click', async (event) => {
+      const privacy = event.target.closest('[data-privacy]');
+      if (privacy) { await api(`/api/setup/open-privacy?area=${privacy.dataset.privacy}`, { method: 'POST' }).catch(() => {}); return; }
+      if (event.target.closest('[data-recheck-perms]')) {
+        perms = await api('/api/setup/permissions').catch(() => perms);
+        showStep();
+      }
+    });
+
+    async function init() {
+      await LoroOwner.signIn();
+      [state, perms] = await Promise.all([api('/api/setup/state'), api('/api/setup/permissions').catch(() => null)]);
+      projects = [...(state.config.projects_dirs || [])];
+      reach = state.config.host === '127.0.0.1' ? 'local' : state.config.public_url ? 'anywhere' : 'home';
+      const isMac = (state.os || '') === 'Darwin';
+      steps = ['welcome', ...(isMac ? ['permissions'] : []), 'engines', 'projects', 'connection', 'security', 'pair', 'done'];
+      LoroEngines.load().catch(() => {});
+      index = Math.max(0, steps.indexOf(location.hash.slice(1)));
+      showStep();
+    }
+    init().catch((err) => banner(LoroI18n.t(`Could not load the guide: ${err.message}`), false));
+  </script>
+</body>
+</html>

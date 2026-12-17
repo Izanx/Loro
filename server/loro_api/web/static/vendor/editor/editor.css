@@ -1,0 +1,21 @@
+/* Colours of the code editor. The clients set the --ed-* variables from their theme. */
+:root {
+  --tok-keyword: #c4b5fd; --tok-string: #86efac; --tok-number: #fdba74; --tok-comment: #8b93a5;
+  --tok-function: #93c5fd; --tok-type: #67e8f9; --tok-property: #f0abfc; --tok-invalid: #fb7185;
+}
+html.light {
+  --tok-keyword: #7b1fa2; --tok-string: #146c2e; --tok-number: #a15c00; --tok-comment: #5f6368;
+  --tok-function: #0b57d0; --tok-type: #006686; --tok-property: #8e24aa; --tok-invalid: #b3261e;
+}
+.tok-keyword, .tok-operator.tok-keyword, .tok-bool, .tok-atom { color: var(--tok-keyword); }
+.tok-string, .tok-string2 { color: var(--tok-string); }
+.tok-number, .tok-literal { color: var(--tok-number); }
+.tok-comment { color: var(--tok-comment); font-style: italic; }
+.tok-variableName.tok-definition, .tok-macroName { color: var(--tok-function); }
+.tok-typeName, .tok-className, .tok-namespace, .tok-labelName { color: var(--tok-type); }
+.tok-propertyName, .tok-meta { color: var(--tok-property); }
+.tok-heading { color: var(--tok-function); font-weight: 700; }
+.tok-emphasis { font-style: italic; }
+.tok-strong { font-weight: 700; }
+.tok-link, .tok-url { text-decoration: underline; }
+.tok-invalid { color: var(--tok-invalid); }

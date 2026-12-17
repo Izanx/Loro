@@ -1,0 +1,125 @@
+# -*- mode: python ; coding: utf-8 -*-
+import platform
+from PyInstaller.utils.hooks import collect_submodules
+
+block_cipher = None
+
+# SVR-09: the bundle says the version the server says.
+import re as _re
+APP_VERSION = _re.search(r'__version__ = "([^"]+)"', open("loro_api/__init__.py", encoding="utf-8").read()).group(1)
+
+hiddenimports = (
+    collect_submodules("uvicorn")
+    + collect_submodules("fastapi")
+    + collect_submodules("starlette")
+    + collect_submodules("pystray")
+    + collect_submodules("edge_tts")
+    + collect_submodules("loro_api.adapters")
+    + collect_submodules("loro_api.adapters")
+    + [
+        "PIL._tkinter_finder",
+        "multipart",
+        "python_multipart",
+        "dotenv",
+        "qrcode",
+    ]
+)
+
+a = Analysis(
+    ["main.py"],
+    pathex=["."],
+    binaries=[],
+    datas=[
+        ("loro_api/errors_es.txt", "loro_api"),
+        ("loro_api/server_es.txt", "loro_api"),
+        ("loro_api/builtin_skills/loro-para-agentes/SKILL.md", "loro_api/builtin_skills/loro-para-agentes"),
+        ("loro_api/web/*", "loro_api/web"),
+        ("loro_api/web/static/*", "loro_api/web/static"),
+        ("loro_api/web/static/vendor/*.js", "loro_api/web/static/vendor"),
+        ("loro_api/web/static/vendor/*.md", "loro_api/web/static/vendor"),
+        ("loro_api/web/static/vendor/editor/*", "loro_api/web/static/vendor/editor"),
+        ("loro_api/web/static/vendor/xterm/*", "loro_api/web/static/vendor/xterm"),
+        ("loro_api/web/static/fonts/*", "loro_api/web/static/fonts"),
+    ],
+    hiddenimports=hiddenimports,
+    hookspath=[],
+    hooksconfig={},
+    runtime_hooks=[],
+    # sherpa-onnx contains GPL-3 eSpeak NG. Download it on demand outside the bundle.
+    excludes=["sherpa_onnx", "sherpa_onnx_core"],
+    win_no_prefer_redirects=False,
+    win_private_assemblies=False,
+    cipher=block_cipher,
+    noarchive=False,
+)
+
+pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
+
+if platform.system() == "Darwin":
+    exe = EXE(
+        pyz,
+        a.scripts,
+        [],
+        exclude_binaries=True,
+        name="Loro",
+        debug=False,
+        bootloader_ignore_signals=False,
+        strip=False,
+        upx=False,
+        console=False,
+        argv_emulation=False,
+    )
+    coll = COLLECT(
+        exe,
+        a.binaries,
+        a.zipfiles,
+        a.datas,
+        strip=False,
+        upx=False,
+        name="Loro",
+    )
+    app = BUNDLE(
+        coll,
+        name="Loro.app",
+        icon="loro.icns",
+        bundle_identifier="dev.sergiomoral.loro",
+        info_plist={
+            "CFBundleName": "Loro",
+            "CFBundleDisplayName": "Loro",
+            "CFBundleVersion": APP_VERSION,
+            "CFBundleShortVersionString": APP_VERSION,
+            "LSUIElement": True,
+            "NSHighResolutionCapable": True,
+            "NSLocalNetworkUsageDescription": "Loro necesita acceso a la red local para conectarse con tus dispositivos y servidores (como SSH o clientes en tu Wi-Fi).",
+        },
+    )
+elif platform.system() == "Windows":
+    exe = EXE(
+        pyz,
+        a.scripts,
+        a.binaries,
+        a.zipfiles,
+        a.datas,
+        [],
+        name="Loro",
+        debug=False,
+        bootloader_ignore_signals=False,
+        strip=False,
+        upx=True,
+        console=False,
+    )
+else:
+    exe = EXE(
+        pyz,
+        a.scripts,
+        a.binaries,
+        a.zipfiles,
+        a.datas,
+        [],
+        name="loro-api",
+        debug=False,
+        bootloader_ignore_signals=False,
+        strip=False,
+        upx=True,
+        console=True,
+    )

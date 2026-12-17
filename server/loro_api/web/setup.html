@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark" />
+  <title>Loro — Settings</title>
+  <link rel="icon" type="image/svg+xml" href="/static/loro-cabeza.svg" />
+  <link rel="icon" type="image/png" href="/icon-192.png" />
+  <link rel="mask-icon" href="/static/loro-silueta.svg" color="#22B45F" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
+  <script src="/static/legacy-storage.js"></script>
+  <script src="/static/wheel-latch.js"></script>
+  <link href="/static/material-symbols.css" rel="stylesheet" />
+  <link href="/static/theme.css" rel="stylesheet" />
+  <link href="/static/dialog.css" rel="stylesheet" />
+  <script src="/static/loading.js"></script>
+  <script src="/static/themes.js"></script>
+  <link href="/static/fonts.css" rel="stylesheet" />
+  <script src="/static/brand.js"></script>
+  <script src="/static/presentation.js"></script>
+  <!-- Last on purpose, as the Tailwind script used to inject its style: the app's own CSS and Google's font CSS come first, so Tailwind's `hidden` and `text-[Npx]` win over `.rp-tab { display: flex }` and `.material-symbols-outlined { font-size: 24px }`. -->
+  <link rel="stylesheet" href="/static/vendor/tailwind.css" />
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="min-h-screen flex flex-col">
+    <header style="padding-top: max(.75rem, env(safe-area-inset-top))" class="sticky top-0 z-20 flex items-center justify-between gap-3 px-4 md:px-8 py-3 border-b border-outline-variant/60 bg-surface-container-low/95 backdrop-blur">
+      <div class="flex items-center gap-3 min-w-0">
+        <a href="/" class="btn btn-square btn-sm shrink-0" aria-label="Back to chat" title="Back to chat">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+        </a>
+        <div class="flex items-center gap-2 shrink-0 pr-3 border-r border-outline-variant/60">
+          <img src="/static/loro-cabeza.svg" alt="" width="28" height="28" class="lo-logo" />
+          <span class="lo-wordmark text-[19px] text-on-surface">Loro</span>
+        </div>
+        <div class="min-w-0">
+          <h1 class="font-headline text-[19px] md:text-[21px] text-on-surface truncate">Settings</h1>
+          <p id="host-line" class="font-code text-[12px] text-on-surface-variant truncate">Loading…</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" id="theme-btn" class="btn btn-square btn-sm" aria-label="Switch light or dark theme">
+          <span id="theme-icon" class="material-symbols-outlined text-[19px]" aria-hidden="true">light_mode</span>
+        </button>
+        <a href="/welcome" class="btn btn-secondary btn-sm gap-1.5 px-3.5 text-[12.5px] font-semibold">
+          <span class="material-symbols-outlined text-[17px]" aria-hidden="true">auto_awesome</span><span class="hidden sm:inline">Guided setup</span>
+        </a>
+      </div>
+    </header>
+
+    <div class="flex-1 w-full max-w-6xl mx-auto md:flex md:gap-8 px-4 md:px-8">
+      <nav id="nav" aria-label="Sections" class="sticky top-[61px] z-10 -mx-4 md:mx-0 px-4 md:px-0 py-3 md:py-6 bg-background md:w-56 md:shrink-0 md:self-start flex md:flex-col gap-1 overflow-x-auto"></nav>
+
+      <main class="flex-1 min-w-0 pb-16 md:py-6">
+        <!-- UX-14: search in the settings -->
+        <div class="input input-bordered mb-4 flex items-center gap-2 w-full">
+          <span class="material-symbols-outlined text-[19px] text-on-surface-variant" aria-hidden="true">search</span>
+          <input id="settings-search" type="search" autocomplete="off" placeholder="Search settings" aria-label="Search settings" class="grow min-w-0 border-0 bg-transparent p-0 focus:outline-none focus:ring-0" />
+          <span id="settings-search-count" class="shrink-0 font-label text-[12px] text-on-surface-variant" aria-live="polite"></span>
+        </div>
+        <div id="banner" role="status" class="hidden mb-4 rounded-md px-4 py-3 text-[13.5px] font-medium"></div>
+
+        <!-- Resumen -->
+        <section data-section="resumen" class="flex flex-col gap-5">
+          <div>
+            <h2 class="font-headline text-[22px] text-on-surface">Overview</h2>
+            <p class="mt-1 text-[14px] text-on-surface-variant">How your Loro server is right now and what is left to set up.</p>
+          </div>
+          <div id="summary-checks" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        </section>
+
+        <!-- Connection -->
+        <section data-section="conexion" class="hidden flex flex-col gap-5">
+          <div>
+            <h2 class="font-headline text-[22px] text-on-surface">Connection</h2>
+            <p class="mt-1 text-[14px] text-on-surface-variant">Where you can use Loro from: only this computer, at home or also outside.</p>
+          </div>
+          <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-4">
+            <h3 class="font-title text-[15px] font-semibold text-on-surface">Who can connect?</h3>
+            <div id="host-choices" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+            <label class="flex flex-col gap-1">
+              <span class="font-title text-[14px] font-semibold text-on-surface">Port</span>
+              <span class="text-[13px] text-on-surface-variant">The "door" number the app comes in through. Change it only if another program already uses 8765.</span>
+              <input id="cfg-port" type="number" min="1" max="65535" class="input input-bordered input-sm mt-1 w-32 font-code text-[13px]" />
+            </label>
+          </article>
+          <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-4">
+            <h3 class="font-title text-[15px] font-semibold text-on-surface">Use it away from home</h3>
+            <p class="text-[13px] leading-relaxed text-on-surface-variant">To connect from outside you need a secure "bridge" to this computer. The two simplest options:</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="rounded-md border border-outline-variant bg-surface-container p-3.5">
+                <p class="font-title text-[14px] font-semibold text-on-surface">Tailscale <span class="badge badge-success badge-sm ml-1 text-on-success-container">Recommended</span></p>
+                <p class="mt-1 text-[12.5px] leading-relaxed text-on-surface-variant">Install it on the computer and the phone with the same account. It is free, opens no ports and works in minutes. Then type below the name Tailscale gives you (for example <code class="font-code">my-mac.tailnet.ts.net</code>).</p>
+              </div>
+              <div class="rounded-md border border-outline-variant bg-surface-container p-3.5">
+                <p class="font-title text-[14px] font-semibold text-on-surface">Cloudflare Tunnel or your own domain</p>
+                <p class="mt-1 text-[12.5px] leading-relaxed text-on-surface-variant">It gives you a public web address (<code class="font-code">https://loro.tudominio.com</code>). More steps, but it works from any device with nothing to install.</p>
+              </div>
+            </div>
+            <label class="flex flex-col gap-1">
+              <span class="font-title text-[14px] font-semibold text-on-surface">Address for the QR code (optional)</span>
+              <span class="text-[13px] text-on-surface-variant">Empty = your Wi-Fi address. Put your Tailscale address or domain here so the phone also works away from home.</span>
+              <input id="cfg-public-url" placeholder="my-mac.tailnet.ts.net" class="input input-bordered input-sm mt-1 font-code text-[13px]" />
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="font-title text-[14px] font-semibold text-on-surface">Notice outside the app (optional)</span>
+              <span class="text-[13px] text-on-surface-variant">When an agent needs your decision or ends with an error, Loro sends a short notice to this address, without the conversation. An ntfy.sh topic works, for example. Empty = nothing is sent.</span>
+              <input id="cfg-notify-webhook" placeholder="https://ntfy.sh/mi-tema" class="input input-bordered input-sm mt-1 font-code text-[13px]" />
+            </label>
+          </article>
+          <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-4">
+            <div>
+              <h3 class="font-title text-[15px] font-semibold text-on-surface">Encryption (HTTPS)</h3>
+              <p class="mt-0.5 text-[13px] text-on-surface-variant">Encrypts the connection so nobody on your network can read it.</p>
+            </div>
+            <div id="tls-choices" class="grid grid-cols-1 gap-2"></div>
+            <div id="tls-custom" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label class="flex flex-col gap-1"><span class="font-label text-[12px] font-semibold">Certificate (.crt / .pem)</span>
+                <input id="cfg-tls-cert" placeholder="/ruta/fullchain.pem" class="input input-bordered input-sm font-code text-[13px]" /></label>
+              <label class="flex flex-col gap-1"><span class="font-label text-[12px] font-semibold">Private key (.key / .pem)</span>
+                <input id="cfg-tls-key" placeholder="/ruta/privkey.pem" class="input input-bordered input-sm font-code text-[13px]" /></label>
+            </div>
+            <p id="tls-self-note" class="hidden text-[12.5px] text-on-surface-variant">The Android app trusts it automatically when you scan the QR. The browser shows a warning the first time; you can avoid it by <a href="/api/setup/tls-cert" download="loro.crt" class="text-primary hover:underline">installing the certificate</a>.</p>
+          </article>
+          <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-3">
+            <label class="flex items-start justify-between gap-4 cursor-pointer">
+              <span>
+                <span class="font-title text-[15px] font-semibold text-on-surface">Behind a proxy or tunnel</span>
+                <span class="mt-1 block text-[13px] leading-relaxed text-on-surface-variant">Turn it on if you reach Loro through a proxy, a reverse proxy or a tunnel running on this computer. Then no request counts as coming from this computer: this panel and the owner-only actions ask for your access key. Leave it off if your phone connects directly (Tailscale or the local network).</span>
+              </span>
+              <input type="checkbox" id="cfg-behind-proxy" class="checkbox checkbox-sm mt-1 w-5 h-5" />
+            </label>
+          </article>
+          <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-3">
+            <label class="flex items-start justify-between gap-4 cursor-pointer">
+              <span>
+                <span class="font-title text-[15px] font-semibold text-on-surface">Keep this computer awake</span>
+                <span class="mt-1 block text-[13px] leading-relaxed text-on-surface-variant">Stops this computer from going to sleep when it is idle, so you can reach Loro from your phone at any time. The screens may still turn off. Closing the lid or choosing Sleep still suspends it, and a laptop uses more battery.</span>
+                <span id="keep-awake-note" class="mt-1 hidden text-[12.5px] text-on-surface-variant">This computer has no way to do it (on Linux it needs systemd-inhibit).</span>
+              </span>
+              <input type="checkbox" id="cfg-keep-awake" class="checkbox checkbox-sm mt-1 w-5 h-5" />
+            </label>
+          </article>
+          <div class="flex flex-wrap items-center gap-3">
+            <button type="button" data-save="conexion" class="btn btn-primary btn-sm">Save connection</button>
+            <span class="text-[12.5px] text-on-surface-variant">Saving restarts the server and this page reloads by itself.</span>
+          </div>
+        </section>
+
+        <!-- Seguridad -->
+        <section data-section="seguridad" class="hidden flex flex-col gap-5">
+          <div>
+            <h2 class="font-headline text-[22px] text-on-surface">Security</h2>
+            <p class="mt-1 text-[14px] text-on-surface-variant">Who can get in and what they can do from outside this computer.</p>
+          </div>
+          <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-4">
+            <h3 class="font-title text-[15px] font-semibold text-on-surface">Loro permissions</h3>
+            <p class="text-[13px] text-on-surface-variant">The permissions of the server app. The same checks as the first-run guide.</p>
+          <div id="mac-permissions" hidden class="flex flex-col gap-4">
+            <div id="mac-permissions-cards" class="grid gap-3"></div>
+            <div class="flex flex-wrap items-center gap-3">
+              <button type="button" id="mac-permissions-refresh" class="btn btn-sm gap-2">
+                <span class="material-symbols-outlined text-[16px] shrink-0" aria-hidden="true">refresh</span>
+                <span>Check again</span>
+              </button>
+              <p id="mac-permissions-status" role="status" class="text-xs text-on-surface-variant empty:hidden"></p>
+            </div>
+          </div>
+          <p id="app-permissions-unavailable" class="hidden text-sm text-on-surface-variant">
+            Disk and local network checks are available on macOS.
+          </p>
+          </article>
+          <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-4">
+            <div>
+              <h3 class="font-title text-[15px] font-semibold text-on-surface">Access key</h3>
+              <p class="mt-0.5 text-[13px] leading-relaxed text-on-surface-variant">The password the app and the web use to get in. It travels in the QR code, so you rarely need to copy it. If you think someone saw it, generate a new one: you will have to scan the QR again on your devices.</p>
+            </div>
+            <div class="input input-bordered input-sm flex items-center gap-2 w-full">
+              <input id="token" type="password" readonly class="grow min-w-0 border-0 bg-transparent p-0 focus:outline-none focus:ring-0 font-code text-primary" aria-label="Access key" />
+              <button type="button" id="token-eye" class="btn btn-ghost btn-sm btn-square text-on-surface-variant" aria-label="Show or hide the key"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">visibility</span></button>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" id="token-copy" class="btn btn-sm">Copy</button>
+              <button type="button" id="token-new" class="btn btn-error btn-sm">Generate a new one</button>
+            </div>
+          </article>
+          <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="font-title text-[15px] font-semibold text-on-surface">Paired devices</h3>
+                <p class="text-[12px] text-on-surface-variant">Each device gets its own revocable token without sharing the master key.</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" id="btn-pair-full" class="btn btn-primary btn-sm">New code (2 min)</button>
+                <button type="button" id="btn-pair-readonly" class="btn btn-outline btn-sm">Read only</button>
+                <button type="button" id="btn-logout-all" class="btn btn-outline btn-sm text-error">Sign out everywhere</button>
+              </div>
+            </div>
+            <div id="tailscale-box" class="hidden flex-wrap items-center gap-2 text-xs text-on-surface-variant">
+              <span>Tailscale found: <code id="tailscale-name" class="font-code"></code></span>
+              <button type="button" id="btn-pair-tailscale" class="btn btn-outline btn-sm">Code via Tailscale</button>
+              <button type="button" id="btn-tailscale-cert" class="btn btn-outline btn-sm">Use a Let's Encrypt certificate</button>
+            </div>
+            <div id="pair-code-box" class="hidden rounded-xl bg-surface-container p-3 text-xs space-y-1"></div>
+            <div id="devices-list" class="space-y-2 text-sm"></div>
+          </article>
+          <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-3">
+            <label class="flex items-start justify-between gap-4 cursor-pointer">
+              <span>
+                <span class="font-title text-[15px] font-semibold text-on-surface">Remote terminal</span>
+                <span class="mt-1 block text-[13px] leading-relaxed text-on-surface-variant">Lets you open a console on this computer from the app and the web, and preview sites you are running. Very useful, but anyone with your access key could run any command. Turn it on only if you will use it.</span>
+              </span>
+              <input type="checkbox" id="cfg-terminal" class="checkbox checkbox-sm mt-1 w-5 h-5" />
+            </label>
+          </article>
+          <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-3">
+            <h3 class="font-title text-[15px] font-semibold text-on-surface">Project secrets</h3>
+            <p class="text-[13px] leading-relaxed text-on-surface-variant">The agent gets them as environment variables when working in that folder. No need to type them in the chat and they are never shown again. The agent can read them, so store only what it needs.</p>
+            <select id="secret-project" aria-label="Project" class="select select-bordered select-sm w-full text-[14px]"></select>
+            <div class="flex flex-wrap gap-2">
+              <input id="secret-name" placeholder="API_KEY" aria-label="Name" class="input input-bordered input-sm flex-1 min-w-[140px] text-[14px] font-code" />
+              <input id="secret-value" type="password" placeholder="Value" aria-label="Value" autocomplete="off" class="input input-bordered input-sm flex-1 min-w-[140px] text-[14px] font-code" />
+              <button type="button" id="secret-save" class="btn btn-secondary btn-sm">Save</button>
+            </div>
+            <div id="secret-list" class="flex flex-col gap-1"></div>
+          </article>
+          <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-3">
+            <h3 class="font-title text-[15px] font-semibold text-on-surface">Security log</h3>
+            <p class="text-[13px] leading-relaxed text-on-surface-variant">Recent sign-ins and changes. Alerts also reach your "Notice outside the app".</p>
+            <div id="audit-list" class="flex flex-col gap-1 max-h-64 overflow-y-auto text-[12.5px]"></div>
+          </article>
+        </section>
+
+        <!-- Motores -->
+        <section data-section="motores" class="hidden flex flex-col gap-5">
+          <div>
+            <h2 class="font-headline text-[22px] text-on-surface">Engines</h2>
+            <p class="mt-1 text-[14px] text-on-surface-variant">An engine is the AI agent that works on your computer. You can install several and switch between them from the chat. Each one is set up on its own.</p>
+          </div>
+          <div id="engines" class="flex flex-col gap-4"><p class="text-[13px] text-on-surface-variant">Checking engines…</p></div>
+            <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-3">
+              <div>
+                <h3 class="font-title text-[15px] font-semibold text-on-surface">Visible engines</h3>
+                <p class="mt-0.5 text-[12.5px] text-on-surface-variant">Applies to this browser. You can keep using the active engine.</p>
+              </div>
+              <div id="presentation-engines" class="flex flex-col gap-3"></div>
+              <p id="presentation-notice" class="text-xs text-warning empty:hidden" role="status"></p>
+            </article>
+        </section>
+
+        <!-- Proyectos y trabajo -->
+        <section data-section="proyectos" class="hidden flex flex-col gap-5">
+          <div>
+            <h2 class="font-headline text-[22px] text-on-surface">Projects and work</h2>
+            <p class="mt-1 text-[14px] text-on-surface-variant">The folders where you keep your code, and how conversations work on them and what happens with their changes.</p>
+          </div>
+          <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-4">
+            <div>
+              <h3 class="font-title text-[15px] font-semibold text-on-surface">Project folders</h3>
+              <p class="mt-0.5 text-[13px] text-on-surface-variant">For example <code class="font-code text-primary">~/Projects</code>. Each subfolder will show up as a project.</p>
+            </div>
+            <ul id="projects-list" class="flex flex-col gap-2"></ul>
+            <div class="flex gap-2">
+              <input id="project-new" placeholder="/Users/you/Projects" class="input input-bordered input-sm flex-1 font-code text-[13px]" />
+              <button type="button" id="project-add" class="btn btn-sm">Add</button>
+            </div>
+            <label class="flex flex-col gap-1">
+              <span class="font-title text-[15px] font-semibold text-on-surface">Starting folder</span>
+              <span class="text-[13px] text-on-surface-variant">Where the agent starts working if you do not pick a project.</span>
+              <input id="cfg-workdir" class="input input-bordered input-sm mt-1 font-code text-[13px]" />
+            </label>
+            <div><button type="button" data-save="proyectos" class="btn btn-primary btn-sm">Save projects</button></div>
+          </article>
+          <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-3">
+            <label class="flex items-start justify-between gap-4 cursor-pointer">
+              <span>
+                <span class="font-title text-[15px] font-semibold text-on-surface">Transactional sandbox per turn</span>
+                <span class="mt-1 block text-[13px] leading-relaxed text-on-surface-variant">Runs normal turns in a temporary Git copy so you review the diff and apply or discard it before your real folder changes.</span>
+              </span>
+              <input type="checkbox" id="cfg-sandbox" class="checkbox checkbox-sm mt-1 w-5 h-5" />
+            </label>
+          </article>
+          <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-3">
+            <label class="flex flex-col gap-1">
+              <span class="font-title text-[15px] font-semibold text-on-surface">Changes made in copies</span>
+              <span class="text-[13px] leading-relaxed text-on-surface-variant">A conversation works in a copy when its project is busy or the sandbox is on. Choose how its changes reach your project.</span>
+              <select id="cfg-copy-changes" class="select select-bordered select-sm mt-1 text-[14px]">
+                <option value="approve">I approve them in Loro</option><option value="branch">Leave them in a Git branch to review and merge</option>
+              </select>
+            </label>
+          </article>
+          <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-3">
+            <span class="font-title text-[15px] font-semibold text-on-surface">Files kept as artifacts</span>
+            <span class="text-[13px] leading-relaxed text-on-surface-variant">The new files a turn creates, of these kinds, go to the artifact gallery of the project.</span>
+            <div id="cfg-artifact-kinds" class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <label class="flex items-center gap-2 text-[14px] text-on-surface cursor-pointer"><input type="checkbox" class="checkbox checkbox-sm" data-artifact-kind="md" /><span>Markdown (.md)</span></label>
+              <label class="flex items-center gap-2 text-[14px] text-on-surface cursor-pointer"><input type="checkbox" class="checkbox checkbox-sm" data-artifact-kind="html" /><span>Web pages (.html)</span></label>
+              <label class="flex items-center gap-2 text-[14px] text-on-surface cursor-pointer"><input type="checkbox" class="checkbox checkbox-sm" data-artifact-kind="txt" /><span>Plain text (.txt)</span></label>
+              <label class="flex items-center gap-2 text-[14px] text-on-surface cursor-pointer"><input type="checkbox" class="checkbox checkbox-sm" data-artifact-kind="csv" /><span>Tables (.csv)</span></label>
+              <label class="flex items-center gap-2 text-[14px] text-on-surface cursor-pointer"><input type="checkbox" class="checkbox checkbox-sm" data-artifact-kind="json" /><span>Data (.json)</span></label>
+              <label class="flex items-center gap-2 text-[14px] text-on-surface cursor-pointer"><input type="checkbox" class="checkbox checkbox-sm" data-artifact-kind="svg" /><span>Drawings (.svg)</span></label>
+              <label class="flex items-center gap-2 text-[14px] text-on-surface cursor-pointer"><input type="checkbox" class="checkbox checkbox-sm" data-artifact-kind="pdf" /><span>PDF (.pdf)</span></label>
+            </div>
+          </article>
+          <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-3">
+            <label class="flex items-start justify-between gap-4 cursor-pointer">
+              <span>
+                <span class="font-title text-[15px] font-semibold text-on-surface">Share the project folder</span>
+                <span id="cfg-share-project" class="mt-1 block font-code text-[12px] text-primary"></span>
+                <span class="mt-1 block text-[13px] leading-relaxed text-on-surface-variant">Several conversations of this project work in its folder at once, instead of each new one getting a copy. They can overwrite each other and their changed files may be mixed. Not used while the sandbox is on.</span>
+              </span>
+              <input type="checkbox" id="cfg-share" class="checkbox checkbox-sm mt-1 w-5 h-5" />
+            </label>
+          </article>
+        </section>
+
+        <!-- Chat -->
+        <section data-section="chat" class="hidden flex flex-col gap-5">
+          <div>
+            <h2 class="font-headline text-[22px] text-on-surface">Chat</h2>
+            <p class="mt-1 text-[14px] text-on-surface-variant">How the chat shows things, the keyboard shortcuts and the language of the agents. These preferences are saved in this browser.</p>
+          </div>
+            <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-4">
+              <h3 class="font-title text-[15px] font-semibold text-on-surface">Chat and activity</h3>
+              <div class="flex flex-wrap items-center justify-between gap-3 text-[14px] text-on-surface">
+                <span>Agent steps</span>
+                <div class="tabs tabs-boxed" data-seg-group="activity_display">
+                  <button type="button" data-seg="activity_display:compact" class="tab">Compact</button>
+                  <button type="button" data-seg="activity_display:summary" class="tab">Normal</button>
+                  <button type="button" data-seg="activity_display:expanded" class="tab">Expanded</button>
+                </div>
+              </div>
+              <label class="flex items-center justify-between gap-3 text-[14px] text-on-surface cursor-pointer">
+                <span>Show token counter</span>
+                <input type="checkbox" class="toggle toggle-sm shrink-0" data-presentation="show_tokens">
+              </label>
+              <label class="flex items-center justify-between gap-3 text-[14px] text-on-surface cursor-pointer">
+                <span>Show quota in the selector</span>
+                <input type="checkbox" class="toggle toggle-sm shrink-0" data-presentation="show_quota">
+              </label>
+              <label class="flex items-center justify-between gap-3 text-[14px] text-on-surface cursor-pointer">
+                <span>Review images before attaching them with +</span>
+                <input type="checkbox" class="toggle toggle-sm shrink-0" data-presentation="review_images">
+              </label>
+              <label class="flex items-center justify-between gap-3 text-[14px] text-on-surface cursor-pointer">
+                <span>Suggest compacting long conversations</span>
+                <input type="checkbox" class="toggle toggle-sm shrink-0" data-presentation="compact_notice">
+              </label>
+              <label class="flex items-center justify-between gap-3 text-[14px] text-on-surface cursor-pointer">
+                <span>Suggest next steps under the last answer</span>
+                <input type="checkbox" class="toggle toggle-sm shrink-0" data-presentation="suggested_replies">
+              </label>
+              <label class="flex items-center justify-between gap-3 text-[14px] text-on-surface">
+                <span>Statistics open with</span>
+                <select class="select select-bordered select-sm" data-presentation="stats_days">
+                  <option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option>
+                </select>
+              </label>
+              <label class="flex items-center justify-between gap-3 text-[14px] text-on-surface cursor-pointer">
+                <span>Chart of tokens per day</span>
+                <input type="checkbox" class="toggle toggle-sm shrink-0" data-presentation="stats_day_chart">
+              </label>
+              <label class="flex items-center justify-between gap-3 text-[14px] text-on-surface cursor-pointer">
+                <span>Ranking by model</span>
+                <input type="checkbox" class="toggle toggle-sm shrink-0" data-presentation="stats_by_model">
+              </label>
+              <label class="flex items-center justify-between gap-3 text-[14px] text-on-surface cursor-pointer">
+                <span>The queue starts folded</span>
+                <input type="checkbox" class="toggle toggle-sm shrink-0" data-presentation="queue_start_folded">
+              </label>
+              <label class="flex items-center justify-between gap-3 text-[14px] text-on-surface cursor-pointer">
+                <span>Show the «Activity» counter</span>
+                <input type="checkbox" class="toggle toggle-sm shrink-0" data-alert-pref="inbox_badge">
+              </label>
+              <label class="flex items-center justify-between gap-3 text-[14px] text-on-surface cursor-pointer">
+                <span>Desktop alerts when something finishes</span>
+                <input type="checkbox" class="toggle toggle-sm shrink-0" data-alert-pref="notifs">
+              </label>
+              <label class="flex items-center justify-between gap-3 text-[14px] text-on-surface cursor-pointer">
+                <span>Show the start of the answer in the alert</span>
+                <input type="checkbox" class="toggle toggle-sm shrink-0" data-alert-pref="notif_text">
+              </label>
+              <p id="alerts-note" class="text-[12.5px] text-on-surface-variant empty:hidden"></p>
+            </article>
+            <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-3">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h3 class="font-title text-[15px] font-semibold text-on-surface">Keyboard shortcuts</h3>
+                  <p class="mt-0.5 text-[12.5px] text-on-surface-variant">Use Alt, or Ctrl or Cmd, with a key. Esc cancels and Backspace clears. Applies to this browser.</p>
+                </div>
+                <button type="button" id="shortcuts-reset" class="btn btn-outline btn-sm">Restore defaults</button>
+              </div>
+              <div id="shortcut-settings" class="flex flex-col"></div>
+              <p id="shortcut-notice" class="text-xs text-warning empty:hidden" role="status"></p>
+            </article>
+          <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-3">
+            <label class="flex flex-col gap-1">
+              <span class="text-[14px] text-on-surface">Agent language</span>
+              <span class="text-[13px] leading-relaxed text-on-surface-variant">In English, agents reply in English and activity is shown that way. The web chat and this page are translated; other screens are still in Spanish.</span>
+              <select id="cfg-language" class="select select-bordered select-sm text-[14px]">
+                <option value="es">Español</option><option value="en">English</option><option value="auto">Follow the browser</option>
+              </select>
+            </label>
+          </article>
+        </section>
+
+        <!-- Voz -->
+        <section data-section="voz" class="hidden flex flex-col gap-5">
+          <div>
+            <h2 class="font-headline text-[22px] text-on-surface">Voice</h2>
+            <p class="mt-1 text-[14px] text-on-surface-variant">Two things: how Loro hears you and how it speaks to you. These settings are for the web version and are saved in this browser; the Android app has its own.</p>
+          </div>
+          <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-4">
+            <span><span class="font-title text-[16px] font-semibold text-on-surface">How I hear you</span>
+              <span class="block text-[13px] text-on-surface-variant">What turns your voice into text.</span></span>
+            <label class="flex flex-col gap-1"><span class="font-title text-[14px] font-semibold text-on-surface">Dictation</span>
+              <select id="pref-dictation" class="select select-bordered select-sm text-[13px]">
+                <option value="browser">The browser's</option><option value="mac">On the Mac with Whisper</option>
+              </select>
+              <ul id="dictation-compare" class="flex flex-col gap-2">
+              <li data-opt="browser"><strong class="opt-title hidden">The browser's</strong><span class="block text-[12px] text-on-surface-variant">Instant: the words appear as you speak. It is less accurate: it often gets names, technical words and accents wrong, and in Chrome the audio goes to Google's service.</span></li>
+              <li data-opt="mac"><strong class="opt-title hidden">On the Mac with Whisper</strong><span class="block text-[12px] text-on-surface-variant">A little slower: the text appears a second or two after you finish speaking. Much more accurate with names, technical words and accents. It runs on your Mac and the audio never leaves your network.</span></li>
+            </ul></label>
+            <div id="speech-dictation" class="flex flex-col gap-3" data-no-i18n></div>
+            <label class="flex flex-col gap-1">
+              <span class="flex items-center justify-between"><span class="font-title text-[14px] font-semibold text-on-surface">Pause before closing the microphone</span><span id="pref-pause-lbl" class="font-code text-[12px] text-primary">4.0 s</span></span>
+              <input type="range" class="range range-primary range-sm" id="pref-pause" min="1" max="8" step="0.5" value="4" />
+              <span class="text-[12px] text-on-surface-variant">On the Mac, a pause this long ends the sentence. If it cuts you off while you are thinking, raise it.</span>
+            </label>
+            <label class="flex flex-col gap-1"><span class="font-title text-[14px] font-semibold text-on-surface">Wait before sending in Live</span>
+              <span class="text-[12px] text-on-surface-variant">Time to cancel or correct what was heard before it is sent.</span>
+              <select id="pref-countdown" class="select select-bordered select-sm text-[13px]">
+                <option value="0">No wait</option><option value="1">1 s</option><option value="2">2 s</option><option value="3">3 s</option>
+              </select></label>
+          </article>
+          <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-4">
+            <span><span class="font-title text-[16px] font-semibold text-on-surface">How I speak to you</span>
+              <span class="block text-[13px] text-on-surface-variant">Who reads the answers aloud.</span></span>
+            <label class="flex flex-col gap-1"><span class="font-title text-[14px] font-semibold text-on-surface">Voice from</span>
+              <select id="pref-voice-source" class="select select-bordered select-sm text-[13px]">
+                <option value="mac">The Mac, without internet (natural)</option><option value="online">Microsoft, over the internet (most natural)</option>
+              </select>
+              <span id="pref-voice-source-note" class="text-[12px] text-warning empty:hidden"></span>
+              <ul id="voice-compare" class="flex flex-col gap-2">
+              <li data-opt="mac"><strong class="opt-title hidden">The Mac, without internet</strong><span class="block text-[12px] text-on-surface-variant">Natural and private: it runs on your Mac without internet. It takes a little longer to start speaking. The Spanish voices have a Latin American accent.</span></li>
+              <li data-opt="online"><strong class="opt-title hidden">Microsoft, over the internet</strong><span class="block text-[12px] text-on-surface-variant">The most natural, and it sounds very good in Spanish, with voices from Spain and Latin America. It takes a bit longer to answer because the Mac asks Microsoft's servers: it needs internet and the text leaves your network.</span></li>
+            </ul></label>
+            <label class="flex flex-col gap-1"><span class="font-title text-[14px] font-semibold text-on-surface">Voice</span>
+              <select id="pref-voice" class="select select-bordered select-sm text-[13px]"><option value="es-ES-AlvaroNeural">Álvaro (ES)</option></select></label>
+            <div id="speech-voice" class="flex flex-col gap-3" data-no-i18n></div>
+            <label class="flex flex-col gap-1">
+              <span class="flex items-center justify-between"><span class="font-title text-[14px] font-semibold text-on-surface">Speed</span><span id="pref-rate-lbl" class="font-code text-[12px] text-primary">1.10×</span></span>
+              <input type="range" class="range range-primary range-sm" id="pref-rate" min="0.8" max="1.6" step="0.05" value="1.1" />
+            </label>
+            <label class="flex items-center justify-between gap-4 cursor-pointer">
+              <span><span class="font-title text-[14px] font-semibold text-on-surface">Read answers aloud</span>
+              <span class="block text-[12px] text-on-surface-variant">Each answer is read automatically when it finishes.</span></span>
+              <input type="checkbox" id="pref-auto-tts" class="checkbox checkbox-sm w-5 h-5" />
+            </label>
+            <label class="flex flex-col gap-1"><span class="font-title text-[14px] font-semibold text-on-surface">What is read aloud</span>
+              <select id="pref-speech-detail" class="select select-bordered select-sm text-[13px]">
+                <option value="all">Everything</option><option value="summary">The result</option><option value="alerts">Only alerts</option>
+              </select></label>
+          </article>
+          <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-4">
+            <span><span class="font-title text-[16px] font-semibold text-on-surface">Live mode</span>
+              <span class="block text-[13px] text-on-surface-variant">Talking with Loro without touching the screen.</span></span>
+            <label class="flex items-center justify-between gap-4 cursor-pointer">
+              <span><span class="font-title text-[14px] font-semibold text-on-surface">Interrupt by talking in Live</span>
+              <span class="block text-[12px] text-on-surface-variant">Only with headphones: through speakers it would hear itself and stop.</span></span>
+              <input type="checkbox" id="pref-barge-in" class="checkbox checkbox-sm w-5 h-5" />
+            </label>
+          </article>
+          <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-3">
+            <label class="flex items-start justify-between gap-4 cursor-pointer">
+              <span>
+                <span class="font-title text-[15px] font-semibold text-on-surface">Online voices</span>
+                <span class="mt-1 block text-[13px] leading-relaxed text-on-surface-variant">Lets the app and the web read answers aloud with the online voices of Microsoft. The text of the answer leaves this computer (never keys or tokens). Off: only the voice of this computer or of the phone is used.</span>
+              </span>
+              <input type="checkbox" id="cfg-cloud-voice" class="checkbox checkbox-sm mt-1 w-5 h-5" />
+            </label>
+          </article>
+        </section>
+
+        <!-- Apariencia -->
+        <section data-section="apariencia" class="hidden flex flex-col gap-5">
+          <div>
+            <h2 class="font-headline text-[22px] text-on-surface">Appearance</h2>
+            <p class="mt-1 text-[14px] text-on-surface-variant">These preferences are saved in this browser.</p>
+          </div>
+            <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-4">
+              
+              <div class="flex flex-wrap items-center justify-between gap-3 text-[14px] text-on-surface">
+                <span>Theme</span>
+                <div class="tabs tabs-boxed" data-seg-group="theme">
+                  <button type="button" data-seg="theme:dark" class="tab">Dark</button>
+                  <button type="button" data-seg="theme:light" class="tab">Light</button>
+                  <button type="button" data-seg="theme:system" class="tab">System</button>
+                </div>
+              </div>
+              <div class="flex flex-col gap-2 text-[14px] text-on-surface">
+                <span>Preset styles</span>
+                <div id="preset-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+              </div>
+              <div class="flex flex-col gap-2 text-[14px] text-on-surface">
+                <span>Font</span>
+                <div id="font-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2" data-seg-group="font"></div>
+              </div>
+              <div class="flex flex-col gap-2 text-[14px] text-on-surface">
+                <span>Assistant icon</span>
+                <div id="brand-grid" class="grid grid-cols-5 sm:grid-cols-10 gap-2" data-seg-group="brand"></div>
+              </div>
+              <div class="flex flex-col gap-2 text-[14px] text-on-surface">
+                <span>Color palette</span>
+                <div id="palette-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2" data-seg-group="palette"></div>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-3 text-[14px] text-on-surface">
+                <span>Chat size</span>
+                <div class="tabs tabs-boxed" data-seg-group="chat_size">
+                  <button type="button" data-seg="chat_size:small" class="tab">Small</button>
+                  <button type="button" data-seg="chat_size:normal" class="tab">Normal</button>
+                  <button type="button" data-seg="chat_size:large" class="tab">Large</button>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-3 text-[14px] text-on-surface">
+                <span>Chat width (tablet and desktop)</span>
+                <div class="tabs tabs-boxed" data-seg-group="chat_width">
+                  <button type="button" data-seg="chat_width:narrow" class="tab">Narrow</button>
+                  <button type="button" data-seg="chat_width:medium" class="tab">Medium</button>
+                  <button type="button" data-seg="chat_width:wide" class="tab">Wide</button>
+                </div>
+              </div>
+              <label class="flex items-center justify-between gap-3 text-[14px] text-on-surface cursor-pointer">
+                <span>Compact chat</span>
+                <input type="checkbox" class="toggle toggle-sm shrink-0" data-presentation="chat_density">
+              </label>
+            </article>
+        </section>
+
+        <!-- Límites -->
+        <section data-section="limites" class="hidden flex flex-col gap-5">
+          <div>
+            <h2 class="font-headline text-[22px] text-on-surface">Usage limits</h2>
+            <p class="mt-1 text-[14px] text-on-surface-variant">Each service limits how much you can use it in a time window. Here is what you have left and when it resets.</p>
+          </div>
+          <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-3">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="card-title text-[16px] font-semibold">Quotas</h3>
+              <button type="button" id="quotas-refresh" class="btn btn-sm gap-1"><span class="material-symbols-outlined text-[15px]" aria-hidden="true">refresh</span>Refresh</button>
+            </div>
+            <p class="text-[13px] text-on-surface-variant">Each service limits how much you can use it in a time window. Here is what you have left and when it resets.</p>
+            <div id="quotas" class="flex flex-col gap-4"></div>
+          </article>
+        </section>
+
+        <!-- MCP -->
+        <section data-section="mcp" class="hidden flex flex-col gap-5">
+          <div>
+            <h2 class="font-headline text-[22px] text-on-surface">MCP</h2>
+          </div>
+          <div id="mcp-host" class="card card-bordered bg-base-100 flex min-h-[28rem] flex-col"></div>
+        </section>
+
+        <!-- Mantenimiento -->
+        <section data-section="diagnostico" class="hidden flex flex-col gap-5">
+          <div>
+            <h2 class="font-headline text-[22px] text-on-surface">Maintenance</h2>
+            <p class="mt-1 text-[14px] text-on-surface-variant">Updates, computer status, backups and a log of what the server does. Useful when something fails.</p>
+          </div>
+          <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-3">
+            <h3 class="font-title text-[15px] font-semibold text-on-surface">Updates</h3>
+            <p class="text-[13px] text-on-surface-variant">Versions of Loro and the agents on this computer.</p>
+            <div id="updates-host" class="card card-bordered bg-base-100 flex min-h-[28rem] flex-col"></div>
+          </article>
+          <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="font-title text-[15px] font-semibold text-on-surface">Performance</h3>
+              <button type="button" class="btn btn-sm" id="performance-refresh">Refresh</button>
+            </div>
+            <div id="performance-summary" class="text-[13px] text-on-surface-variant" role="status">Checking…</div>
+            <div id="performance-engines" class="grid grid-cols-1 gap-2"></div>
+          </article>
+          <div class="grid grid-cols-2 gap-3">
+            <div class="card card-bordered bg-base-100 p-4"><p class="font-label text-[12px] text-on-surface-variant">Memory in use</p><p id="ram" class="font-headline text-[24px] tabular-nums">—</p><p id="ram-detail" class="font-code text-[11.5px] text-on-surface-variant">—</p></div>
+            <div class="card card-bordered bg-base-100 p-4"><p class="font-label text-[12px] text-on-surface-variant">Processor</p><p id="cpu" class="font-headline text-[24px] tabular-nums">—</p><p id="cpu-detail" class="font-code text-[11.5px] text-on-surface-variant">—</p></div>
+          </div>
+          <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-3">
+            <h3 class="font-title text-[15px] font-semibold text-on-surface">Docker containers</h3>
+            <div id="docker" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[12.5px] text-on-surface-variant">Checking…</div>
+          </article>
+          <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-3">
+            <label class="flex flex-col gap-1">
+              <span class="text-[14px] text-on-surface">Encrypted backups</span>
+              <span class="text-[13px] leading-relaxed text-on-surface-variant">Stored in the data folder, in db_backups/programadas. The key to open them is the backup.key file.</span>
+              <select id="cfg-backup" class="select select-bordered select-sm text-[14px]">
+                <option value="0">No backups</option><option value="24">Every day</option><option value="168">Every week</option>
+              </select>
+            </label>
+          </article>
+          <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-3">
+            <label class="flex items-start justify-between gap-4 cursor-pointer">
+              <span><span class="font-title text-[15px] font-semibold text-on-surface">Start when the computer starts</span>
+              <span class="block text-[13px] text-on-surface-variant">Loro opens by itself at login, so the phone can always connect.</span></span>
+              <input type="checkbox" id="autostart" class="checkbox checkbox-sm mt-1 w-5 h-5" />
+            </label>
+          </article>
+          <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="font-title text-[15px] font-semibold text-on-surface">Storage and diagnostics</h3>
+                <p class="m-0 text-[12px] text-on-surface-variant">Conversations, projects and knowledge are never removed here.</p>
+              </div>
+              <a href="/maintenance/diagnostics" download class="btn btn-sm text-[12px]">Save diagnostic report</a>
+            </div>
+            <div id="storage-rows" class="flex flex-col gap-2 text-[13px]"></div>
+          </article>
+          <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="font-title text-[15px] font-semibold text-on-surface">Log settings and viewer</h3>
+                <p id="logs-stats" class="m-0 text-[12px] text-on-surface-variant">Loading statistics…</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" id="logs-refresh" class="btn btn-sm">Refresh</button>
+                <button type="button" id="logs-download" class="btn btn-sm">Download</button>
+                <button type="button" id="logs-clear" class="btn btn-outline btn-sm text-error">Clear</button>
+                <button type="button" id="restart" class="btn btn-sm">Restart server</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-[13px]">
+              <label class="flex flex-col gap-1">
+                <span class="text-[11.5px] text-on-surface-variant">Minimum level</span>
+                <select id="log-level" class="select select-bordered select-sm ">
+                  <option value="DEBUG">DEBUG</option>
+                  <option value="INFO">INFO</option>
+                  <option value="WARNING">WARNING</option>
+                  <option value="ERROR">ERROR</option>
+                </select>
+              </label>
+              <label class="flex flex-col gap-1">
+                <span class="text-[11.5px] text-on-surface-variant">Size per file</span>
+                <select id="log-max-mb" class="select select-bordered select-sm ">
+                  <option value="1">1 MB</option>
+                  <option value="2">2 MB</option>
+                  <option value="5">5 MB</option>
+                  <option value="10">10 MB</option>
+                </select>
+              </label>
+              <label class="flex flex-col gap-1">
+                <span class="text-[11.5px] text-on-surface-variant">Rotated copies</span>
+                <select id="log-backups" class="select select-bordered select-sm ">
+                  <option value="3">3 copies</option>
+                  <option value="5">5 copies</option>
+                  <option value="10">10 copies</option>
+                </select>
+              </label>
+              <label class="flex flex-col gap-1">
+                <span class="text-[11.5px] text-on-surface-variant">Retention</span>
+                <select id="log-retention" class="select select-bordered select-sm ">
+                  <option value="3">3 days</option>
+                  <option value="7">7 days</option>
+                  <option value="14">14 days</option>
+                  <option value="30">30 days</option>
+                  <option value="0">No limit</option>
+                </select>
+              </label>
+            </div>
+            <div class="flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-on-surface">
+              <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" id="log-cat-http" class="checkbox checkbox-sm w-4 h-4" /> HTTP requests</label>
+              <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" id="log-cat-agents" class="checkbox checkbox-sm w-4 h-4" /> Agents</label>
+              <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" id="log-cat-orchestrator" class="checkbox checkbox-sm w-4 h-4" /> Orchestrator</label>
+              <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" id="log-cat-client" class="checkbox checkbox-sm w-4 h-4" /> Web/app errors</label>
+              <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" id="log-privacy" class="checkbox checkbox-sm w-4 h-4" /> Hide tokens and prompts</label>
+            </div>
+            <p class="m-0 text-[12px] text-on-surface-variant">Turning a category off removes its noise; server warnings and errors are always kept.</p>
+            <input type="search" id="logs-filter" placeholder="Filter lines by text or level…" class="input input-bordered input-sm text-[13px] placeholder:text-on-surface-variant" />
+            <pre id="logs" class="m-0 max-h-80 overflow-auto rounded-DEFAULT bg-[#090A0E] border border-outline-variant p-3 font-code text-[11.5px] leading-relaxed text-on-surface-variant whitespace-pre-wrap break-words">Loading…</pre>
+          </article>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/static/i18n.js"></script>
+  <script src="/static/dialog.js"></script>
+<script src="/static/device-alert.js"></script>
+  <script src="/static/safe.js"></script>
+  <script src="/static/updates.js"></script>
+  <script src="/static/mcp.js"></script>
+  <script src="/static/actions.js"></script>
+  <script src="/static/engines-ui.js"></script>
+  <script src="/static/client-log.js"></script>
+  <script src="/static/setup-core.js"></script>
+  <script src="/static/setup-nav.js"></script>
+  <script src="/static/setup-overview.js"></script>
+  <script src="/static/setup-appearance.js"></script>
+  <script src="/static/setup-permissions.js"></script>
+  <script src="/static/setup-diagnostics.js"></script>
+  <script src="/static/setup-voice.js"></script>
+  <script src="/static/setup-state.js"></script>
+  <script src="/static/setup-security.js"></script>
+  <script src="/static/setup-maintenance.js"></script>
+  <script src="/static/setup-start.js"></script>
+</body>
+</html>

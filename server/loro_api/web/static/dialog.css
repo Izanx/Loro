@@ -1,0 +1,30 @@
+/* Alert about a device that was just paired: fixed on top of every page, loud on purpose. */
+.new-device-alert {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 2147483000;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
+  padding: 12px 16px; background: rgb(var(--lo-warning, 255 183 77)); color: #1a1200;
+  border-bottom: 3px solid #1a1200; box-shadow: 0 6px 24px rgb(0 0 0 / .45); font: 600 15px/1.35 system-ui, sans-serif;
+}
+.new-device-alert__text { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.new-device-alert__text small { display: block; font-weight: 500; opacity: .85; }
+.new-device-alert button {
+  min-height: 44px; padding: 0 18px; border-radius: 22px; border: 2px solid #1a1200; cursor: pointer;
+  font: 700 14px system-ui, sans-serif; background: #fff; color: #1a1200;
+}
+.new-device-alert button.danger { background: #1a1200; color: #fff; }
+.new-device-alert button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+/* TLS is on but there is no certificate: the server only answers on this computer. Loud, like the new-device alert. */
+.tls-fallback-alert {
+  position: sticky; top: 0; z-index: 2147482000; padding: 12px 16px; background: #b3261e; color: #fff;
+  border-bottom: 3px solid #1a0000; font: 600 15px/1.4 system-ui, sans-serif;
+}
+.tls-fallback-alert small { display: block; font-weight: 500; opacity: .92; }
+
+/* daisyUI sizes a select by its height and line-height; the forms reset adds 8 px above and below, and the text of
+   every dropdown was cut off (the box is 32 px with 14 px of room inside). The padding goes: the line-height centres it. */
+select.select { padding-top: 0; padding-bottom: 0; }
+
+/* daisyUI paints a hovered toggle with currentColor, which wipes the colour of a checked one (pale track in light, dark in dark). */
+.toggle-primary:checked:hover,
+.toggle-primary[aria-checked=true]:hover { background-color: oklch(var(--p)); }

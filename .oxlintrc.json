@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "env": {
+    "browser": true,
+    "es2022": true
+  },
+  "ignorePatterns": [
+    "server/loro_api/web/static/vendor/**",
+    "server/build/**",
+    "server/dist/**",
+    "app/build/**",
+    ".gradle/**"
+  ],
+  "rules": {
+    "no-unused-vars": ["warn", {
+      "varsIgnorePattern": "^(_|Vox[A-Z])",
+      "argsIgnorePattern": "^_",
+      "caughtErrorsIgnorePattern": "^_"
+    }]
+  }
+}

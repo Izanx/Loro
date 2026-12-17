@@ -1,0 +1,77 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "loro-server"
+dynamic = ["version", "dependencies"]
+description = "Cross-platform bridge server for Loro (AI agent CLI remote control)"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+
+[project.scripts]
+loro = "loro_api.cli:main"
+
+[tool.setuptools]
+package-dir = { "" = "server" }
+
+[tool.setuptools.packages.find]
+where = ["server"]
+include = ["loro_api*"]
+
+[tool.setuptools.package-data]
+loro_api = [
+    "*.txt",
+    "web/*",
+    "web/static/**/*",
+    "builtin_skills/**/*",
+]
+
+[tool.setuptools.dynamic]
+version = { attr = "loro_api.__version__" }
+dependencies = { file = ["server/requirements.txt"] }
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["server"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "B",   # flake8-bugbear
+    "UP",  # pyupgrade
+    "SIM", # flake8-simplify
+]
+ignore = [
+    "E501",   # line length handled by formatter / long strings
+    "SIM105", # explicit try/except/pass is clear for cleanup blocks
+    "B008",   # FastAPI File(...)/Query(...) defaults
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["loro_api"]
+
+[tool.mypy]
+python_version = "3.11"
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = false
+check_untyped_defs = true
+warn_unused_ignores = true
+files = ["server/loro_api"]
+
+# These libraries ship no PEP 561 marker. Check their implementation when stubs are unavailable.
+[[tool.mypy.overrides]]
+module = ["pystray", "qrcode", "sherpa_onnx"]
+follow_untyped_imports = true
+
+# PyObjC exposes Objective-C classes dynamically (for example NSImage and NSData).
+[[tool.mypy.overrides]]
+module = ["AppKit", "Foundation"]
+ignore_missing_imports = true

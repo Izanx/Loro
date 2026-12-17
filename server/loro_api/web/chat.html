@@ -1,0 +1,1585 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#0E0F14" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Loro" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <script src="/static/legacy-storage.js"></script>
+  <script src="/static/wheel-latch.js"></script>
+  <script src="/static/i18n.js"></script>
+  <script>if (LoroI18n.lang() === 'es') document.documentElement.dataset.i18nPending = '';</script>
+  <link rel="apple-touch-icon" href="/icon-192.png" />
+  <link rel="icon" type="image/svg+xml" href="/static/loro-cabeza.svg" />
+  <link rel="icon" type="image/png" href="/icon-192.png" />
+  <link rel="mask-icon" href="/static/loro-silueta.svg" color="#22B45F" />
+  <title>Loro Web</title>
+  <script src="/static/vendor/mermaid-11.17.2.min.js" defer></script>
+  <link href="/static/material-symbols.css" rel="stylesheet" />
+  <link href="/static/presentation.css" rel="stylesheet" />
+  <link href="/static/dialog.css" rel="stylesheet" />
+  <script src="/static/loading.js"></script>
+  <script src="/static/themes.js"></script>
+  <link href="/static/fonts.css" rel="stylesheet" />
+  <script src="/static/brand.js"></script>
+  <script src="/static/presentation.js"></script>
+  <link rel="stylesheet" href="/static/vendor/editor/editor.css">
+  <link rel="stylesheet" href="/static/vendor/xterm/xterm.css">
+  <style>
+    html[data-i18n-pending] body { visibility: hidden; }
+    html:root {
+      color-scheme: dark;
+      scrollbar-color: #3a4156 #171923;
+      --lo-primary: 138 180 248;
+      /* daisyUI v4 colours of the default palette (themes.js recalculates them for the others). */
+      --b1: 21.61% 0.0199 275.80;
+      --b2: 25.46% 0.0272 272.01;
+      --b3: 27.46% 0.0248 271.38;
+      --bc: 93.64% 0.0046 258.33;
+      --p: 76.61% 0.1083 259.79;
+      --pc: 31.16% 0.0993 254.02;
+      --s: 34.62% 0.0736 256.04;
+      --sc: 91.40% 0.0412 264.35;
+      --a: 82.76% 0.1013 230.32;
+      --ac: 30.71% 0.0597 227.71;
+      --n: 31.59% 0.0313 271.80;
+      --nc: 93.64% 0.0046 258.33;
+      --in: 32.00% 0.0933 303.31;
+      --inc: 91.83% 0.0552 312.77;
+      --su: 29.80% 0.0508 159.22;
+      --suc: 87.12% 0.1363 154.45;
+      --wa: 30.15% 0.0452 76.74;
+      --wac: 92.43% 0.1151 95.75;
+      --er: 31.71% 0.1040 25.40;
+      --erc: 91.83% 0.0418 25.23;
+      --lo-on-primary: 0 48 97;
+      --lo-primary-container: 30 58 95;
+      --lo-on-primary-container: 213 227 255;
+      --lo-secondary: 197 138 249;
+      --lo-on-secondary: 45 0 79;
+      --lo-secondary-container: 61 36 89;
+      --lo-on-secondary-container: 241 218 255;
+      --lo-tertiary: 125 211 252;
+      --lo-on-tertiary: 0 53 71;
+      --lo-tertiary-container: 18 59 79;
+      --lo-on-tertiary-container: 192 232 255;
+      --lo-background: 14 15 20;
+      --lo-on-background: 232 234 237;
+      --lo-surface: 14 15 20;
+      --lo-surface-low: 23 25 35;
+      --lo-surface-container: 30 34 48;
+      --lo-surface-high: 35 39 52;
+      --lo-surface-highest: 44 49 66;
+      --lo-on-surface: 232 234 237;
+      --lo-on-surface-variant: 167 171 182;
+      --lo-outline: 90 94 104;
+      --lo-outline-variant: 44 49 66;
+      --lo-success: 74 222 128;
+      --lo-on-success: 5 46 22;
+      --lo-success-container: 19 53 36;
+      --lo-on-success-container: 134 239 172;
+      --lo-warning: 251 191 36;
+      --lo-on-warning: 69 26 3;
+      --lo-warning-container: 59 43 18;
+      --lo-on-warning-container: 253 230 138;
+      --lo-error: 255 180 171;
+      --lo-on-error: 105 0 5;
+      --lo-error-container: 92 20 20;
+      --lo-on-error-container: 255 218 214;
+      --lo-scrim: 0 0 0;
+      --lo-scroll-track: #131620;
+      --lo-scroll-thumb: #4A5168;
+      --lo-scroll-thumb-hover: #6B7494;
+      --lo-diff-add-bg: rgba(74, 222, 128, 0.14);
+      --lo-diff-add-fg: #86EFAC;
+      --lo-diff-del-bg: rgba(255, 180, 171, 0.14);
+      --lo-diff-del-fg: #FFB4AB;
+      --lo-diff-hunk-bg: rgba(125, 211, 252, 0.12);
+      --lo-diff-hunk-fg: #7DD3FC;
+    }
+    html.light {
+      color-scheme: light;
+      scrollbar-color: #B4BCC8 #F0F4F9;
+      --lo-primary: 21 88 176;
+      /* daisyUI v4 colours of the default palette (themes.js recalculates them for the others). */
+      --b1: 96.55% 0.0079 253.85;
+      --b2: 94.76% 0.0120 259.82;
+      --b3: 91.33% 0.0115 252.09;
+      --bc: 23.93% 0.0000 0.00;
+      --p: 47.26% 0.1547 257.56;
+      --pc: 100.00% 0.0000 0.00;
+      --s: 91.19% 0.0396 260.15;
+      --sc: 24.62% 0.0866 259.66;
+      --a: 47.68% 0.0934 228.40;
+      --ac: 100.00% 0.0000 0.00;
+      --n: 88.29% 0.0157 257.20;
+      --nc: 23.93% 0.0000 0.00;
+      --in: 91.83% 0.0552 312.77;
+      --inc: 24.13% 0.1267 303.04;
+      --su: 91.13% 0.0596 154.02;
+      --suc: 24.25% 0.0557 150.42;
+      --wa: 91.64% 0.0730 77.44;
+      --wac: 22.63% 0.0510 64.55;
+      --er: 92.21% 0.0301 22.79;
+      --erc: 25.39% 0.0794 27.61;
+      --lo-on-primary: 255 255 255;
+      --lo-primary-container: 211 227 253;
+      --lo-on-primary-container: 4 30 73;
+      --lo-secondary: 123 67 173;
+      --lo-on-secondary: 255 255 255;
+      --lo-secondary-container: 241 218 255;
+      --lo-on-secondary-container: 45 0 79;
+      --lo-tertiary: 0 102 134;
+      --lo-on-tertiary: 255 255 255;
+      --lo-tertiary-container: 194 231 255;
+      --lo-on-tertiary-container: 0 29 53;
+      --lo-background: 248 250 253;
+      --lo-on-background: 31 31 31;
+      --lo-surface: 248 250 253;
+      --lo-surface-low: 240 244 249;
+      --lo-surface-container: 233 238 246;
+      --lo-surface-high: 221 227 234;
+      --lo-surface-highest: 210 217 227;
+      --lo-on-surface: 31 31 31;
+      --lo-on-surface-variant: 68 71 70;
+      --lo-outline: 116 119 117;
+      --lo-outline-variant: 196 199 197;
+      --lo-success: 20 108 46;
+      --lo-on-success: 255 255 255;
+      --lo-success-container: 196 238 208;
+      --lo-on-success-container: 7 39 17;
+      --lo-warning: 140 80 0;
+      --lo-on-warning: 255 255 255;
+      --lo-warning-container: 255 222 173;
+      --lo-on-warning-container: 44 22 0;
+      --lo-error: 179 38 30;
+      --lo-on-error: 255 255 255;
+      --lo-error-container: 249 222 220;
+      --lo-on-error-container: 65 14 11;
+      --lo-scrim: 0 0 0;
+      --lo-scroll-track: #E9EEF6;
+      --lo-scroll-thumb: #B4BCC8;
+      --lo-scroll-thumb-hover: #8E98A8;
+      --lo-diff-add-bg: rgba(20, 108, 46, 0.12);
+      --lo-diff-add-fg: #146C2E;
+      --lo-diff-del-bg: rgba(179, 38, 30, 0.12);
+      --lo-diff-del-fg: #B3261E;
+      --lo-diff-hunk-bg: rgba(0, 102, 134, 0.10);
+      --lo-diff-hunk-fg: #006686;
+    }
+    html, body {
+      height: 100%;
+      margin: 0;
+      background: rgb(var(--lo-background));
+      color: rgb(var(--lo-on-background));
+    }
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    .scrollable {
+      scrollbar-gutter: stable;
+      overscroll-behavior: contain;
+    }
+    dialog.live-dialog:modal {
+      width: 100vw;
+      height: 100dvh;
+      max-width: 100vw;
+      max-height: 100dvh;
+      margin: 0;
+      padding: 0;
+      border: none;
+      background: transparent;
+      color: rgb(var(--lo-on-surface));
+    }
+    dialog.live-dialog::backdrop { background: rgba(0, 0, 0, 0.52); }
+    .diff-line { white-space: pre; padding: 2px 8px; font-family: var(--lo-font-mono, "Source Code Pro", monospace); font-size: 12px; line-height: 1.5; min-width: max-content; }
+    .visible-scroll {
+      overflow: auto;
+      scrollbar-color: auto;
+      scrollbar-width: auto;
+    }
+    .visible-scroll::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+    .visible-scroll::-webkit-scrollbar-track {
+      background: var(--lo-scroll-track);
+    }
+    .visible-scroll::-webkit-scrollbar-thumb {
+      background: var(--lo-scroll-thumb);
+      border-radius: 9999px;
+      border: 2px solid var(--lo-scroll-track);
+    }
+    .visible-scroll::-webkit-scrollbar-thumb:hover {
+      background: var(--lo-scroll-thumb-hover);
+    }
+    .visible-scroll::-webkit-scrollbar-corner {
+      background: var(--lo-scroll-track);
+    }
+    #rp-diff-files {
+      max-block-size: min(40%, 22rem);
+      align-content: flex-start;
+      overscroll-behavior: contain;
+      scrollbar-gutter: stable;
+    }
+    #rp-diff-body { overscroll-behavior: contain; }
+    .diff-wrap .diff-line { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
+    .diff-split .diff-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .diff-split .diff-row--full { display: block; }
+    .diff-split .diff-cell { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .diff-split .diff-row > .diff-cell + .diff-cell { border-inline-start: 1px solid rgb(var(--lo-outline-variant)); }
+    .diff-split .diff-empty { background: rgb(var(--lo-surface-container) / .5); }
+    .diff-add { background: var(--lo-diff-add-bg); color: var(--lo-diff-add-fg); }
+    .diff-del { background: var(--lo-diff-del-bg); color: var(--lo-diff-del-fg); }
+    .diff-hunk { background: var(--lo-diff-hunk-bg); color: var(--lo-diff-hunk-fg); }
+    /* Terminal: background, text and the 16 colours programs use, for the dark and the light theme. */
+    .lo-terminal {
+      --vt-bg: rgb(var(--lo-surface)); --vt-fg: rgb(var(--lo-on-surface));
+      --vt-0: #666d7c; --vt-1: #fb7185; --vt-2: #86efac; --vt-3: #facc15; --vt-4: #93c5fd; --vt-5: #f0abfc; --vt-6: #67e8f9; --vt-7: #cbd5e1;
+      --vt-8: #8b93a5; --vt-9: #fda4af; --vt-10: #bbf7d0; --vt-11: #fde68a; --vt-12: #bfdbfe; --vt-13: #f5d0fe; --vt-14: #a5f3fc; --vt-15: #f8fafc;
+      background: var(--vt-bg); color: var(--vt-fg);
+    }
+    html.light .lo-terminal {
+      --vt-0: #1f2328; --vt-1: #b3261e; --vt-2: #146c2e; --vt-3: #8c5000; --vt-4: #0b57d0; --vt-5: #8e24aa; --vt-6: #006686; --vt-7: #5f6368;
+      --vt-8: #474b52; --vt-9: #c5221f; --vt-10: #188038; --vt-11: #a15c00; --vt-12: #1967d2; --vt-13: #9c27b0; --vt-14: #007b83; --vt-15: #3c4043;
+    }
+    .lo-code {
+      --ed-bg: rgb(var(--lo-surface)); --ed-fg: rgb(var(--lo-on-surface)); --ed-muted: rgb(var(--lo-on-surface) / 0.45);
+      --ed-line: rgb(var(--lo-on-surface) / 0.14); --ed-accent: rgb(var(--lo-primary)); --ed-active: rgb(var(--lo-on-surface) / 0.05);
+      --ed-selection: rgb(var(--lo-primary) / 0.28); --ed-match: rgb(var(--lo-warning) / 0.32); --ed-font: var(--lo-font-mono, "Source Code Pro", monospace);
+      font-size: 12.5px;
+    }
+    .lo-code .cm-panel { font-size: 12px; }
+    .lo-code .cm-panel input[type=checkbox] { width: 14px; height: 14px; border-radius: 4px; background-color: transparent; border-color: var(--ed-line); }
+    .lo-code .cm-panel input[type=checkbox]:checked { background-color: var(--ed-accent); }
+    .diff-mark { color: inherit; border-radius: 3px; background: color-mix(in srgb, currentColor 28%, transparent); }
+    .diff-hdr { background: rgb(var(--lo-surface-container)); color: rgb(var(--lo-primary)); font-weight: 600; }
+    @keyframes orbPulse {
+      0%, 100% { transform: scale(1); opacity: 0.25; }
+      50% { transform: scale(1.08); opacity: 0.42; }
+    }
+    .orb-glow { animation: orbPulse 2.8s ease-in-out infinite; }
+    .chat-main { container: chat / inline-size; }
+    /* Open conversations: the shape is daisyUI's .tabs; only the scroll strip is ours. */
+    .chat-tabs { flex-shrink: 0; overflow-x: auto; scrollbar-width: none; }
+    .chat-tabs::-webkit-scrollbar { display: none; }
+    @media (max-width: 767px) { .chat-tabs { display: none !important; } }
+    .toolbar-extra { display: none !important; }
+    .toolbar-more { display: inline-flex; }
+    .toolbar-wide { display: none !important; }
+    .composer-live { display: none !important; }
+    @container chat (min-width: 680px) {
+      .toolbar-extra { display: inline-flex !important; }
+      .toolbar-more { display: none !important; }
+    }
+    @container chat (min-width: 980px) {
+      .toolbar-wide { display: inline-flex !important; }
+      .toolbar-narrow { display: none !important; }
+    }
+    @container chat (min-width: 540px) {
+      .composer-live { display: inline-flex !important; }
+    }
+    /* The dot before the effort is drawn here, so the stacked pill (below) can drop it and not start a line with «·». */
+    #composer-effort-label:not(.hidden)::before { content: "· "; }
+    /* On phone widths the model pill takes all the room left between «+» and the voice buttons. */
+    @container chat (max-width: 539px) {
+      .composer-primary { flex: 1 1 auto; }
+      #composer-model-btn { flex: 1 1 auto; justify-content: flex-start; }
+    }
+    @container chat (max-width: 460px) {
+      .composer-footer { padding-inline: 8px; }
+      #composer-box { padding: 10px; gap: 8px; }
+      .composer-controls, .composer-primary, .composer-actions { gap: 4px; }
+      #composer-model-btn { gap: 4px; }
+      .composer-model-meta { gap: 4px; min-width: 0; max-width: 100%; flex-shrink: 1; }
+      #composer-effort-label { flex-shrink: 0; }
+      .composer-model-meta { flex-shrink: 0; max-width: none; }
+      #composer-mode-label { flex-shrink: 0; }
+    }
+    @container chat (max-width: 390px) {
+      #composer-model-btn {
+        display: inline-grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "model" "metadata";
+        justify-items: start;
+        row-gap: 0;
+        line-height: 1.15;
+      }
+      #composer-effort-label:not(.hidden)::before { content: none; }
+      #composer-model-label { grid-area: model; max-width: 100%; }
+      .composer-model-meta { grid-area: metadata; }
+    }
+    /* A very narrow page (zoom): the effort and the mode wrap inside the pill instead of leaving it. */
+    @container chat (max-width: 300px) {
+      #composer-model-btn { min-width: 0; max-width: 100%; }
+      .composer-model-meta { flex-wrap: wrap; white-space: normal; min-width: 0; max-width: 100%; }
+    }
+    /* Reading column: 768 px on phones; on tablet and desktop the user's width preference applies. */
+    .chat-col { max-inline-size: 48rem; }
+    @media (min-width: 768px) {
+      .chat-col { max-inline-size: var(--chat-max, 60rem); }
+    }
+    @media (max-width: 767px) {
+      #sidebar {
+        position: fixed;
+        inset: 0 auto 0 0;
+        z-index: 40;
+        max-width: 100vw;  /* with the page zoomed to 150 % the menu is wider than the screen */
+        transform: translateX(-100%);
+        transition: transform 220ms cubic-bezier(0.2, 0, 0, 1);
+      }
+      #sidebar.open { transform: translateX(0); }
+    }
+    /* Only iOS zooms into a field under 16 px when it gets the focus: elsewhere each field keeps its own size. */
+    @media (max-width: 1199px) {
+      html.ios select, html.ios input, html.ios textarea { font-size: 16px !important; }
+    }
+    /* From 768 px the menu is part of the page, like on a desktop: its width is the user's and it can be folded. */
+    #sb-resizer { display: none; }
+    @media (min-width: 768px) {
+      #sidebar { width: var(--sidebar-w, 300px); min-width: 0; }
+      #sb-backdrop { display: none; }
+      #sb-resizer { display: block; touch-action: none; }
+      html[data-sidebar="collapsed"] #sidebar, html[data-sidebar="collapsed"] #sb-resizer, html[data-focus] #sidebar, html[data-focus] #sb-resizer { display: none; }
+      html:not([data-sidebar="collapsed"]):not([data-focus]) #sidebar-toggle { display: none; }
+      html[data-focus] #right-panel, html[data-focus] #rp-resizer { display: none !important; }
+    }
+    #right-panel {
+      container: tools / inline-size;
+      position: fixed;
+      inset: 0 0 auto;
+      width: 100%;
+      height: var(--lo-viewport-height, 100dvh);
+    }
+    #rp-resizer, #rp-expand-btn { display: none; }
+    #rp-resizer:focus-visible { background: rgb(var(--lo-primary)); }
+    /* UIW-01: docked beside the chat only where the chat keeps room (menu 300 + tools 480 + at least 500); below that it overlays, as on a phone. */
+    @media (min-width: 1280px) {
+      #right-panel:not([data-expanded]) {
+        position: static;
+        width: clamp(420px, var(--tools-width, 480px), calc(100vw - var(--tools-reserve, 440px)));
+      }
+      #rp-expand-btn { display: inline-flex; }
+      #rp-resizer:not(.hidden) { display: block; touch-action: none; }
+      #rp-resizer:has(+ #right-panel[data-expanded]) { display: none; }
+    }
+    @media (min-width: 768px) {
+      #right-panel { --tools-reserve: calc(var(--sidebar-w, 300px) + 560px); }  /* the menu + at least 560 for the chat */
+      html[data-sidebar="collapsed"] #right-panel, html[data-focus] #right-panel { --tools-reserve: 560px; }
+    }
+    #right-panel > header { padding-top: max(.65rem, env(safe-area-inset-top)); }
+    #right-panel { padding-bottom: env(safe-area-inset-bottom); }
+    .tools-tabs { scrollbar-width: thin; }
+    #rp-diff-layout { min-height: 0; }
+    #rp-diff-files { max-block-size: none; }
+    #rp-diff-pane[data-file-selected] #rp-diff-files,
+    #rp-diff-pane:not([data-file-selected]) #rp-diff-body,
+    #rp-diff-pane:not([data-file-selected]) #rp-diff-back { display: none; }
+    @container tools (min-width: 600px) {
+      #rp-diff-layout { display: grid; grid-template-columns: var(--split-diff, max(13rem, 34%)) minmax(0, 1fr); position: relative; }
+      #rp-diff-layout > .lo-splitter { display: block; }
+      #rp-diff-layout > #rp-diff-files, #rp-diff-layout > #rp-diff-body { display: block !important; }
+      #rp-diff-back { display: none !important; }
+    }
+    .composer-footer { padding-bottom: max(.65rem, env(safe-area-inset-bottom)); }
+    @media (prefers-reduced-motion: reduce) {
+      #sidebar, .orb-glow { transition: none; animation: none; }
+    }
+    html, body { height: var(--lo-viewport-height, 100dvh); overflow: hidden; }
+  </style>
+  <!-- Last on purpose, as the Tailwind script used to inject its style: the app's own CSS and Google's font CSS come first, so Tailwind's `hidden` and `text-[Npx]` win over `.rp-tab { display: flex }` and `.material-symbols-outlined { font-size: 24px }`. -->
+  <link rel="stylesheet" href="/static/vendor/tailwind.css" />
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div id="sb-backdrop" class="fixed inset-0 bg-scrim/60 z-30 hidden" onclick="toggleSidebar(false)"></div>
+
+  <div class="w-full flex bg-background overflow-hidden" style="height: 100dvh;">
+    <!-- Persistent Left Sidebar -->
+    <aside id="sidebar" class="h-full w-[300px] shrink-0 bg-surface-container-low border-r border-outline-variant flex flex-col justify-between p-4 gap-4">
+      <div class="flex flex-col gap-3">
+        <!-- Brand Header -->
+        <div class="flex items-center justify-between px-1">
+          <div class="flex items-center gap-2">
+            <img src="/static/loro-cabeza.svg" alt="" width="26" height="26" class="lo-logo" />
+            <span class="lo-wordmark text-[19px] text-on-surface">Loro</span>
+          </div>
+          <button type="button" data-action="toggle-sidebar" aria-label="Hide the menu" class="btn btn-ghost btn-square btn-sm hidden md:inline-flex" onclick="toggleSidebar(false)">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">left_panel_close</span>
+          </button>
+          <button type="button" class="btn btn-square btn-sm md:hidden" onclick="toggleSidebar(false)" aria-label="Close menu">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <!-- New Conversation & Import -->
+        <div class="flex flex-col gap-2">
+          <button type="button" onclick="newConversation(); dismissMenuOverlay()" class="btn btn-sm w-full inline-flex items-center justify-center gap-2 text-on-surface">
+            <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">edit_square</span>
+            <span>New conversation</span>
+          </button>
+          <button type="button" data-agy-only onclick="dismissMenuOverlay(); openImportModal()" class="btn btn-sm w-full gap-2">
+            <span class="material-symbols-outlined text-[16px] text-secondary" aria-hidden="true">download</span>
+            <span>Import from Antigravity App</span>
+          </button>
+        </div>
+
+        <!-- Search Input -->
+        <label class="flex flex-col">
+          <span class="sr-only">Search conversations or projects</span>
+          <div class="input input-bordered input-sm flex items-center gap-2 w-full">
+            <span aria-hidden="true" class="material-symbols-outlined text-[18px] text-on-surface-variant">search</span>
+            <input id="sidebar-search" type="search" placeholder="Search chats, messages or projects…" oninput="onSidebarSearchInput()" class="grow min-w-0 border-0 bg-transparent p-0 focus:outline-none focus:ring-0" />
+          </div>
+        </label>
+
+        <!-- Engine Switcher -->
+        <div class="flex flex-col gap-1.5">
+          <button type="button" id="engines-toggle" onclick="toggleEnginesSection()" aria-controls="engines-body" aria-expanded="true" class="btn btn-ghost btn-sm w-full justify-between px-2">
+            <span class="font-label text-[12px] font-medium text-on-surface-variant">Server engine</span>
+            <span id="engines-chevron" class="material-symbols-outlined text-[16px] text-on-surface-variant" aria-hidden="true">expand_more</span>
+          </button>
+          <div id="engines-body" class="flex flex-col gap-1.5">
+            <div id="engine-switcher" role="group" aria-label="Server engine" class="grid grid-cols-2 gap-1" aria-busy="true"><div class="skeleton h-8 w-full"></div><div class="skeleton h-8 w-full"></div><div class="skeleton h-8 w-full"></div><div class="skeleton h-8 w-full"></div></div>
+            <div id="orchestrator-card"><div class="skeleton h-12 w-full"></div></div>
+            <p id="engine-notice" class="text-[11px] text-on-surface-variant" role="status"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scrollable Projects & Conversations -->
+      <nav aria-label="Projects and conversations" class="flex-1 flex flex-col gap-4 overflow-y-auto scrollable pr-1 min-h-0">
+        <section class="flex flex-col gap-1">
+          <div class="flex items-center justify-between gap-1 py-1">
+            <button type="button" id="projects-toggle" onclick="toggleProjectsSection()" aria-controls="project-list" aria-expanded="false" class="btn btn-ghost btn-sm min-w-0 flex-1 justify-between px-2 text-left">
+              <h2 class="font-label text-[12px] font-medium text-on-surface-variant">Projects</h2>
+              <span id="projects-chevron" class="material-symbols-outlined text-[16px] text-on-surface-variant transition-transform" aria-hidden="true">chevron_right</span>
+            </button>
+<span class="flex items-center gap-0.5"><button type="button" onclick="LoroRecency.menu(this, 'projects', renderSidebarLists)" aria-haspopup="menu" title="Sort by" aria-label="Sort by" class="btn btn-ghost btn-square btn-sm">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">swap_vert</span>
+            </button>
+            <button type="button" onclick="openFolderPicker()" title="Add or change project folder" aria-label="Add project folder" class="btn btn-ghost btn-square btn-sm">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">create_new_folder</span>
+            </button></span>
+          </div>
+          <div id="project-list" hidden class="flex-col gap-1"></div>
+        </section>
+
+        <section class="flex flex-col gap-1">
+          <div class="flex items-center justify-between px-2 py-1">
+            <h2 class="font-label text-[12px] font-medium text-on-surface-variant">Conversations</h2>
+<span class="flex items-center gap-0.5"><button type="button" onclick="openConversationSortMenu(this)" aria-haspopup="menu" title="Sort by" aria-label="Sort by" class="btn btn-ghost btn-square btn-sm">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">swap_vert</span>
+            </button>
+            <button type="button" onclick="loadContext()" title="Refresh" aria-label="Refresh conversations" class="btn btn-ghost btn-sm btn-square text-on-surface-variant">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">refresh</span>
+            </button></span>
+          </div>
+          <div id="conv-list" class="flex flex-col gap-1" aria-busy="true"><div aria-hidden="true" class="flex flex-col gap-2 px-3 py-1"><div class="skeleton h-7 rounded-btn" style="width:70%"></div><div class="skeleton h-7 rounded-btn" style="width:55%"></div><div class="skeleton h-7 rounded-btn" style="width:80%"></div><div class="skeleton h-7 rounded-btn" style="width:60%"></div><div class="skeleton h-7 rounded-btn" style="width:45%"></div></div></div>
+        </section>
+      </nav>
+
+      <!-- Server status -->
+      <div class="flex flex-col gap-2 pt-3 border-t border-outline-variant">
+        <div class="rounded-xl bg-surface-container border border-outline-variant p-3 flex items-center justify-between gap-2">
+          <button type="button" onclick="openServerAppearanceDialog()" class="btn btn-ghost btn-sm h-auto min-h-8 flex-1 flex-col flex-nowrap items-start justify-start gap-0.5 text-left font-normal" title="Change server name and icon">
+            <div class="flex items-center gap-1.5">
+              <span id="srv-icon" class="inline-flex items-center justify-center text-error shrink-0 w-4 h-4" aria-hidden="true"></span>
+              <span id="srv-title" role="status" class="font-title text-[13px] font-semibold text-on-surface truncate">Server</span>
+            </div>
+            <span id="srv-metrics" class="font-code text-[11px] text-on-surface-variant tabular-nums truncate">RAM — • Quota —</span>
+          </button>
+          <a href="/setup#conexion" class="p-1.5 rounded-btn hover:bg-surface-container-high transition-colors shrink-0" title="Server settings">
+            <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">chevron_right</span>
+          </a>
+        </div>
+
+        <button type="button" id="pwa-install-btn" onclick="installPwaApp()" class="btn btn-secondary btn-sm hidden w-full gap-1.5">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">install_desktop</span>
+          <span>Install app</span>
+        </button>
+      </div>
+
+      <!-- File Preview Pane (#7) -->
+
+    </aside>
+    <div id="sb-resizer" role="separator" aria-valuemin="220" aria-valuemax="480" aria-controls="sidebar" aria-label="Menu width" aria-orientation="vertical" tabindex="0" class="w-1.5 shrink-0 cursor-col-resize bg-outline-variant/40 hover:bg-primary/60 transition-colors"></div>
+
+    <!-- Main Workspace Area -->
+    <!-- ESC-20b: the main chat and, on wide screens, a second conversation beside it (static/chat-split.js) -->
+    <div id="chat-columns" class="relative flex flex-1 min-w-0 h-full">
+    <div class="chat-main flex-1 min-w-0 flex flex-col h-full">
+      <!-- Top App Bar -->
+      <header id="main-header" class="flex items-center justify-between gap-2 px-3 md:px-6 py-2.5 md:py-3 border-b border-outline-variant/50 shrink-0">
+        <div class="flex items-center gap-2 flex-1 min-w-0">
+          <button type="button" id="sidebar-toggle" onclick="toggleSidebar(true)" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false" class="btn btn-outline btn-square btn-sm shrink-0">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
+          </button>
+
+          <button type="button" onclick="openFolderPicker()" title="Set working location" aria-label="Set working location" class="btn btn-outline btn-sm min-w-0 max-w-full shrink justify-start gap-2 text-left">
+            <span class="material-symbols-outlined text-[16px] text-secondary shrink-0" aria-hidden="true">folder_data</span>
+            <span id="top-workdir" class="min-w-0 font-code text-[11px] font-medium text-on-surface-variant truncate">…</span>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1.5 md:gap-2 shrink-0">
+          <button type="button" id="right-panel-btn" onclick="toggleRightPanel()" aria-controls="right-panel" aria-expanded="false" aria-label="Project tools" title="Files, Git and terminal" class="btn btn-outline btn-square btn-sm shrink-0 gap-1.5 md:w-auto md:px-3">
+            <span class="material-symbols-outlined text-[17px]" aria-hidden="true">code</span>
+            <span class="hidden md:inline">Tools</span>
+          </button>
+
+          <span class="toolbar-extra self-center w-px h-5 mx-0.5 bg-outline-variant/60" role="separator" aria-hidden="true"></span>
+          <button type="button" id="safe-mode-btn" onclick="toggleSafeMode()" aria-label="Safe mode (ask permission)" title="Safe mode: ask before sensitive actions" class="btn btn-ghost btn-square btn-sm toolbar-extra">
+            <span id="safe-mode-icon" class="material-symbols-outlined text-[19px]" aria-hidden="true">shield</span>
+          </button>
+
+          <button type="button" id="split-btn" aria-pressed="false" aria-haspopup="menu" aria-label="Split view" title="Split view: a second conversation beside this one" class="btn btn-ghost btn-square btn-sm toolbar-extra lo-split-off">
+            <span class="material-symbols-outlined text-[19px]" aria-hidden="true">vertical_split</span>
+          </button>
+
+          <button type="button" id="chat-search-btn" onclick="toggleChatSearch()" aria-label="Search this chat" title="Search the conversation (Ctrl+F)" class="btn btn-ghost btn-square btn-sm toolbar-extra">
+            <span class="material-symbols-outlined text-[19px]" aria-hidden="true">search</span>
+          </button>
+
+          <span class="toolbar-extra self-center w-px h-5 mx-0.5 bg-outline-variant/60" role="separator" aria-hidden="true"></span>
+          <button type="button" id="orch-config-btn" data-orch-only onclick="openOrchestratorButton()" aria-label="Orchestrator Worktree" title="Orchestrator Worktree" class="btn btn-secondary btn-sm hidden relative gap-1.5 h-9">
+            <span class="lo-orch-icon text-[18px]" aria-hidden="true"></span><span class="hidden md:inline">Orchestrator</span>
+            <!-- Suggestions and proposed profiles to review: on this button, not on a second icon next to it. -->
+            <span id="orch-config-badge" class="badge badge-primary badge-xs hidden absolute -top-1 -right-1 text-on-primary flex justify-center"></span>
+          </button>
+
+          <!-- Out of the orchestrator «Set up orchestrator» is hidden: this icon carries its badge instead (never both). -->
+          <button type="button" id="orch-pending-btn" style="display:none" onclick="LoroOrch.openSettings()" aria-label="Orchestrator suggestions" title="The orchestrator has suggestions to review" class="btn btn-ghost btn-square btn-sm toolbar-extra relative">
+            <span class="lo-orch-icon text-[19px]" aria-hidden="true"></span>
+            <span id="orch-pending-badge" class="badge badge-primary badge-xs hidden absolute -top-0.5 -right-0.5 text-on-primary flex justify-center"></span>
+          </button>
+
+          <button type="button" id="knowledge-btn" onclick="openTool('memory')" aria-label="Shared knowledge" title="Knowledge: agent memories and skills" class="btn btn-ghost btn-square btn-sm toolbar-extra relative">
+            <span class="material-symbols-outlined text-[19px]" aria-hidden="true">psychology</span>
+            <span id="knowledge-badge" class="badge badge-primary badge-xs hidden absolute -top-0.5 -right-0.5 text-on-primary flex justify-center"></span>
+          </button>
+
+          <button type="button" id="header-more-btn" onclick="openHeaderMore(this)" aria-haspopup="menu" aria-label="More" title="More" class="btn btn-ghost btn-square btn-sm toolbar-extra toolbar-narrow">
+            <span class="material-symbols-outlined text-[19px]" aria-hidden="true">more_horiz</span>
+          </button>
+
+          <button type="button" id="relay-btn" onclick="LoroRelay.open()" aria-label="Continue with another agent" title="Continue with another agent" class="btn btn-ghost btn-square btn-sm toolbar-wide">
+            <span class="material-symbols-outlined text-[19px]" aria-hidden="true">swap_horiz</span>
+          </button>
+
+          <button type="button" id="export-md-btn" onclick="exportChatMarkdown()" aria-label="Export conversation to Markdown" title="Export conversation (.md)" class="btn btn-ghost btn-square btn-sm toolbar-wide">
+            <span class="material-symbols-outlined text-[19px]" aria-hidden="true">download</span>
+          </button>
+
+          <span class="toolbar-extra self-center w-px h-5 mx-0.5 bg-outline-variant/60" role="separator" aria-hidden="true"></span>
+          <button type="button" id="inbox-btn" onclick="openInbox()" aria-label="Activity" title="What waits for you and what has happened" class="btn btn-ghost btn-square btn-sm toolbar-extra relative">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">inbox</span>
+            <span id="inbox-badge" class="badge badge-primary badge-xs hidden absolute -top-0.5 -right-0.5 text-on-primary flex justify-center"></span>
+          </button>
+
+          <button type="button" id="tts-auto-btn" onclick="toggleAutoTts()" aria-label="Toggle auto read aloud" title="Auto read aloud (TTS)" class="btn btn-ghost btn-square btn-sm">
+            <span id="tts-auto-icon" class="material-symbols-outlined text-[19px]" aria-hidden="true">volume_up</span>
+          </button>
+
+          <button type="button" id="theme-btn" onclick="toggleTheme()" aria-label="Switch light or dark theme" title="Switch light/dark mode" class="btn btn-ghost btn-square btn-sm toolbar-extra">
+            <span id="theme-icon" class="material-symbols-outlined text-[19px]" aria-hidden="true">light_mode</span>
+          </button>
+          <button type="button" id="mobile-more-btn" onclick="openMobileActionsSheet(this)" aria-label="More options" title="More options" class="btn btn-outline btn-square btn-sm toolbar-more relative">
+            <span class="material-symbols-outlined text-[19px]" aria-hidden="true">more_vert</span>
+            <span id="mobile-more-badge" class="badge badge-primary badge-xs hidden absolute -top-1 -right-1 text-on-primary flex justify-center"></span>
+          </button>
+
+          <a href="/setup" aria-label="Settings" title="Settings" class="btn btn-secondary btn-square btn-sm">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">settings</span>
+          </a>
+        </div>
+      </header>
+
+      <div id="chat-tabs" role="tablist" aria-label="Open conversations" class="chat-tabs tabs tabs-boxed mx-4 my-2 w-fit max-w-[calc(100%-2rem)] flex-nowrap hidden"></div>
+
+      <!-- In-chat Search Bar (#5) -->
+      <div id="chat-search-bar" class="hidden border-b border-outline-variant bg-surface-container-low px-4 py-2 flex items-center gap-2">
+        <span class="material-symbols-outlined text-[18px] text-on-surface-variant shrink-0" aria-hidden="true">search</span>
+        <input id="chat-search-input" type="text" oninput="runChatSearch(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();stepChatSearch(event.shiftKey?-1:1);}else if(event.key==='Escape'){toggleChatSearch(false);}" placeholder="Search this conversation…" class="grow min-w-0 border-0 bg-transparent p-0 focus:outline-none focus:ring-0" />
+        <span id="chat-search-count" class="font-code text-[11px] text-on-surface-variant shrink-0">0/0</span>
+        <button type="button" onclick="stepChatSearch(-1)" aria-label="Previous" class="btn btn-ghost btn-square btn-sm">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">keyboard_arrow_up</span>
+        </button>
+        <button type="button" onclick="stepChatSearch(1)" aria-label="Next" class="btn btn-ghost btn-square btn-sm">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">keyboard_arrow_down</span>
+        </button>
+        <button type="button" onclick="toggleChatSearch(false)" aria-label="Close search" class="btn btn-ghost btn-square btn-sm">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <!-- Scrollable Chat / Empty Welcome Area -->
+      <!-- CAP-12: the orchestrator's team, small, over the chat; it opens the live view -->
+      <!-- What is said about the conversation (changes of the branch, team, long conversation) sits here, not over the composer. -->
+      <div id="chat-top-strip" class="flex w-full flex-col items-center px-4 md:px-6">
+        <div id="changes-chip" data-no-i18n class="mt-2 w-full chat-col hidden"></div>
+        <div id="subagents-chip" data-no-i18n class="sa-chip-box mt-2 w-full chat-col hidden"></div>
+        <div id="compact-bar" class="mt-2 w-full chat-col rounded-xl bg-surface-container border border-outline-variant px-4 py-2.5 hidden flex-wrap items-center justify-between gap-2 text-[13px]"></div>
+      </div>
+      <div class="relative h-0 z-20"><div id="orch-team-float" data-no-i18n class="hidden orch-team-float"></div></div>
+      <main id="chat-scroll" class="flex-1 overflow-y-auto scrollable px-4 md:px-6 py-6 flex flex-col items-center">
+        <!-- Empty Welcome State -->
+        <!-- Until the page script runs, a skeleton instead of the welcome: the first renderMessages() removes it. -->
+        <div id="chat-boot" role="status" class="w-full chat-col"><span class="sr-only">Loading the conversation…</span>
+          <div aria-hidden="true" class="flex flex-col gap-6 py-4">
+            <div class="skeleton ml-auto h-10 w-2/5 rounded-2xl"></div>
+            <div class="flex flex-col gap-2"><div class="skeleton h-3.5 w-11/12 rounded"></div><div class="skeleton h-3.5 w-10/12 rounded"></div><div class="skeleton h-3.5 w-7/12 rounded"></div></div>
+            <div class="skeleton ml-auto h-10 w-1/3 rounded-2xl"></div>
+            <div class="flex flex-col gap-2"><div class="skeleton h-3.5 w-9/12 rounded"></div><div class="skeleton h-3.5 w-11/12 rounded"></div></div>
+          </div>
+        </div>
+        <div id="empty-state" class="hidden w-full chat-col my-auto flex flex-col items-center gap-8 py-6">
+          <div class="flex flex-col items-center text-center gap-2">
+            <div class="lo-chat-avatar text-primary mb-1" data-chat-avatar="welcome" aria-hidden="true"></div>
+            <h1 class="font-display text-[30px] md:text-[40px] leading-tight text-on-surface">Hello</h1>
+            <p class="font-headline text-[18px] md:text-[22px] text-on-surface-variant">What are we working on today?</p>
+          </div>
+
+          <div class="flex md:grid md:grid-cols-4 gap-3 w-full overflow-x-auto md:overflow-visible [&>*]:shrink-0 [&>*]:w-44 md:[&>*]:w-auto">
+            <button type="button" onclick="quickPrompt(LoroI18n.t('Check the overall state of the current project and the latest Git changes.'))" class="btn btn-sm h-auto min-h-8 flex-col items-start justify-start gap-3 py-4 text-left font-normal">
+              <span class="material-symbols-outlined text-[22px] text-primary" aria-hidden="true">dns</span>
+              <span class="font-label text-[13px] font-medium text-on-surface">Project status</span>
+            </button>
+
+            <button type="button" onclick="openDiffModal()" class="btn btn-sm h-auto min-h-8 flex-col items-start justify-start gap-3 py-4 text-left font-normal">
+              <span class="material-symbols-outlined text-[22px] text-secondary" aria-hidden="true">difference</span>
+              <span class="font-label text-[13px] font-medium text-on-surface">View Git diffs</span>
+            </button>
+
+            <button type="button" data-agy-only onclick="openImportModal()" class="btn btn-sm h-auto min-h-8 flex-col items-start justify-start gap-3 py-4 text-left font-normal">
+              <span class="material-symbols-outlined text-[22px] text-tertiary" aria-hidden="true">download</span>
+              <span class="font-label text-[13px] font-medium text-on-surface">Import Desktop</span>
+            </button>
+
+            <button type="button" onclick="openLiveModal()" class="btn btn-sm h-auto min-h-8 flex-col items-start justify-start gap-3 py-4 text-left font-normal">
+              <span class="material-symbols-outlined text-[22px] text-primary" aria-hidden="true">graphic_eq</span>
+              <span class="font-label text-[13px] font-medium text-on-surface">Live mode</span>
+            </button>
+          </div>
+
+          <!-- Keyboard hints: only where there is a keyboard and a mouse. -->
+          <ul id="empty-shortcuts" class="empty-shortcuts hidden md:flex flex-wrap justify-center gap-x-6 gap-y-2 font-label text-[12px] text-on-surface-variant">
+            <li><kbd data-mod-key>Ctrl</kbd> <kbd>K</kbd> <span>Go to a chat, project or file</span></li>
+            <li><kbd>/</kbd> <span>Commands and skills</span></li>
+            <li><kbd>Enter</kbd> <span>Send</span> · <kbd>Shift</kbd> <kbd>Enter</kbd> <span>New line</span></li>
+          </ul>
+        </div>
+
+        <!-- Messages Stream -->
+        <div id="messages" class="w-full chat-col hidden flex-col gap-6"></div>
+      </main>
+      <!-- UX-7: back to the end of the chat, with how many messages arrived meanwhile -->
+      <div class="relative h-0 z-20">
+        <button type="button" id="jump-end" aria-label="Go to the end" title="Go to the end" class="btn btn-secondary btn-square btn-sm hidden absolute right-4 bottom-3 z-10 shadow-lg">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">keyboard_arrow_down</span>
+          <span id="jump-end-count" class="badge badge-primary badge-xs hidden absolute -top-1.5 -right-1.5 text-on-primary text-center"></span>
+        </button>
+      </div>
+
+      <!-- Bottom Floating Composer -->
+      <footer class="composer-footer px-4 md:px-6 pb-4 md:pb-6 pt-2 flex flex-col items-center gap-2 shrink-0" style="padding-bottom: max(1rem, env(safe-area-inset-bottom, 1rem));">
+        <!-- Queue Bar -->
+        <!-- C-68: who is working (only while someone is), then the quota of each participant and the actions as
+             icon buttons, in one line when they fit (two at most on a phone). -->
+        <div id="orch-bar" data-orch-only class="hidden w-full chat-col flex-wrap items-center justify-between gap-x-2 gap-y-1 px-1">
+          <span id="orch-status" data-no-i18n class="inline-flex basis-full min-w-0 items-center gap-1.5 font-body text-[12.5px] text-on-surface-variant" role="status"></span>
+          <!-- C-92: the rows of the executors working in the background, unfolded from the line above -->
+          <div id="orch-running" data-no-i18n class="hidden basis-full min-w-0 flex-col gap-0.5 overflow-y-auto rounded-xl border border-outline-variant bg-surface-container-low px-1 py-1.5" style="max-height: 40vh" role="status" aria-live="polite" aria-label="Executors in the background"></div>
+          <span class="orch-actions">
+            <button type="button" id="orch-context" onclick="LoroOrch.contextMenu()" class="orch-icon-btn btn btn-ghost btn-sm hidden"></button>
+            <button type="button" id="orch-batches" onclick="LoroOrch.batchesPanel()" class="orch-icon-btn btn btn-ghost btn-sm hidden"></button>
+            <button type="button" onclick="LoroOrch.review('second_opinion')" class="orch-icon-btn btn btn-ghost btn-sm inline-flex" aria-label="Second opinion" title="Second opinion"><span class="material-symbols-outlined" aria-hidden="true">person_search</span></button>
+            <button type="button" onclick="LoroOrch.review('committee')" class="orch-icon-btn btn btn-ghost btn-sm inline-flex" aria-label="Committee" title="Committee"><span class="material-symbols-outlined" aria-hidden="true">groups</span></button>
+            <button type="button" onclick="LoroOrch.review('versions')" class="orch-icon-btn btn btn-ghost btn-sm inline-flex" aria-label="Several versions" title="Several versions"><span class="material-symbols-outlined" aria-hidden="true">compare</span></button>
+          </span>
+        </div>
+        <div id="run-bar" data-no-i18n class="w-full chat-col rounded-xl bg-surface-container border border-outline-variant px-3 py-2 hidden items-center gap-2 text-[13px]" role="status" aria-live="polite"></div>
+        <div id="plan-bar" data-no-i18n class="w-full chat-col rounded-xl bg-surface-container border border-outline-variant px-4 py-2 hidden flex-col gap-1.5 text-[13px]"></div>
+        <div id="queue-bar" class="w-full chat-col rounded-xl bg-surface-container border border-outline-variant px-4 py-2.5 hidden flex-col gap-2 text-[13px]"></div>
+
+        <!-- CAP-10: «Replying to» a question of the agent -->
+        <div id="quote-bar" data-no-i18n class="w-full chat-col rounded-xl bg-surface-container-low border border-outline-variant pl-3 pr-1.5 py-1.5 hidden items-center gap-2 text-[12.5px]"></div>
+        <div id="reply-to-bar" data-no-i18n class="w-full chat-col rounded-xl bg-surface-container-low border border-primary/40 pl-3 pr-1.5 py-1 hidden items-center gap-2 text-[12.5px]" role="status" aria-live="polite"></div>
+
+        <!-- Attachments Preview -->
+        <div id="attach-list" class="w-full chat-col hidden items-center gap-2 overflow-x-auto pb-1"></div>
+
+        <!-- Slash & @file Autocomplete -->
+        <div id="composer-suggest" class="card card-bordered bg-base-100 w-full chat-col hidden p-1.5 max-h-52 overflow-y-auto scrollable flex-col gap-0.5 shadow-xl"></div>
+
+        <!-- Composer Box -->
+        <div id="composer-box" class="w-full chat-col rounded-2xl bg-surface-container border border-outline-variant px-4 md:px-5 pt-3.5 pb-3 flex flex-col gap-3 focus-within:border-primary/60 transition-colors">
+          <input type="file" id="file-input" multiple accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.txt,.md,.markdown,.json,.jsonl,.yaml,.yml,.toml,.xml,.html,.htm,.css,.scss,.sql,.csv,.tsv,.log,.ini,.conf,.env,.properties,.gradle,.diff,.patch,.py,.kt,.kts,.java,.js,.jsx,.ts,.tsx,.sh,.bash,.zsh,.c,.h,.cpp,.hpp,.go,.rs,.swift,image/*,text/*,application/pdf,application/json" class="hidden" onchange="pickFiles(this.files); this.value='';" />
+          <div id="composer-input-row" class="flex items-start">
+            <button type="button" id="slash-trigger-btn" onclick="toggleSlashTrigger()" aria-label="Quick commands /" title="Quick commands (/)" style="transition: width 220ms cubic-bezier(0.22,1,0.36,1), margin-right 220ms cubic-bezier(0.22,1,0.36,1), opacity 160ms ease, transform 200ms cubic-bezier(0.22,1,0.36,1);" class="btn btn-ghost btn-sm btn-square mt-0.5 mr-2 inline-flex items-center justify-center shrink-0 text-on-surface-variant overflow-hidden">/</button>
+            <textarea id="prompt-input" rows="2" placeholder="Ask Loro… (Enter sends, Shift+Enter new line)" aria-label="Ask Loro" class="w-full flex-1 bg-transparent border-0 p-0 resize-none font-body text-[14px] md:text-[15px] text-on-surface placeholder:text-on-surface-variant focus:ring-0 max-h-40"></textarea>
+          </div>
+
+          <div class="composer-controls flex items-center justify-between gap-2">
+            <div class="composer-primary flex items-center gap-2 min-w-0 relative">
+              <button type="button" id="attach-plus-btn" onclick="toggleAttachMenu(event)" aria-label="Attach or prompts" title="Attach file, image or prompt" aria-haspopup="menu" aria-expanded="false" class="btn btn-sm btn-square composer-icon inline-flex items-center justify-center shrink-0 text-on-surface">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
+              </button>
+              <div id="attach-menu" role="menu" class="hidden absolute bottom-11 left-0 z-30 min-w-[210px] rounded-2xl bg-surface-container-low border border-outline-variant p-1.5 shadow-xl flex-col gap-0.5">
+                <button type="button" role="menuitem" onclick="closeAttachMenu(); document.getElementById('file-input').click()" class="btn btn-ghost btn-sm flex items-center gap-2.5 text-left text-on-surface justify-start">
+                  <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">attach_file</span>
+                  <span>Upload file or image</span>
+                </button>
+                <button type="button" role="menuitem" onclick="closeAttachMenu(); LoroPrompts.open()" class="btn btn-ghost btn-sm flex items-center gap-2.5 text-left text-on-surface justify-start">
+                  <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">bookmarks</span>
+                  <span>Saved prompts</span>
+                </button>
+              </div>
+
+              <button type="button" id="composer-model-btn" onclick="openModelModal()" aria-haspopup="dialog" title="Change model and effort" class="btn btn-sm inline-flex items-center gap-1.5 text-on-surface">
+                <span id="composer-model-label" class="truncate">Loading model…</span>
+                <span class="composer-model-meta inline-flex shrink-0 gap-1.5 whitespace-nowrap">
+                  <span id="composer-effort-label" class="hidden text-on-surface-variant"></span>
+                  <span id="composer-mode-label">· Auto</span>
+                </span>
+                <span class="composer-quota-label" aria-hidden="true"></span>
+              </button>
+            </div>
+
+            <div class="composer-actions flex shrink-0 items-center gap-2">
+              <button type="button" id="dictate-btn" onclick="toggleDictation()" aria-label="Voice dictation" title="Voice dictation" class="btn btn-ghost btn-square btn-sm composer-icon">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">mic</span>
+              </button>
+
+              <button type="button" onclick="openLiveModal()" aria-label="Start Loro Live" title="Start Loro Live" style="background: linear-gradient(135deg, #4285f4, #8b5cf6); border: 1px solid rgba(138, 180, 248, 0.55); color: #ffffff;" class="btn btn-ghost btn-sm composer-live items-center gap-1.5">
+                <span class="relative inline-flex items-center justify-center" aria-hidden="true">
+                  <span class="material-symbols-outlined text-[16px]">graphic_eq</span>
+                  <span class="material-symbols-outlined text-[9px] -ml-1 -mt-2">auto_awesome</span>
+                </span>
+                <span>Live</span>
+              </button>
+
+              <button type="button" id="stop-btn" onclick="cancelChat()" aria-label="Stop response" title="Stop response" class="btn btn-error btn-square btn-sm composer-icon hidden">
+                <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">stop</span>
+              </button>
+
+              <button type="button" id="send-btn" onclick="sendOrQueue()" aria-label="Send message" title="Send message" class="btn btn-primary btn-square btn-sm composer-icon">
+                <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">send</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </footer>
+    </div>
+    </div>
+
+    <!-- Collapsible Right Panel: Diffs & Terminal -->
+    <div id="rp-resizer" role="separator" aria-valuemin="420" aria-controls="right-panel" aria-label="Tools width" aria-orientation="vertical" tabindex="0" class="hidden w-1.5 shrink-0 cursor-col-resize bg-outline-variant/40 hover:bg-primary/60 transition-colors"></div>
+    <aside id="right-panel" aria-labelledby="rp-title" class="hidden z-40 shrink-0 bg-surface-container-low border-l border-outline-variant flex-col h-full">
+      <header class="px-3 sm:px-4 pb-2 border-b border-outline-variant flex flex-col gap-2 shrink-0 min-w-0">
+        <div class="flex items-center justify-between gap-2 min-w-0">
+          <div class="min-w-0">
+            <h2 id="rp-title" class="font-title font-semibold text-on-surface truncate">Project tools</h2>
+            <p id="rp-project" class="text-xs text-on-surface-variant truncate"></p>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" id="rp-expand-btn" class="btn btn-ghost btn-sm btn-square" onclick="toggleToolsExpanded()" aria-pressed="false" aria-label="Expand tools" title="Expand tools">
+              <span class="material-symbols-outlined" aria-hidden="true">fullscreen</span>
+            </button>
+            <button type="button" id="rp-close-btn" class="btn btn-ghost btn-sm btn-square" onclick="toggleRightPanel(false)" aria-label="Close tools" title="Close tools">
+              <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </button>
+          </div>
+        </div>
+        <div class="flex min-w-0 items-center justify-between gap-1">
+        <div id="rp-tabs" role="tablist" aria-label="Tools" class="tools-tabs tabs tabs-boxed min-w-0 flex-nowrap overflow-x-auto">
+          <button type="button" role="tab" id="rp-tab-workspace" data-tab="workspace" onclick="switchRightTab('workspace')" class="tab gap-1" aria-label="Files" aria-selected="false">
+            <span class="material-symbols-outlined" aria-hidden="true">folder</span><span class="rp-tab-label">Files</span><span class="rp-tab-badge badge badge-accent badge-xs absolute -top-1 -right-1 hidden" aria-hidden="true"></span>
+          </button>
+          <button type="button" role="tab" id="rp-tab-diff" data-tab="diff" onclick="switchRightTab('diff')" class="tab gap-1" aria-label="Diffs" aria-selected="false">
+            <span class="material-symbols-outlined" aria-hidden="true">difference</span><span class="rp-tab-label">Diffs</span><span class="rp-tab-badge badge badge-accent badge-xs absolute -top-1 -right-1 hidden" aria-hidden="true"></span>
+          </button>
+          <button type="button" role="tab" id="rp-tab-repo" data-tab="repo" onclick="switchRightTab('repo')" class="tab gap-1" aria-label="Repository" aria-selected="false">
+            <span class="material-symbols-outlined" aria-hidden="true">account_tree</span><span class="rp-tab-label">Repository</span><span class="rp-tab-badge badge badge-accent badge-xs absolute -top-1 -right-1 hidden" aria-hidden="true"></span>
+          </button>
+          <button type="button" role="tab" id="rp-tab-console" data-tab="console" onclick="switchRightTab('console')" class="tab gap-1" aria-label="Terminal" aria-selected="false">
+            <span class="material-symbols-outlined" aria-hidden="true">terminal</span><span class="rp-tab-label">Terminal</span><span class="rp-tab-badge badge badge-accent badge-xs absolute -top-1 -right-1 hidden" aria-hidden="true"></span>
+          </button>
+          <button type="button" role="tab" id="rp-tab-file" data-tab="file" onclick="switchRightTab('file')" class="tab gap-1 hidden" aria-label="File" aria-selected="false">
+            <span class="material-symbols-outlined" aria-hidden="true">description</span><span class="rp-tab-label">File</span><span class="rp-tab-badge badge badge-accent badge-xs absolute -top-1 -right-1 hidden" aria-hidden="true"></span>
+          </button>
+          <button type="button" role="tab" id="rp-tab-context" data-tab="context" onclick="switchRightTab('context')" class="tab gap-1" aria-label="Context" aria-selected="false">
+            <span class="material-symbols-outlined" aria-hidden="true">info</span><span class="rp-tab-label">Context</span><span class="rp-tab-badge badge badge-accent badge-xs absolute -top-1 -right-1 hidden" aria-hidden="true"></span>
+          </button>
+          <button type="button" role="tab" id="rp-tab-tasks" data-tab="tasks" onclick="switchRightTab('tasks')" class="tab gap-1" aria-label="Tasks" aria-selected="false">
+            <span class="material-symbols-outlined" aria-hidden="true">schedule</span><span class="rp-tab-label">Tasks</span><span class="rp-tab-badge badge badge-accent badge-xs absolute -top-1 -right-1 hidden" aria-hidden="true"></span>
+          </button>
+          <button type="button" role="tab" id="rp-tab-artifacts" data-tab="artifacts" onclick="switchRightTab('artifacts')" class="tab gap-1" aria-label="Artifacts" aria-selected="false">
+            <span class="material-symbols-outlined" aria-hidden="true">auto_awesome_motion</span><span class="rp-tab-label">Artifacts</span><span class="rp-tab-badge badge badge-accent badge-xs absolute -top-1 -right-1 hidden" aria-hidden="true"></span>
+          </button>
+          <button type="button" role="tab" id="rp-tab-usage" data-tab="usage" onclick="switchRightTab('usage')" class="tab gap-1" aria-label="Usage" aria-selected="false">
+            <span class="material-symbols-outlined" aria-hidden="true">monitoring</span><span class="rp-tab-label">Usage</span><span class="rp-tab-badge badge badge-accent badge-xs absolute -top-1 -right-1 hidden" aria-hidden="true"></span>
+          </button>
+          <button type="button" role="tab" id="rp-tab-memory" data-tab="memory" onclick="switchRightTab('memory')" class="tab gap-1" aria-label="Memory" aria-selected="false">
+            <span class="material-symbols-outlined" aria-hidden="true">psychology</span><span class="rp-tab-label">Memory</span><span class="rp-tab-badge badge badge-accent badge-xs absolute -top-1 -right-1 hidden" aria-hidden="true"></span>
+          </button>
+          <button type="button" role="tab" id="rp-tab-preview" data-tab="preview" onclick="switchRightTab('preview')" class="tab gap-1" aria-label="Preview" aria-selected="false">
+            <span class="material-symbols-outlined" aria-hidden="true">preview</span><span class="rp-tab-label">Preview</span><span class="rp-tab-badge badge badge-accent badge-xs absolute -top-1 -right-1 hidden" aria-hidden="true"></span>
+          </button>
+          <button type="button" role="tab" id="rp-tab-live" data-tab="live" onclick="switchRightTab('live')" data-orch-tab class="tab gap-1 hidden" aria-label="Worktree" aria-selected="false">
+            <span class="material-symbols-outlined" aria-hidden="true">hub</span><span class="rp-tab-label">Worktree</span><span class="rp-tab-badge badge badge-accent badge-xs absolute -top-1 -right-1 hidden" aria-hidden="true"></span>
+          </button>
+          <button type="button" role="tab" id="rp-tab-team" data-tab="team" onclick="switchRightTab('team')" class="tab gap-1 hidden" aria-label="Team" aria-selected="false">
+            <span class="material-symbols-outlined" aria-hidden="true">groups</span><span class="rp-tab-label">Team</span><span class="rp-tab-badge badge badge-accent badge-xs absolute -top-1 -right-1 hidden" aria-hidden="true"></span>
+          </button>
+          <button type="button" role="tab" id="rp-tab-orchestration" data-tab="orchestration" onclick="switchRightTab('orchestration')" data-orch-tab class="tab gap-1 hidden" aria-label="Orchestration" aria-selected="false">
+            <span class="lo-orch-icon text-[18px]" aria-hidden="true"></span><span class="rp-tab-label">Orchestration</span><span class="rp-tab-badge badge badge-accent badge-xs absolute -top-1 -right-1 hidden" aria-hidden="true"></span>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button type="button" id="rp-wrap-btn" onclick="toggleDiffWrap()" aria-pressed="false" aria-label="Wrap long lines" title="Wrap long lines" class="btn btn-square btn-sm hidden">
+            <span class="material-symbols-outlined text-[17px]" aria-hidden="true">wrap_text</span>
+          </button>
+          <button type="button" id="rp-split-btn" onclick="toggleDiffSplit()" aria-pressed="false" aria-label="Show the diff side by side" title="Show the diff side by side" class="btn btn-square btn-sm hidden">
+            <span class="material-symbols-outlined text-[17px]" aria-hidden="true">vertical_split</span>
+          </button>
+          <button type="button" id="rp-refresh-btn" onclick="loadRightDiff(currentDiffPath, document.getElementById('rp-diff-body').hasAttribute('data-show-all'))" title="Refresh diffs" aria-label="Refresh" class="btn btn-square btn-sm">
+            <span class="material-symbols-outlined text-[17px]" aria-hidden="true">refresh</span>
+          </button>
+          <button type="button" id="rp-clear-btn" onclick="clearConsole()" title="Clear console" aria-label="Clear console" class="btn btn-square btn-sm hidden">
+            <span class="material-symbols-outlined text-[17px]" aria-hidden="true">delete_sweep</span>
+          </button>
+        </div>
+        </div>
+      </header>
+
+      <!-- Diffs Pane -->
+      <div id="rp-diff-pane" class="flex-1 flex flex-col min-h-0">
+        <div id="rp-diff-source-bar" class="hidden px-4 py-1.5 border-b border-outline-variant bg-surface-container-low flex items-center justify-between gap-2 shrink-0">
+          <div class="tabs tabs-boxed">
+            <button type="button" id="rp-src-session" onclick="setDiffSource('session')" class="tab">AI session</button>
+            <button type="button" id="rp-src-git" onclick="setDiffSource('git')" class="tab">Git</button>
+          </div>
+          <div id="rp-session-scope" class="hidden tabs tabs-boxed" role="group" aria-label="Which changes of the AI session">
+            <button type="button" data-session-scope="last" onclick="setSessionScope('last')" class="tab">Last turn</button>
+            <button type="button" data-session-scope="all" onclick="setSessionScope('all')" class="tab">Whole conversation</button>
+          </div>
+          <span id="rp-diff-source-hint" class="text-[11px] text-on-surface-variant truncate"></span>
+        </div>
+
+        <div id="rp-session-actions" class="hidden px-4 py-2 border-b border-outline-variant bg-surface-container/60 flex items-center justify-between gap-2 flex-wrap shrink-0">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button type="button" onclick="acceptSessionDiff(currentDiffPath)" class="btn btn-ghost btn-sm inline-flex items-center gap-1 text-tertiary">
+              <span class="material-symbols-outlined text-[14px]" aria-hidden="true">check</span>
+              Approve
+            </button>
+            <button type="button" onclick="LoroCheckpoints.open()" class="btn btn-ghost btn-sm"><span class="material-symbols-outlined" aria-hidden="true">history</span>Checkpoints</button>
+            <button type="button" id="rp-session-reject-btn" onclick="rejectSessionDiff(currentDiffPath)" class="btn btn-sm hidden inline-flex items-center gap-1 text-error">
+              <span class="material-symbols-outlined text-[14px]" aria-hidden="true">close</span>
+              Discard
+            </button>
+          </div>
+          <span id="rp-session-status" class="text-[11px] text-on-surface-variant truncate"></span>
+        </div>
+        <div id="rp-pr-card" data-no-i18n class="hidden px-4 py-2 border-b border-outline-variant bg-surface-container/40 shrink-0"></div>
+        <div id="rp-git-actions" class="hidden px-4 py-2 border-b border-outline-variant bg-surface-container/60 flex items-center justify-between gap-2 flex-wrap shrink-0">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button type="button" onclick="openAiCommitBox()" class="btn btn-primary btn-sm gap-1">
+              <span class="material-symbols-outlined text-[14px]" aria-hidden="true">auto_awesome</span>
+              AI commit
+            </button>
+            <button type="button" id="rp-git-push-btn" onclick="runGitPush()" class="btn btn-outline btn-sm gap-1">
+              <span class="material-symbols-outlined text-[14px]" aria-hidden="true">cloud_upload</span>
+              Push
+            </button>
+            <button type="button" onclick="switchRightTab('repo')" class="btn btn-ghost btn-sm">
+              <span class="material-symbols-outlined" aria-hidden="true">account_tree</span>Repository
+            </button>
+            <button type="button" id="rp-git-revert-btn" onclick="runGitRevert()" class="btn btn-sm hidden inline-flex items-center gap-1 text-error">
+              <span class="material-symbols-outlined text-[14px]" aria-hidden="true">undo</span>
+              Revert
+            </button>
+          </div>
+          <span id="rp-git-sync" class="font-code text-[11px] text-primary"></span>
+          <span id="rp-git-status" class="text-[11px] text-on-surface-variant truncate"></span>
+        </div>
+        <div id="rp-commit-box" class="hidden px-4 py-3 border-b border-outline-variant bg-surface-container-low space-y-2 shrink-0">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-primary flex items-center gap-1">
+              <span class="material-symbols-outlined text-[14px]" aria-hidden="true">auto_awesome</span>
+              Commit message (AI)
+            </span>
+            <button type="button" onclick="generateAiCommitMessage()" class="btn btn-sm gap-1">
+              <span class="material-symbols-outlined text-[13px]" aria-hidden="true">refresh</span>
+              Regenerate
+            </button>
+          </div>
+          <input id="rp-commit-title" type="text" placeholder="Commit title…" class="input input-bordered input-sm w-full font-code text-[12px] placeholder:text-on-surface-variant" />
+          <textarea id="rp-commit-desc" rows="4" placeholder="Description of the changes…" class="textarea textarea-bordered w-full font-body text-[12px] placeholder:text-on-surface-variant resize-y"></textarea>
+          <div class="flex items-center justify-end gap-1.5">
+            <button type="button" onclick="closeAiCommitBox()" class="btn btn-ghost btn-sm text-on-surface-variant">Cancel</button>
+            <button type="button" id="rp-commit-only-btn" onclick="submitGitCommit(false)" class="btn btn-outline btn-sm">Commit</button>
+            <button type="button" id="rp-commit-push-btn" onclick="submitGitCommit(true)" class="btn btn-primary btn-sm">Commit and push</button>
+          </div>
+        </div>
+        <p id="rp-diff-error" role="status" class="shrink-0 px-3 pt-2 text-sm text-error empty:hidden"></p>
+        <button type="button" id="rp-diff-back" class="self-start shrink-0 btn btn-ghost btn-sm m-2" onclick="returnToDiffFiles()">‹ Back to files</button>
+        <div id="rp-diff-layout" class="flex flex-col flex-1 min-h-0">
+        <div id="rp-diff-files" role="region" aria-label="Changed files" tabindex="0" class="visible-scroll min-h-0 overflow-y-auto px-3 py-2.5 border-b border-outline-variant flex gap-1.5 flex-wrap bg-surface-container/40"></div>
+          <div id="rp-diff-body" role="region" aria-label="File changes" tabindex="0" class="flex-1 min-h-0 p-3 visible-scroll font-code text-[12px] text-on-surface">No diffs loaded.</div>
+        </div>
+      </div>
+
+      <!-- Console Pane -->
+      <div id="rp-console-pane" class="hidden flex-1 flex-col min-h-0">
+        <div id="rp-terminal-live" class="hidden flex-1 min-h-0 flex-col"></div>
+        <div id="rp-console-legacy" class="flex flex-1 min-h-0 flex-col">
+        <div class="px-4 py-2 border-b border-outline-variant flex items-center justify-between gap-2 bg-surface-container/40 shrink-0">
+          <span id="rp-console-cwd" class="font-code text-[11px] text-on-surface-variant truncate">—</span>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" onclick="runConsoleCommand('git status -sb')" class="btn btn-sm">git status</button>
+            <button type="button" onclick="runConsoleCommand('ls -la')" class="btn btn-sm">ls</button>
+          </div>
+        </div>
+        <div id="rp-console-out" style="color:#e4e4e7" class="flex-1 p-3 visible-scroll bg-[#090A0E] font-code text-[12px] leading-relaxed text-on-surface space-y-3">
+          <div style="color:#a1a1aa">Console ready in the active project. Type a command below.</div>
+        </div>
+        <form onsubmit="event.preventDefault(); submitConsoleInput();" class="p-3 border-t border-outline-variant bg-surface-container flex items-center gap-2 shrink-0">
+          <span class="font-code text-[13px] text-primary font-semibold">$</span>
+          <input id="rp-console-input" type="text" placeholder="Run a command…" autocomplete="off" class="flex-1 bg-transparent border-0 p-0 font-code text-[13px] text-on-surface placeholder:text-on-surface-variant focus:ring-0" />
+          <button type="submit" aria-label="Run" class="btn btn-primary btn-square btn-sm">
+            <span class="material-symbols-outlined text-[17px]" aria-hidden="true">play_arrow</span>
+          </button>
+        </form>
+        </div>
+      </div>
+
+      <!-- File Preview Pane (#7) -->
+      <div id="rp-workspace-pane" class="hidden flex-1 min-h-0 flex-col overflow-hidden"></div>
+      <div id="rp-repo-pane" role="tabpanel" class="hidden flex-1 min-h-0 flex-col overflow-hidden"></div>
+      <div id="rp-context-pane" role="tabpanel" class="hidden flex-1 min-h-0 flex-col overflow-y-auto visible-scroll"></div>
+      <div id="rp-artifacts-pane" role="tabpanel" class="hidden flex-1 min-h-0 flex-col overflow-y-auto visible-scroll gap-2 p-3"></div>
+      <div id="rp-tasks-pane" role="tabpanel" class="hidden flex-1 min-h-0 flex-col overflow-y-auto visible-scroll gap-2 p-3"></div>
+      <div id="rp-memory-pane" role="tabpanel" class="hidden flex-1 min-h-0 flex-col"></div>
+      <div id="rp-preview-pane" role="tabpanel" class="hidden flex-1 min-h-0 flex-col p-2"></div>
+      <div id="rp-live-pane" role="tabpanel" class="hidden flex-1 min-h-0 flex-col overflow-hidden"></div>
+      <div id="rp-team-pane" role="tabpanel" class="hidden flex-1 min-h-0 flex-col overflow-hidden"></div>
+      <div id="rp-orchestration-pane" role="tabpanel" class="hidden flex-1 min-h-0 flex-col"></div>
+      <div id="rp-usage-pane" role="tabpanel" class="hidden flex-1 min-h-0 flex-col overflow-y-auto visible-scroll gap-2 p-3"></div>
+      <div id="rp-file-pane" class="hidden flex-1 flex-col min-h-0">
+        <div class="px-4 py-2 border-b border-outline-variant flex items-center justify-between gap-2 bg-surface-container/40 shrink-0">
+          <span id="rp-file-name" class="font-code text-[12px] text-on-surface truncate">—</span>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="copyRightFileContent()" class="btn btn-sm gap-1">
+              <span class="material-symbols-outlined text-[14px]" aria-hidden="true">content_copy</span>
+              <span>Copy</span>
+            </button>
+            <a id="rp-file-download" href="#" download="" class="btn btn-primary btn-sm gap-1 text-[11px] font-medium">
+              <span class="material-symbols-outlined text-[14px]" aria-hidden="true">download</span>
+              <span>Download</span>
+            </a>
+          </div>
+        </div>
+        <div id="rp-file-body" class="flex-1 p-3 visible-scroll font-code text-[12px] leading-relaxed text-on-surface whitespace-pre-wrap break-words">Select a file to preview.</div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Dialog 1: Model, Effort, Mode & Attachments -->
+  <dialog id="model-dialog" class="modal" closedby="any" aria-labelledby="model-dialog-title">
+    <section class="modal-box grid w-11/12 max-w-4xl grid-cols-1 gap-4 md:grid-cols-12 md:gap-6">
+      <header class="md:col-span-12 flex items-center justify-between pb-3 border-b border-outline-variant">
+        <div class="flex items-center gap-2">
+          <span class="material-symbols-outlined text-[22px] text-primary" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">tune</span>
+          <h1 id="model-dialog-title" class="font-title text-[18px] font-semibold text-on-surface">Agent and context settings</h1>
+        </div>
+        <button type="button" onclick="document.getElementById('model-dialog').close()" aria-label="Close dialog" class="btn btn-square btn-sm">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+        </button>
+      </header>
+
+        <section id="model-quotas" aria-labelledby="model-quota-title" class="md:col-span-12 rounded-xl bg-surface-container border border-outline-variant p-3">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <h2 id="model-quota-title" class="text-sm font-semibold">Usage limits</h2>
+              <p id="model-quota-engine" class="text-xs text-on-surface-variant"></p>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm btn-square" onclick="loadUsageSummary()" aria-label="Refresh quotas" title="Refresh quotas">
+              <span class="material-symbols-outlined" aria-hidden="true">refresh</span>
+            </button>
+          </div>
+          <p id="model-quota-summary" role="status" class="mt-2 text-xs text-on-surface-variant"></p>
+          <div id="composer-quota-card" class="model-quota-grid mt-2 gap-3 empty:hidden"></div>
+        </section>
+
+      <!-- Left Column: Models, Effort, Mode -->
+      <div class="md:col-span-7 flex flex-col gap-5">
+        <div class="flex flex-col gap-2">
+          <span class="font-label text-[12px] font-medium text-on-surface-variant">Available models</span>
+          <div id="modal-models-list" class="flex flex-col gap-2 max-h-60 overflow-y-auto scrollable pr-2"></div>
+        </div>
+
+        <div id="modal-effort-section" class="flex flex-col gap-2">
+          <span class="font-label text-[12px] font-medium text-on-surface-variant">Reasoning effort</span>
+          <div id="modal-effort-group" class="tabs tabs-boxed grid grid-cols-4"></div>
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <span class="font-label text-[12px] font-medium text-on-surface-variant">Run mode</span>
+          <div id="modal-mode-group" class="grid grid-cols-3 gap-2"></div>
+        </div>
+      </div>
+
+      <!-- Right Column: Attachments & Project -->
+      <div class="md:col-span-5 flex flex-col gap-5 md:border-l md:border-outline-variant md:pl-6">
+
+        <div class="flex flex-col gap-2">
+          <span class="font-label text-[12px] font-medium text-on-surface-variant">Attach to context</span>
+          <div class="grid grid-cols-1 gap-2">
+            <button type="button" onclick="document.getElementById('file-input').click(); document.getElementById('model-dialog').close();" class="btn btn-sm justify-start gap-2">
+              <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">attach_file</span>
+              <span>File / Image</span>
+            </button>
+
+            <button type="button" onclick="document.getElementById('model-dialog').close(); openDiffModal();" class="btn btn-sm justify-start gap-2">
+              <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">difference</span>
+              <span>View Git diffs</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-2 mt-auto">
+          <span class="font-label text-[12px] font-medium text-on-surface-variant">Active project</span>
+          <div class="rounded-xl bg-surface-container border border-outline-variant p-3 flex flex-col gap-1">
+            <span id="modal-project-name" class="font-title text-[14px] font-semibold text-on-surface">—</span>
+            <span id="modal-project-path" class="font-code text-[11px] text-on-surface-variant break-all">—</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </dialog>
+
+  <!-- Dialog 2: Loro Live -->
+  <dialog id="live-dialog" class="live-dialog" aria-labelledby="live-title">
+    <div class="h-full w-full bg-background flex flex-col justify-between px-6 md:px-10 py-6">
+      <header class="flex items-center justify-between">
+        <div class="inline-flex items-center gap-2 rounded-btn bg-surface-container-low border border-outline-variant px-4 py-1.5">
+          <span id="live-dot" class="w-2.5 h-2.5 rounded-full bg-tertiary" aria-hidden="true"></span>
+          <span id="live-title" class="font-label text-[14px] font-medium text-on-surface">Loro Live</span>
+        </div>
+        <div class="inline-flex items-center gap-2 rounded-btn bg-surface-container-low border border-outline-variant px-4 py-1.5">
+          <span class="material-symbols-outlined text-[16px] text-primary" aria-hidden="true">folder</span>
+          <span id="live-context-pill" class="font-code text-[12px] text-on-surface-variant">Loro</span>
+        </div>
+      </header>
+
+      <!-- In-chat Search Bar (#5) -->
+
+
+      <main class="flex-1 flex flex-col items-center justify-start gap-6 py-4 overflow-y-auto">
+        <div class="relative flex items-center justify-center w-60 h-60 md:w-72 md:h-72">
+          <div aria-hidden="true" class="orb-glow absolute inset-0 rounded-full" style="background: radial-gradient(circle, #8AB4F8 0%, #C58AF9 45%, transparent 72%);"></div>
+          <div aria-hidden="true" class="absolute inset-6 rounded-full border border-primary/30 opacity-60"></div>
+          <div class="relative w-40 h-40 md:w-48 md:h-48 rounded-full flex items-center justify-center bg-surface-container-low border-2 border-primary/50">
+            <span id="live-parrot" data-chat-avatar="live" aria-hidden="true"></span>
+          </div>
+        </div>
+
+        <div class="flex flex-col items-center gap-1 text-center">
+          <span id="live-state-label" class="font-headline text-[24px] md:text-[28px] text-on-surface">Ready to listen</span>
+          <span id="live-sub-label" class="font-body text-[14px] text-on-surface-variant">Tap the microphone to talk to Loro</span>
+        </div>
+
+        <div class="flex min-h-[48px] items-center justify-center">
+        <div id="live-countdown" class="hidden flex-col items-center gap-2">
+          <span id="live-countdown-label" class="font-title text-[16px] text-on-surface" role="status"></span>
+          <span class="flex gap-2">
+            <button type="button" id="live-countdown-cancel" class="btn btn-error btn-sm">Cancel</button>
+            <button type="button" id="live-countdown-edit" class="btn btn-sm">Edit</button>
+          </span>
+        </div>
+        </div>
+
+        <article class="card card-bordered bg-base-100 w-full max-w-2xl p-5 grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div class="flex flex-col gap-1">
+            <span class="font-label text-[12px] font-medium text-primary">You</span>
+            <p id="live-user-caption" class="font-body text-[15px] text-on-surface min-h-[24px]">—</p>
+          </div>
+          <div class="flex flex-col gap-1 md:border-l md:border-outline-variant md:pl-5">
+            <div class="flex items-center gap-1.5">
+              <span class="text-secondary" data-brand="18"></span>
+              <span class="font-label text-[12px] font-medium text-secondary">Loro</span>
+            </div>
+            <p id="live-ai-caption" class="font-body text-[15px] text-on-surface-variant min-h-[24px] max-h-40 overflow-y-auto whitespace-pre-wrap">—</p>
+            <div id="live-files" class="flex flex-col gap-1.5 pt-1"></div>
+          </div>
+        </article>
+      </main>
+
+      <div class="flex w-full max-w-2xl mx-auto items-center gap-1 font-body text-[12px] text-on-surface-variant">
+        <button type="button" id="live-pause-less" aria-label="Shorter pause" title="Pause before closing the microphone" class="btn btn-square btn-sm"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">remove</span></button>
+        <span id="live-pause-label" class="w-10 text-center font-code text-[12px] text-primary">1.5 s</span>
+        <button type="button" id="live-pause-more" aria-label="Longer pause" title="Pause before closing the microphone" class="btn btn-square btn-sm"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">add</span></button>
+        <span class="flex-1"></span>
+        <button type="button" id="live-send-tone" aria-label="Mute the sent beep" title="Mute the sent beep" class="btn btn-square btn-sm"><span id="live-send-tone-icon" class="material-symbols-outlined text-[16px]" aria-hidden="true">volume_up</span></button>
+      </div>
+
+      <footer class="flex items-center justify-center gap-6 pt-2">
+        <input type="file" id="live-cam-input" accept="image/*" capture="environment" class="hidden" onchange="uploadSelectedFiles(this.files); this.value=''; document.getElementById('live-user-caption').textContent=LoroI18n.t('📷 Image ready for your next question');" />
+        <button type="button" onclick="document.getElementById('live-cam-input').click()" aria-label="Attach photo or camera" title="Attach photo or camera" class="btn btn-sm w-14 h-14">
+          <span class="material-symbols-outlined text-[24px]" aria-hidden="true">photo_camera</span>
+        </button>
+
+        <button type="button" onclick="stopLiveAudio()" aria-label="Mute response" title="Mute" class="btn btn-sm w-14 h-14">
+          <span class="material-symbols-outlined text-[24px]" aria-hidden="true">volume_off</span>
+        </button>
+
+        <button type="button" id="live-mic-btn" onclick="toggleLiveListening()" aria-label="Start, interrupt or pause microphone" class="btn btn-primary btn-sm w-20 h-20">
+          <span id="live-mic-icon" class="material-symbols-outlined text-[32px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">mic</span>
+        </button>
+
+        <button type="button" onclick="closeLiveModal()" aria-label="Close Loro Live" class="btn btn-error btn-sm w-14 h-14">
+          <span class="material-symbols-outlined text-[24px]" aria-hidden="true">close</span>
+        </button>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- Dialog 3: Import from Antigravity Desktop -->
+  <dialog id="import-dialog" class="modal" closedby="any" aria-labelledby="import-dialog-title">
+    <section class="modal-box w-[min(92vw,680px)] max-w-none p-0 flex flex-col max-h-[85dvh] overflow-hidden">
+      <header class="px-5 py-4 border-b border-outline-variant flex items-center justify-between">
+        <h1 id="import-dialog-title" class="font-title text-[16px] font-semibold text-on-surface">Import a conversation from Antigravity App</h1>
+        <button type="button" onclick="document.getElementById('import-dialog').close()" aria-label="Close" class="btn btn-square btn-sm">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+        </button>
+      </header>
+      <div id="import-body" class="p-5 overflow-y-auto scrollable flex flex-col gap-2.5 text-[14px] text-on-surface-variant"><div role="status" class="flex items-center justify-center gap-3 py-6"><span class="lo-spinner" aria-hidden="true"></span><span data-t>Loading…</span></div></div>
+    </section>
+  </dialog>
+
+  <!-- Dialog 4: Git Diff Viewer -->
+  <dialog id="diff-dialog" class="modal" closedby="any" aria-labelledby="diff-dialog-title">
+    <section class="modal-box w-full max-w-[min(92vw,920px)] p-0 flex flex-col max-h-[85dvh] overflow-hidden">
+      <header class="px-5 py-4 border-b border-outline-variant flex items-center justify-between gap-3">
+        <h1 id="diff-dialog-title" class="font-title text-[16px] font-semibold text-on-surface">Diff viewer (Git)</h1>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="openDiffModal(currentDiffPath)" class="btn btn-sm gap-1">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">refresh</span>
+            <span>Refresh</span>
+          </button>
+          <button type="button" onclick="document.getElementById('diff-dialog').close()" aria-label="Close" class="btn btn-square btn-sm">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- In-chat Search Bar (#5) -->
+
+      <div id="diff-files" class="px-5 py-2.5 border-b border-outline-variant flex gap-1.5 flex-wrap bg-surface-container/40"></div>
+      <div id="diff-body" class="p-4 overflow-auto scrollable font-code text-[12px] text-on-surface"><div role="status" class="flex items-center justify-center gap-3 py-6"><span class="lo-spinner" aria-hidden="true"></span><span data-t>Loading…</span></div></div>
+    </section>
+  </dialog>
+
+  <!-- Dialog 5: Image Lightbox -->
+  <dialog id="image-dialog" class="modal" closedby="any" aria-labelledby="image-dialog-title">
+    <section class="modal-box w-[96vw] h-[94dvh] max-w-none max-h-[94dvh] p-0 flex flex-col overflow-hidden">
+      <header class="px-5 py-3 border-b border-outline-variant flex items-center justify-between gap-3 shrink-0">
+        <span id="image-dialog-title" class="font-code text-[12px] text-on-surface-variant truncate min-w-0">Image</span>
+        <button type="button" onclick="document.getElementById('image-dialog').close()" aria-label="Close image" class="btn btn-square btn-sm shrink-0">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+        </button>
+      </header>
+      <div class="flex-1 p-3 flex items-center justify-center bg-[#090A0E] min-h-0">
+        <img id="image-dialog-img" alt="Vista ampliada" class="w-full h-full object-contain block" onerror="document.getElementById('image-dialog-title').textContent = LoroI18n.t('This image cannot be shown.')" />
+      </div>
+    </section>
+  </dialog>
+
+  <!-- Dialog 6: Artifact Viewer -->
+  <dialog id="artifact-dialog" class="modal" closedby="any" aria-labelledby="artifact-dialog-title">
+    <section class="modal-box w-full max-w-[min(92vw,860px)] max-h-[85dvh] p-0 flex flex-col overflow-hidden">
+      <header class="px-5 py-3.5 border-b border-outline-variant flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">article</span>
+          <h1 id="artifact-dialog-title" class="font-code text-[13px] font-medium text-on-surface truncate">Artifact</h1>
+        </div>
+        <button type="button" onclick="document.getElementById('artifact-dialog').close()" aria-label="Close artifact" class="btn btn-square btn-sm shrink-0">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+        </button>
+      </header>
+      <div id="artifact-dialog-body" class="p-5 overflow-y-auto scrollable font-body text-[14px] leading-relaxed text-on-surface space-y-2"><span data-t>Loading…</span></div>
+    </section>
+  </dialog>
+
+  <!-- Dialog 6: Folder Picker -->
+  <dialog id="folder-dialog" class="modal" closedby="any" aria-labelledby="folder-dialog-title">
+    <section class="modal-box w-full max-w-[min(92vw,620px)] max-h-[86dvh] p-0 flex flex-col overflow-hidden">
+      <header class="px-5 py-3.5 border-b border-outline-variant flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">folder_open</span>
+          <h1 id="folder-dialog-title" class="font-title text-[16px] font-semibold text-on-surface truncate">Choose project folder</h1>
+        </div>
+        <button type="button" onclick="document.getElementById('folder-dialog').close()" aria-label="Close" class="btn btn-square btn-sm shrink-0">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+        </button>
+      </header>
+      <div class="px-5 py-3 border-b border-outline-variant flex items-center gap-2 bg-surface-container/40 shrink-0">
+        <button type="button" onclick="newProjectFolder()" title="New folder" aria-label="New folder" class="btn btn-square btn-sm order-last shrink-0">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">create_new_folder</span>
+        </button>
+        <button type="button" id="fp-up-btn" onclick="browseFolder(folderBrowserParent)" title="Up one level" class="btn btn-square btn-sm shrink-0">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_upward</span>
+        </button>
+        <input id="fp-path-input" type="text" onkeydown="if(event.key==='Enter'){event.preventDefault();browseFolder(this.value);}" class="input input-bordered input-sm flex-1 font-code text-[12px] min-w-0" />
+        <button type="button" onclick="browseFolder(document.getElementById('fp-path-input').value)" class="btn btn-sm shrink-0">Go</button>
+      </div>
+      <div id="fp-dirs" class="p-3 overflow-y-auto scrollable flex-1 flex flex-col gap-1 min-h-[220px]"></div>
+      <footer class="px-5 py-3 border-t border-outline-variant flex items-center justify-between gap-3 bg-surface-container/40 shrink-0">
+        <span class="font-body text-[12px] text-on-surface-variant truncate">The console and Git diffs will use this folder</span>
+        <button type="button" onclick="confirmFolderSelection()" class="btn btn-primary btn-sm shrink-0">Use this folder</button>
+      </footer>
+    </section>
+  </dialog>
+
+  <!-- Dialog 7: Token Auth Modal -->
+  <dialog id="token-dialog" class="modal" aria-labelledby="token-dialog-title">
+    <form method="dialog" onsubmit="submitTokenModal(event)" class="modal-box w-full max-w-[min(92vw,440px)] flex flex-col gap-4">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">key</span>
+          <h1 id="token-dialog-title" class="font-title text-[16px] font-semibold text-on-surface">Connect to Loro</h1>
+        </div>
+        <button type="button" onclick="document.getElementById('token-dialog').close()" aria-label="Close" class="btn btn-square btn-sm">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+        </button>
+      </div>
+      <p class="font-body text-[13px] text-on-surface-variant">Enter the API token generated in <code>/setup</code> or open the QR link.</p>
+      <input id="token-modal-input" type="password" autocomplete="current-password" placeholder="API Token…" class="input input-bordered input-sm w-full font-code text-[13px]" />
+      <div id="token-modal-error" class="hidden font-body text-[12px] text-error"></div>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="document.getElementById('token-dialog').close()" class="btn btn-sm">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Connect</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Dialog 8: Mobile Actions Sheet -->
+  <dialog id="mobile-actions-dialog" class="modal modal-bottom" closedby="any" aria-labelledby="mobile-actions-title">
+    <section class="modal-box w-full max-w-[540px] max-h-[86dvh] overflow-y-auto scrollable pb-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col gap-2">
+      <div class="flex items-center justify-between mb-1">
+        <h2 id="mobile-actions-title" class="font-title text-[16px] font-semibold text-on-surface">Options</h2>
+        <button type="button" onclick="document.getElementById('mobile-actions-dialog').close()" aria-label="Close" class="btn btn-square btn-sm">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+        </button>
+      </div>
+      <button type="button" onclick="document.getElementById('mobile-actions-dialog').close(); openLiveModal();" class="btn btn-sm composer-live-menu flex gap-3 text-left justify-start">
+        <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">graphic_eq</span>Loro Live
+      </button>
+      <button type="button" onclick="document.getElementById('mobile-actions-dialog').close(); toggleChatSearch(true);" class="btn btn-sm flex gap-3 text-left justify-start">
+        <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">search</span>
+        <span class="font-body text-[14px] text-on-surface">Search this conversation</span>
+      </button>
+      <button type="button" onclick="document.getElementById('mobile-actions-dialog').close(); openTool('usage');" class="btn btn-sm flex gap-3 text-left justify-start">
+        <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">monitoring</span>
+        <span class="font-body text-[14px] text-on-surface">Usage statistics</span>
+      </button>
+      <button type="button" id="mobile-orch-pending" style="display:none" onclick="document.getElementById('mobile-actions-dialog').close(); LoroOrch.openSettings();" class="btn btn-sm flex gap-3 text-left justify-start">
+        <span class="lo-orch-icon text-[20px] text-primary" aria-hidden="true"></span>
+        <span class="flex-1 font-body text-[14px] text-on-surface">Orchestrator suggestions</span>
+        <span id="mobile-orch-badge" class="badge badge-primary badge-sm hidden shrink-0 text-on-primary"></span>
+      </button>
+      <button type="button" onclick="document.getElementById('mobile-actions-dialog').close(); openInbox();" class="btn btn-sm flex gap-3 text-left justify-start">
+        <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">inbox</span>
+        <span class="flex-1 font-body text-[14px] text-on-surface">Activity</span>
+        <span id="mobile-inbox-badge" class="badge badge-primary badge-sm hidden shrink-0 text-on-primary"></span>
+      </button>
+      <button type="button" onclick="document.getElementById('mobile-actions-dialog').close(); openTool('tasks');" class="btn btn-sm flex gap-3 text-left justify-start">
+        <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">schedule</span>
+        <span class="flex-1 font-body text-[14px] text-on-surface">Scheduled tasks</span>
+      </button>
+      <button type="button" onclick="document.getElementById('mobile-actions-dialog').close(); openTool('memory');" class="btn btn-sm flex gap-3 text-left justify-start">
+        <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">psychology</span>
+        <div class="min-w-0 flex-1">
+          <span class="block font-body text-[14px] text-on-surface">Knowledge</span>
+          <span id="mobile-knowledge-sub" class="block font-body text-[12px] text-on-surface-variant">Memories and skills</span>
+        </div>
+        <span id="mobile-knowledge-badge" class="badge badge-primary badge-sm hidden shrink-0 text-on-primary"></span>
+      </button>
+      <button type="button" onclick="document.getElementById('mobile-actions-dialog').close(); LoroRelay.open();" class="btn btn-sm flex gap-3 text-left justify-start">
+        <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">swap_horiz</span>
+        <span class="font-body text-[14px] text-on-surface">Continue with another agent</span>
+      </button>
+      <button type="button" onclick="document.getElementById('mobile-actions-dialog').close(); exportChatMarkdown();" class="btn btn-sm flex gap-3 text-left justify-start">
+        <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">download</span>
+        <span class="font-body text-[14px] text-on-surface">Export to Markdown</span>
+      </button>
+      <button type="button" onclick="toggleSafeMode(); document.getElementById('mobile-actions-dialog').close();" class="btn btn-sm flex justify-between gap-3 text-left">
+        <span class="flex items-center gap-3">
+          <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">shield</span>
+          <span class="font-body text-[14px] text-on-surface">Safe mode (confirm actions)</span>
+        </span>
+        <span id="mobile-safe-label" class="font-label text-[12px] text-on-surface-variant">Off</span>
+      </button>
+      <button type="button" onclick="document.getElementById('mobile-actions-dialog').close(); toggleTheme();" class="btn btn-sm flex gap-3 text-left justify-start">
+        <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">brightness_6</span>
+        <span class="font-body text-[14px] text-on-surface">Switch light / dark theme</span>
+      </button>
+      <button type="button" onclick="document.getElementById('mobile-actions-dialog').close(); askToken(true);" class="btn btn-sm flex gap-3 text-left justify-start">
+        <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">key</span>
+        <span class="font-body text-[14px] text-on-surface">Set API token</span>
+      </button>
+    </section>
+  </dialog>
+
+  <button type="button" id="focus-exit" data-action="focus-mode" aria-label="Focus mode" onclick="LoroActions.run('focus-mode')" class="btn btn-sm fixed right-3 top-3 z-50 gap-1.5">
+    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">close_fullscreen</span><span data-i18n-key="Exit focus mode">Exit focus mode</span>
+  </button>
+  <script>
+    // Our own texts inside areas that also hold the user's or the agent's content.
+    document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = LoroI18n.t(el.textContent.trim()); });
+    LoroI18n.start();
+  </script>
+  <script src="/static/safe.js"></script>
+  <script src="/static/rich-blocks.js"></script>
+  <script src="/static/subagents.js"></script>
+  <script src="/static/review-steps.js"></script>
+  <script src="/static/api.js"></script>
+  <script src="/static/client-log.js"></script>
+  <script src="/static/ws.js"></script>
+   <script src="/static/engine-icons.js"></script>
+   <script src="/static/chat/01-preferences.js"></script>
+   <script src="/static/chat/02-voice-token-socket.js"></script>
+   <script src="/static/chat/03-run-events.js"></script>
+   <script src="/static/chat/04-server-status.js"></script>
+   <script src="/static/chat/05-conversations.js"></script>
+   <script src="/static/chat/06-composer.js"></script>
+   <script src="/static/chat/07-queue-images.js"></script>
+   <script src="/static/chat/08-messages.js"></script>
+   <script src="/static/chat/09-message-format.js"></script>
+   <script src="/static/chat/10-tools-panel.js"></script>
+   <script src="/static/chat/11-diffs-git.js"></script>
+   <script src="/static/chat/12-console-folders-commands.js"></script>
+<script src="/static/dialog.js"></script>
+<script src="/static/device-alert.js"></script>
+<script src="/static/tooltip.js"></script>
+<script src="/static/code-color.js"></script>
+<script src="/static/relay.js"></script>
+<script src="/static/knowledge.js"></script>
+<script src="/static/prompts.js"></script>
+<script src="/static/context-options.js"></script>
+<script src="/static/orchestrator.js"></script>
+<script src="/static/orchestrator-live.js"></script>
+<script src="/static/activity-cards.js"></script>
+<script src="/static/metrics.js"></script>
+<script src="/static/mcp.js"></script>
+<script src="/static/live.js"></script>
+<script src="/static/vendor/xterm/xterm.js"></script>
+<script src="/static/vendor/xterm/addon-fit.js"></script>
+<script src="/static/vendor/xterm/addon-search.js"></script>
+<script src="/static/vendor/xterm/addon-unicode11.js"></script>
+<script src="/static/preview.js"></script>
+<script src="/static/templates.js"></script>
+<script src="/static/voice-input.js"></script>
+<script src="/static/image-editor.js"></script>
+<script src="/static/context-menu.js"></script>
+<script src="/static/artifacts.js"></script>
+<script src="/static/tools-tabs.js"></script>
+<script src="/static/chat-tabs.js"></script>
+<script>
+  if (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+    document.documentElement.classList.add('ios');
+  }
+  // On a phone the keyboard hint is noise: the box only says what it is for, in a smaller letter.
+  (() => {
+    const input = document.getElementById('prompt-input');
+    const narrow = window.matchMedia('(max-width: 767px)');
+    const apply = () => {
+      if (!input) return;
+      input.placeholder = narrow.matches ? LoroI18n.t('Ask Loro…') : LoroI18n.t('Ask Loro… (Enter sends, Shift+Enter new line)');
+    };
+    narrow.addEventListener('change', apply);
+    apply();
+  })();
+</script>
+
+<script src="/static/recency.js"></script>
+<script src="/static/actions.js"></script>
+<script src="/static/command-palette.js"></script>
+<script>
+  (() => {
+    const root = document.documentElement;
+
+    // The menu's width, with the mouse or the arrow keys; a double click goes back to 300 px.
+    const resizer = document.getElementById('sb-resizer');
+    const resizeMenu = (width) => {
+      const value = Math.min(480, Math.max(220, Math.round(width)));
+      root.style.setProperty('--sidebar-w', `${value}px`);
+      resizer.setAttribute('aria-valuenow', String(value));
+      return value;
+    };
+    const savedWidth = Number(getUiPreference('sb_width', ''));
+    if (savedWidth >= 220 && savedWidth <= 480) resizeMenu(savedWidth);
+    let dragging = false;
+    resizer.addEventListener('pointerdown', (event) => { dragging = true; resizer.setPointerCapture(event.pointerId); document.body.style.userSelect = 'none'; });
+    resizer.addEventListener('pointermove', (event) => { if (dragging) resizeMenu(event.clientX); });
+    const stopDrag = () => {
+      if (!dragging) return;
+      dragging = false;
+      document.body.style.userSelect = '';
+      setUiPreference('sb_width', parseInt(root.style.getPropertyValue('--sidebar-w'), 10) || 300);
+    };
+    resizer.addEventListener('pointerup', stopDrag);
+    resizer.addEventListener('pointercancel', stopDrag);
+    resizer.addEventListener('dblclick', () => { resizeMenu(300); setUiPreference('sb_width', 300); });
+    resizer.addEventListener('keydown', (event) => {
+      if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+      event.preventDefault();
+      setUiPreference('sb_width', resizeMenu(document.getElementById('sidebar').offsetWidth + (event.key === 'ArrowRight' ? 24 : -24)));
+    });
+
+    // Focus mode: only the conversation. The menu and the tools panel come back when it ends.
+    window.setFocusMode = (on) => {
+      if (on) root.dataset.focus = '1'; else delete root.dataset.focus;
+      document.getElementById('sidebar').inert = Boolean(on) || root.dataset.sidebar === 'collapsed';
+      document.getElementById('focus-exit').style.display = on ? '' : 'none';
+    };
+    document.getElementById('focus-exit').style.display = 'none';
+
+    const A = LoroActions;
+    const menuOpen = () => (sidebarDocked.matches ? root.dataset.sidebar !== 'collapsed' && !root.dataset.focus
+      : document.getElementById('sidebar').classList.contains('open'));
+    A.bind('new-chat', () => newConversation());
+    A.bind('search-chat', () => toggleChatSearch(true));
+    A.bind('stop', () => { if (isStreaming) cancelChat(); });
+    A.bind('model', () => openModelModal());
+    A.bind('live', () => openLiveModal());
+    A.bind('palette', () => LoroPalette.open());
+    A.bind('projects', () => openFolderPicker());
+    A.bind('inbox', () => openInbox());
+    A.bind('toggle-sidebar', () => { if (root.dataset.focus) setFocusMode(false); toggleSidebar(!menuOpen()); });
+    A.bind('toggle-tools', () => toggleRightPanel(!rightPanelOpen));
+    A.bind('focus-mode', () => setFocusMode(!root.dataset.focus));
+    A.bind('density', () => {
+      LoroPresentation.set('chat_density', LoroPresentation.get('chat_density') === 'compact' ? 'normal' : 'compact');
+      LoroPresentation.apply();
+    });
+    A.bind('theme', () => toggleTheme());
+    A.bind('tab-files', () => toggleRightPanel(true, 'workspace'));
+    A.bind('tab-diff', () => toggleRightPanel(true, 'diff'));
+    A.bind('tab-terminal', () => toggleRightPanel(true, 'console'));
+    A.bind('tab-preview', () => toggleRightPanel(true, 'preview'));
+    A.bind('tab-artifacts', () => toggleRightPanel(true, 'artifacts'));
+    A.bind('tab-team', () => toggleRightPanel(true, 'team'));
+    A.bind('expand-tools', () => { if (toolsDesktop.matches) { toggleRightPanel(true); toggleToolsExpanded(); } });
+    A.bind('knowledge', () => openTool('memory'));
+    A.bind('context', () => LoroContext.edit());
+    A.bind('context-defaults', () => LoroContext.edit({ general: true }));
+    A.bind('schedules', () => openTool('tasks'));
+    A.bind('news', () => LoroSchedules.news(true));
+    A.bind('prompts', () => LoroPrompts.open());
+    A.bind('settings', () => { location.href = '/setup'; });
+    A.bind('help', () => A.showHelp());
+
+    // Conversation tabs (ESC-20): what the page tells the tab bar about each conversation.
+    LoroTabs.init({
+      active: () => activeConversationId,
+      workdir: () => activeWorkdir,
+      engine: () => activeEngine,
+      switching: () => isSwitchingEngine || chatLoading,
+      title: (id) => conversationsList.find(c => c.id === id)?.title || '',
+      state: (id) => activity.find(item => item.conversation_id === id)?.state || (conversationsList.find(c => c.id === id)?.running ? 'running' : ''),
+      mark: (state) => statusMark(state),
+      open: (id, engine) => openSearchResult(id, engine || ''),
+    });
+    A.bind('split-chat', () => { if (LoroChatSplit.available()) LoroChatSplit.toggle(document.getElementById('split-btn')); });
+    A.bind('next-chat', () => LoroTabs.step(1));
+    A.bind('previous-chat', () => LoroTabs.step(-1));
+
+    // Right click (ESC-18): conversations and messages open the same menu as their buttons.
+    LoroMenu.bindContext(document.getElementById('sidebar'), '.conv-row[data-cid]', (row) => conversationItems(row.dataset.cid));
+    LoroMenu.bindContext(document.getElementById('messages'), '#messages > *', (group) => {
+      const copy = group.querySelector('[onclick*="copyMsg("]');
+      const index = Number(/copyMsg\((\d+)/.exec(copy?.getAttribute('onclick') || '')?.[1]);
+      const message = messages[index];
+      if (!message?.text) return null;
+      const mine = message.role === 'user';
+      const picked = String(window.getSelection() || '').trim();
+      return [
+        picked && { icon: 'select_all', label: LoroI18n.t('Copy selection'), run: () => copyPlain(picked) },
+        { icon: 'content_copy', label: LoroI18n.t('Copy message'), run: () => copyPlain(message.text) },
+        !mine && { icon: 'format_quote', label: LoroI18n.t('Quote'), run: () => quoteReply(index) },
+        !mine && { icon: 'volume_up', label: LoroI18n.t('Listen'), run: () => speakMsg(index) },
+        !mine && { icon: 'refresh', label: LoroI18n.t('Regenerate'), run: () => retryAssistantMsg(index) },
+        mine && { icon: 'refresh', label: LoroI18n.t('Send again'), run: () => retryPromptFrom(index) },
+        mine && { icon: 'edit', label: LoroI18n.t('Edit and send again'), run: () => editAndResendPrompt(index) },
+        { icon: 'alt_route', label: LoroI18n.t('Branch from here'), run: () => branchFrom(index), divider: true },
+        { icon: 'bookmark_add', label: LoroI18n.t('Save as memory'), run: () => LoroKnowledge.saveText(message.text) },
+      ];
+    });
+
+    // Buttons that already exist learn their shortcut from the list, so the tooltip shows it.
+    for (const [selector, id] of [
+      ['#sidebar-toggle', 'toggle-sidebar'], ['#right-panel-btn', 'toggle-tools'],
+      ['#inbox-btn', 'inbox'], ['#composer-model-btn', 'model'], ['#rp-close-btn', 'toggle-tools'],
+      ['[onclick="openLiveModal()"]', 'live'], ['#rp-tab-workspace', 'tab-files'], ['#rp-tab-diff', 'tab-diff'],
+      ['#rp-tab-console', 'tab-terminal'], ['#rp-tab-preview', 'tab-preview'], ['#rp-expand-btn', 'expand-tools'],
+    ]) document.querySelectorAll(selector).forEach((el) => { el.dataset.action = id; });
+  })();
+</script>
+<script src="/static/schedules.js"></script>
+<script src="/static/terminal-view.js"></script>
+<script src="/static/terminal-screen.js"></script>
+<script src="/static/split.js"></script>
+<script src="/static/chat-split.js"></script>
+<script>
+  // Split view (ESC-20b): what the page tells the second column.
+  LoroChatSplit.init({
+    workdir: () => activeWorkdir,
+    engine: () => activeEngine,
+    active: () => activeConversationId,
+    title: (id) => conversationsList.find(c => c.id === id)?.title || '',
+    orchestrating: () => LoroOrch.isActive() || isSwitchingEngine,
+    model: () => activeModel,
+    mode: () => activeMode,
+    effort: () => activeEffort,
+    api: (path, options) => apiFetch(path, options),
+    markdown: (text) => formatSimpleMd(withoutInternalBlocks(text)),
+    decorate: (element) => renderMermaidBlocks(element),
+    formatStep: (name, detail, label, icon) => formatStepEvent(name, detail, label, icon),
+    afterTurn: (id) => {
+      loadConversations();
+      loadUsageSummary();
+      if (!document.hidden) apiFetch(`/conversations/${encodeURIComponent(id)}/seen`, { method: 'POST' }).catch(() => {});
+    },
+    // The conversations that can go beside this one: the open tabs first, then the latest of the project.
+    candidates: () => [
+      ...LoroTabs.list().filter(tab => tab.engine === activeEngine).map(tab => ({ id: tab.id, engine: tab.engine, title: conversationsList.find(c => c.id === tab.id)?.title || tab.title || '' })),
+      ...conversationsList.map(c => ({ id: c.id, engine: activeEngine, title: c.title || '' })),
+    ],
+    open: (id, engine) => openSearchResult(id, engine || ''),
+  });
+</script>
+<script src="/static/workspace.js"></script>
+<script>LoroSplit.attach(document.getElementById('rp-diff-layout'), { name: 'diff', label: LoroI18n.t('Width of the changed files list'), min: 180, minRest: 320 });</script>
+<script src="/static/diff-view.js"></script>
+<script src="/static/git-workspace.js"></script>
+<script src="/static/pull-request.js"></script>
+<script src="/static/checkpoints.js"></script>
+<script src="/static/chat-states.js"></script>
+<script src="/static/repository.js"></script>
+<script src="/static/terminal-workspace.js"></script>
+</body>
+</html>

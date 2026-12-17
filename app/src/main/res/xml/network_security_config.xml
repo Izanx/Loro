@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Why plain HTTP stays on here (REV-078, C-5):
+  The server of this app is reached over HTTP by its address on the local network (10.x, 172.16-31.x, 192.168.x),
+  on Tailscale (100.64.0.0/10, only while a VPN is up) or on localhost. A domain-config only matches host names,
+  never address ranges, so "cleartext off except for private networks" cannot be written in this file.
+
+  The rule lives in code instead: isCleartextAllowed / isPlainHttpBlocked in network/UrlSafety.kt. Every network
+  path of the app goes through it:
+  - OkHttp (REST, SSE, downloads, uploads, images and attachments, the WebSockets): CleartextGuard in
+    LoroApiClient, as application and network interceptor, so redirects are checked too. OkHttp is the only
+    HTTP library of the app.
+  - The project browser (WebPreviewScreen): the address is checked before loading, and every navigation and
+    sub-resource is checked in shouldOverrideUrlLoading / shouldInterceptRequest.
+  - The other WebViews (code editor, HTML/SVG preview, Mermaid) load local content with network loads blocked.
+  Any new network path must use the same check.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

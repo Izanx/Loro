@@ -1,0 +1,7 @@
+#!/bin/sh
+# A stand-in for npm in the demo: `npm test` prints a green run, `npm run dev` a Vite banner.
+case "$1 $2" in
+  "test "*|"run test") printf '\n> taskly@0.4.0 test\n> vitest run\n'; exec sh ./scripts/test.sh ;;
+  "run dev") printf '\n  \033[32mVITE\033[0m v5.4.2  ready in \033[1m312\033[0m ms\n\n  \033[32m➜\033[0m  Local:   \033[36mhttp://localhost:5173/\033[0m\n'; sleep 30 ;;
+  *) echo "npm: demo stand-in" ;;
+esac

@@ -1,0 +1,84 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* La regla: cada control es un componente de daisyUI v4 con su forma tal cual la entrega la librería.
+   De Loro solo entran los COLORES (variables --lo-*, que cambian con la paleta y el modo claro/oscuro)
+   y las TIPOGRAFÍAS. Aquí no se escribe geometría (tamaños, radios, sombras, márgenes), con una única
+   excepción: el mínimo táctil de 44 px (más abajo). Un test (test_web_daisyui.py) lo vigila. */
+
+/* 1. Puente de colores: lo hace themes.js, que calcula --p, --b1, --bc… (tripletas OKLCH de daisyUI v4)
+   a partir de la paleta activa. Aquí no hay que repetirlo. */
+
+/* El «pop» de daisyUI se dispara cada vez que un botón entra en la página; el chat repinta sus botones
+   en cada actualización, y con muchos cambios seguidos todo temblaba. Se quita el pop; se mantiene el
+   pequeño encogimiento al pulsar. */
+@layer base {
+  :root { --animation-btn: 0s; --animation-input: 0s; }
+}
+
+@layer components {
+  /* 2. Tipografías: los componentes heredan la fuente que el usuario eligió (--lo-font-*), no una fija. */
+  .btn, .tab, .badge, .label-text, .label-text-alt, .menu, .stat-title, .tooltip, .collapse-title, .join-item,
+  .input, .select, .textarea, .file-input, .card-title, .modal-box h1, .modal-box h2, .modal-box h3 { font-family: inherit; }
+  .stat-value { font-family: var(--lo-font-display, "Alata", sans-serif); }
+  .kbd { font-family: var(--lo-font-mono, "Source Code Pro", monospace); }
+
+  /* Contorno: el borde es el suave de Loro, no el color del texto (que salía blanco). */
+  .btn-outline:not(.btn-primary):not(.btn-secondary):not(.btn-accent):not(.btn-error):not(.btn-success):not(.btn-warning):not(.btn-info) {
+    border-color: rgb(var(--lo-outline-variant)); color: rgb(var(--lo-on-surface));
+  }
+  .btn-outline:not(.btn-primary):not(.btn-secondary):not(.btn-accent):not(.btn-error):not(.btn-success):not(.btn-warning):not(.btn-info):hover {
+    border-color: rgb(var(--lo-outline)); background-color: rgb(var(--lo-surface-high)); color: rgb(var(--lo-on-surface));
+  }
+
+  /* Interruptor y casillas: el contorno es el de Loro, no el color del texto. */
+  .toggle { color: rgb(var(--lo-outline)); }
+  .checkbox, .radio { border-color: rgb(var(--lo-outline)); }
+
+  /* 3. Campos: en Loro llevan el fondo de «contenedor» para que se distingan del panel. */
+  .input, .select, .textarea, .file-input { background-color: rgb(var(--lo-surface-container)); }
+
+  /* Ajustes de maquetación mínimos para que un botón con texto largo o un icono se comporten. */
+  .btn, .tab { flex-wrap: nowrap; }
+  .btn > .material-symbols-outlined:not([class*="text-"]) { font-size: 1.125rem; }
+  /* La barra de progreso lleva el color fuerte del estado, no el del contenedor. */
+  .progress-success::-webkit-progress-value { background-color: rgb(var(--lo-success)); }
+  .progress-warning::-webkit-progress-value { background-color: rgb(var(--lo-warning)); }
+  .progress-error::-webkit-progress-value { background-color: rgb(var(--lo-error)); }
+  .progress-success::-moz-progress-bar { background-color: rgb(var(--lo-success)); }
+  .progress-warning::-moz-progress-bar { background-color: rgb(var(--lo-warning)); }
+  .progress-error::-moz-progress-bar { background-color: rgb(var(--lo-error)); }
+
+  /* 4. Estados que los .js marcan con atributos ARIA en lugar de clases. */
+  .btn[aria-pressed="true"], .btn[aria-current]:not([aria-current="false"]), .btn[data-active="true"] {
+    background-color: rgb(var(--lo-primary-container));
+    border-color: rgb(var(--lo-primary-container));
+    color: rgb(var(--lo-on-primary-container));
+  }
+  .tab { color: rgb(var(--lo-on-surface-variant)); }
+  .tab:hover { color: rgb(var(--lo-on-surface)); }
+  .tabs-boxed { background-color: rgb(var(--lo-surface-container)); }
+  .tabs-boxed .tab[aria-selected="true"], .tabs-boxed .tab-active {
+    background-color: rgb(var(--lo-primary));
+    color: rgb(var(--lo-on-primary));
+  }
+  .tabs-bordered .tab[aria-selected="true"], .tabs-bordered .tab-active {
+    color: rgb(var(--lo-on-surface));
+    border-color: rgb(var(--lo-primary));
+  }
+  .menu li > a[aria-current], .menu li > button[aria-current], .menu li > .active {
+    background-color: rgb(var(--lo-primary-container));
+    color: rgb(var(--lo-on-primary-container));
+  }
+  .menu li > *:not(ul, .menu-title, details, .btn):active { background-color: rgb(var(--lo-surface-highest)); color: rgb(var(--lo-on-surface)); }
+  .modal::backdrop, .modal-backdrop { background-color: rgb(var(--lo-scrim) / .5); }
+}
+
+/* 5. Única excepción de geometría: objetivo táctil de 44 px (WCAG 2.5.8 + guía de Material). */
+@media (pointer: coarse) {
+  .btn, .tab, .input, .select, .file-input, .join-item, .menu li > *:not(ul, details, .menu-title) {
+    min-height: 2.75rem;
+  }
+  .btn-square, .btn-circle { min-width: 2.75rem; }
+}

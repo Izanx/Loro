@@ -1,0 +1,52 @@
+<!doctype html>
+<!-- The page the Android app shows the editor in. It reaches nothing outside the app's own files. -->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src file: 'unsafe-inline'; style-src file: 'unsafe-inline'">
+<link rel="stylesheet" href="editor.css">
+<style>html, body, #editor { margin: 0; height: 100%; overflow: hidden; } .cm-panel { font-size: 13px; font-family: sans-serif; } input[type=checkbox] { accent-color: var(--ed-accent); }</style>
+</head>
+<body>
+<div id="editor"></div>
+<script src="codemirror.js"></script>
+<script>
+  let api = null;
+  // compat: the Android app may still name its bridge VoxHost (before the rename to Loro).
+  const host = window.LoroHost || window.VoxHost; // compat
+  function theme(colors, fontSize) {
+    const root = document.documentElement;
+    root.classList.toggle('light', colors.light);
+    for (const [name, value] of Object.entries(colors)) if (name !== 'light') root.style.setProperty('--ed-' + name, value);
+    root.style.fontSize = fontSize + 'px';
+  }
+  window.vox = {
+    theme,
+    open(config) {
+      theme(config.colors, config.fontSize);
+      document.body.style.background = config.colors.bg;
+      api?.destroy();
+      api = LoroCode.create(document.getElementById('editor'), {
+        doc: config.doc, name: config.name, spanish: config.spanish, options: config.options,
+        onChange: (text) => host.changed(text), onSave: () => host.save(),
+      });
+      if (config.line > 0) api.goToLine(config.line);
+    },
+    call(name, ...args) { api?.[name](...args); },
+  };
+  // Pinching changes the text size; one finger scrolls as usual.
+  let apart = 0;
+  const distance = (touches) => Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
+  addEventListener('touchstart', (event) => { if (event.touches.length === 2) apart = distance(event.touches); }, { passive: true });
+  addEventListener('touchmove', (event) => {
+    if (event.touches.length !== 2 || !apart) return;
+    event.preventDefault();
+    const now = distance(event.touches);
+    host.zoom(now / apart);
+    apart = now;
+  }, { passive: false });
+  host.ready();
+</script>
+</body>
+</html>

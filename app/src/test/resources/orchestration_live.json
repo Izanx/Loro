@@ -1,0 +1,395 @@
+{
+    "orchestration_id": "o1",
+    "title": "Login",
+    "workdir": "/tmp/p",
+    "generated_at": "2026-12-10T10:07:00+00:00",
+    "state": "background",
+    "background": 1,
+    "participants": [
+        {
+            "id": "principal",
+            "role": "principal",
+            "engine": "claude",
+            "model": "opus",
+            "lane": 0,
+            "tasks": 0,
+            "task_id": null,
+            "quota": {
+                "engine": "claude",
+                "model": "opus",
+                "percent": 40,
+                "window": "Weekly",
+                "group": "Opus",
+                "reset_at": "2026-12-10T20:00:00+00:00",
+                "reserve": 10,
+                "below_reserve": false
+            },
+            "step": "",
+            "state": "waiting_answer",
+            "reset_at": null
+        },
+        {
+            "id": "codex-1",
+            "role": "executor",
+            "engine": "codex",
+            "model": "gpt-5",
+            "lane": 1,
+            "tasks": 2,
+            "task_id": "d3",
+            "quota": null,
+            "state": "working",
+            "reset_at": null
+        },
+        {
+            "id": "claude-1",
+            "role": "executor",
+            "engine": "claude",
+            "model": "sonnet",
+            "lane": 2,
+            "tasks": 1,
+            "task_id": null,
+            "quota": null,
+            "state": "idle",
+            "reset_at": null
+        }
+    ],
+    "tasks": [
+        {
+            "id": "d1",
+            "executor_id": "codex-1",
+            "engine": "codex",
+            "model": "gpt-5.1",
+            "title": "Fix the login",
+            "instruction": "Fix the login\nComprobaci\u00f3n: make test",
+            "verification": "make test",
+            "constraints": "",
+            "round": 1,
+            "batch": 1,
+            "parallel": true,
+            "queued_after": "",
+            "area": "backend",
+            "scope": [
+                "src/"
+            ],
+            "writes": true,
+            "reason": "",
+            "created_at": "2026-12-10T10:01:00+00:00",
+            "report": {
+                "text": "Done.\nEstado: hecho",
+                "truncated": false,
+                "files": [
+                    "src/a.py"
+                ],
+                "applied": true,
+                "patch": "",
+                "commits": 2,
+                "conflicts": [],
+                "outside_kept": [],
+                "error_kind": "",
+                "usage": {
+                    "input_tokens": 100,
+                    "output_tokens": 20,
+                    "new_tokens": 120,
+                    "processed_tokens": 120,
+                    "total_tokens": 120
+                },
+                "conversation_id": ""
+            },
+            "state": "done",
+            "status": "done",
+            "started_at": "2026-12-10T10:01:00+00:00",
+            "ended_at": "2026-12-10T10:05:00+00:00",
+            "attempts": 1,
+            "notes": [],
+            "timeline": [
+                {
+                    "kind": "created",
+                    "at": "2026-12-10T10:01:00+00:00"
+                },
+                {
+                    "kind": "finished",
+                    "at": "2026-12-10T10:05:00+00:00",
+                    "detail": "done"
+                },
+                {
+                    "kind": "applied",
+                    "at": "2026-12-10T10:05:00+00:00",
+                    "detail": "1"
+                },
+                {
+                    "kind": "commits",
+                    "at": "2026-12-10T10:05:00+00:00",
+                    "detail": "2"
+                },
+                {
+                    "kind": "scope_warning",
+                    "at": "2026-12-10T10:05:00+00:00",
+                    "detail": "b.py"
+                }
+            ],
+            "now": null,
+            "seconds": 240
+        },
+        {
+            "id": "d2",
+            "executor_id": "claude-1",
+            "engine": "claude",
+            "model": "sonnet",
+            "title": "Write the docs",
+            "instruction": "Write the docs",
+            "verification": "",
+            "constraints": "",
+            "round": 1,
+            "batch": 1,
+            "parallel": true,
+            "queued_after": "",
+            "area": "",
+            "scope": [],
+            "writes": true,
+            "reason": "",
+            "created_at": "2026-12-10T10:01:00+00:00",
+            "report": {
+                "text": "Error: out of quota",
+                "truncated": false,
+                "files": [],
+                "applied": null,
+                "patch": "",
+                "commits": 0,
+                "conflicts": [],
+                "outside_kept": [],
+                "error_kind": "quota",
+                "usage": {},
+                "conversation_id": ""
+            },
+            "state": "failed",
+            "status": "not_done",
+            "started_at": "2026-12-10T10:01:00+00:00",
+            "ended_at": "2026-12-10T10:03:00+00:00",
+            "attempts": 1,
+            "notes": [],
+            "timeline": [
+                {
+                    "kind": "created",
+                    "at": "2026-12-10T10:01:00+00:00"
+                },
+                {
+                    "kind": "finished",
+                    "at": "2026-12-10T10:03:00+00:00",
+                    "detail": "not_done"
+                }
+            ],
+            "now": null,
+            "seconds": 120
+        },
+        {
+            "id": "d3",
+            "executor_id": "codex-1",
+            "engine": "codex",
+            "model": "",
+            "title": "Second task for codex",
+            "instruction": "Second task for codex",
+            "verification": "",
+            "constraints": "",
+            "round": 1,
+            "batch": 1,
+            "parallel": true,
+            "queued_after": "d1",
+            "area": "",
+            "scope": [],
+            "writes": true,
+            "reason": "",
+            "created_at": "2026-12-10T10:01:00+00:00",
+            "now": {
+                "step": "Editando",
+                "progress": "half way",
+                "waiting": false,
+                "last_signal_at": "2026-12-10T10:06:00+00:00",
+                "stalled": false
+            },
+            "state": "running",
+            "status": "",
+            "started_at": "2026-12-10T10:05:00+00:00",
+            "ended_at": null,
+            "attempts": 0,
+            "notes": [
+                {
+                    "text": "half way",
+                    "at": "2026-12-10T10:05:30+00:00"
+                }
+            ],
+            "timeline": [
+                {
+                    "kind": "created",
+                    "at": "2026-12-10T10:01:00+00:00"
+                },
+                {
+                    "kind": "started",
+                    "at": "2026-12-10T10:05:00+00:00"
+                }
+            ],
+            "report": null,
+            "seconds": 120
+        }
+    ],
+    "tasks_total": 3,
+    "summary": {
+        "tasks": 3,
+        "done": 1,
+        "done_with_problems": 0,
+        "failed": 1,
+        "stopped": 0,
+        "running": 1,
+        "pending": 0,
+        "rounds": 1,
+        "batches": 1,
+        "started_at": "2026-12-10T10:00:00+00:00",
+        "last_activity_at": "2026-12-10T10:06:00+00:00",
+        "seconds": 360,
+        "busy_seconds": 360,
+        "tokens": 120,
+        "input_tokens": 100,
+        "output_tokens": 20
+    },
+    "questions": [
+        {
+            "seq": 8,
+            "at": "2026-12-10T10:06:00+00:00",
+            "questions": [
+                {
+                    "question": "\u00bfSigo?",
+                    "options": [
+                        "S\u00ed",
+                        "No"
+                    ]
+                }
+            ],
+            "answer": null
+        }
+    ],
+    "messages": [
+        {
+            "kind": "owner",
+            "from": "owner",
+            "to": "principal",
+            "seq": 1,
+            "at": "2026-12-10T10:00:00+00:00",
+            "text": "Arregla el login",
+            "truncated": false,
+            "task_id": null
+        },
+        {
+            "kind": "instruction",
+            "from": "principal",
+            "to": "codex-1",
+            "seq": 2,
+            "at": "2026-12-10T10:01:00+00:00",
+            "text": "Fix the login\nComprobaci\u00f3n: make test",
+            "truncated": false,
+            "task_id": "d1"
+        },
+        {
+            "kind": "instruction",
+            "from": "principal",
+            "to": "claude-1",
+            "seq": 3,
+            "at": "2026-12-10T10:01:00+00:00",
+            "text": "Write the docs",
+            "truncated": false,
+            "task_id": "d2"
+        },
+        {
+            "kind": "instruction",
+            "from": "principal",
+            "to": "codex-1",
+            "seq": 4,
+            "at": "2026-12-10T10:01:00+00:00",
+            "text": "Second task for codex",
+            "truncated": false,
+            "task_id": "d3"
+        },
+        {
+            "kind": "failure",
+            "from": "claude-1",
+            "to": "principal",
+            "status": "not_done",
+            "seq": 5,
+            "at": "2026-12-10T10:03:00+00:00",
+            "text": "Error: out of quota",
+            "truncated": false,
+            "task_id": "d2"
+        },
+        {
+            "kind": "report",
+            "from": "codex-1",
+            "to": "principal",
+            "status": "done",
+            "seq": 6,
+            "at": "2026-12-10T10:05:00+00:00",
+            "text": "Done.\nEstado: hecho",
+            "truncated": false,
+            "task_id": "d1"
+        },
+        {
+            "kind": "warning",
+            "from": "loro",
+            "to": "principal",
+            "about": "codex-1",
+            "seq": 7,
+            "at": "2026-12-10T10:05:00+00:00",
+            "text": "It touched outside its scope: b.py",
+            "truncated": false,
+            "task_id": "d1"
+        },
+        {
+            "kind": "note",
+            "from": "codex-1",
+            "to": "team",
+            "seq": null,
+            "at": "2026-12-10T10:05:30+00:00",
+            "text": "half way",
+            "truncated": false,
+            "task_id": "d3"
+        },
+        {
+            "kind": "question",
+            "from": "principal",
+            "to": "owner",
+            "questions": [
+                {
+                    "question": "\u00bfSigo?",
+                    "options": [
+                        "S\u00ed",
+                        "No"
+                    ]
+                }
+            ],
+            "seq": 8,
+            "at": "2026-12-10T10:06:00+00:00",
+            "text": "\u00bfSigo con la documentaci\u00f3n?",
+            "truncated": false,
+            "task_id": null
+        }
+    ],
+    "messages_total": 9,
+    "home": {
+        "running": [
+            "d3"
+        ],
+        "planned": [],
+        "closed": [
+            "d2",
+            "d1"
+        ],
+        "scheduled": [
+            {
+                "id": "s1",
+                "prompt": "Revisa",
+                "kind": "daily",
+                "next_run": "2026-12-11T01:00:00+00:00",
+                "enabled": true,
+                "last_run": null,
+                "last_status": null
+            }
+        ]
+    }
+}

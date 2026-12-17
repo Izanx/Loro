@@ -1,0 +1,158 @@
+/* Loro design tokens (dark default, html.light override). Shared by setup and welcome. */
+html:root {
+  color-scheme: dark;
+  accent-color: rgb(var(--lo-primary));
+  scrollbar-color: #3a4156 #171923;
+  --lo-primary: 138 180 248;
+  /* daisyUI v4 colours of the default palette (themes.js recalculates them for the others). */
+  --b1: 21.61% 0.0199 275.80;
+  --b2: 25.46% 0.0272 272.01;
+  --b3: 27.46% 0.0248 271.38;
+  --bc: 93.64% 0.0046 258.33;
+  --p: 76.61% 0.1083 259.79;
+  --pc: 31.16% 0.0993 254.02;
+  --s: 34.62% 0.0736 256.04;
+  --sc: 91.40% 0.0412 264.35;
+  --a: 82.76% 0.1013 230.32;
+  --ac: 30.71% 0.0597 227.71;
+  --n: 31.59% 0.0313 271.80;
+  --nc: 93.64% 0.0046 258.33;
+  --in: 32.00% 0.0933 303.31;
+  --inc: 91.83% 0.0552 312.77;
+  --su: 29.80% 0.0508 159.22;
+  --suc: 87.12% 0.1363 154.45;
+  --wa: 30.15% 0.0452 76.74;
+  --wac: 92.43% 0.1151 95.75;
+  --er: 31.71% 0.1040 25.40;
+  --erc: 91.83% 0.0418 25.23;
+  --lo-on-primary: 0 48 97;
+  --lo-primary-container: 30 58 95;
+  --lo-on-primary-container: 213 227 255;
+  --lo-secondary: 197 138 249;
+  --lo-on-secondary: 45 0 79;
+  --lo-secondary-container: 61 36 89;
+  --lo-on-secondary-container: 241 218 255;
+  --lo-tertiary: 125 211 252;
+  --lo-on-tertiary: 0 53 71;
+  --lo-tertiary-container: 18 59 79;
+  --lo-on-tertiary-container: 192 232 255;
+  --lo-background: 14 15 20;
+  --lo-on-background: 232 234 237;
+  --lo-surface: 14 15 20;
+  --lo-surface-low: 23 25 35;
+  --lo-surface-container: 30 34 48;
+  --lo-surface-high: 35 39 52;
+  --lo-surface-highest: 44 49 66;
+  --lo-on-surface: 232 234 237;
+  --lo-on-surface-variant: 167 171 182;
+  --lo-outline: 90 94 104;
+  --lo-outline-variant: 44 49 66;
+  --lo-success: 74 222 128;
+  --lo-on-success: 5 46 22;
+  --lo-success-container: 19 53 36;
+  --lo-on-success-container: 134 239 172;
+  --lo-warning: 251 191 36;
+  --lo-on-warning: 69 26 3;
+  --lo-warning-container: 59 43 18;
+  --lo-on-warning-container: 253 230 138;
+  --lo-error: 255 180 171;
+  --lo-on-error: 105 0 5;
+  --lo-error-container: 92 20 20;
+  --lo-on-error-container: 255 218 214;
+}
+html.light {
+  color-scheme: light;
+  scrollbar-color: #B4BCC8 #F0F4F9;
+  --lo-primary: 21 88 176;
+  /* daisyUI v4 colours of the default palette (themes.js recalculates them for the others). */
+  --b1: 96.55% 0.0079 253.85;
+  --b2: 94.76% 0.0120 259.82;
+  --b3: 91.33% 0.0115 252.09;
+  --bc: 23.93% 0.0000 0.00;
+  --p: 47.26% 0.1547 257.56;
+  --pc: 100.00% 0.0000 0.00;
+  --s: 91.19% 0.0396 260.15;
+  --sc: 24.62% 0.0866 259.66;
+  --a: 47.68% 0.0934 228.40;
+  --ac: 100.00% 0.0000 0.00;
+  --n: 88.29% 0.0157 257.20;
+  --nc: 23.93% 0.0000 0.00;
+  --in: 91.83% 0.0552 312.77;
+  --inc: 24.13% 0.1267 303.04;
+  --su: 91.13% 0.0596 154.02;
+  --suc: 24.25% 0.0557 150.42;
+  --wa: 91.64% 0.0730 77.44;
+  --wac: 22.63% 0.0510 64.55;
+  --er: 92.21% 0.0301 22.79;
+  --erc: 25.39% 0.0794 27.61;
+  --lo-on-primary: 255 255 255;
+  --lo-primary-container: 211 227 253;
+  --lo-on-primary-container: 4 30 73;
+  --lo-secondary: 123 67 173;
+  --lo-on-secondary: 255 255 255;
+  --lo-secondary-container: 241 218 255;
+  --lo-on-secondary-container: 45 0 79;
+  --lo-tertiary: 0 102 134;
+  --lo-on-tertiary: 255 255 255;
+  --lo-tertiary-container: 194 231 255;
+  --lo-on-tertiary-container: 0 29 53;
+  --lo-background: 248 250 253;
+  --lo-on-background: 31 31 31;
+  --lo-surface: 248 250 253;
+  --lo-surface-low: 240 244 249;
+  --lo-surface-container: 233 238 246;
+  --lo-surface-high: 221 227 234;
+  --lo-surface-highest: 210 217 227;
+  --lo-on-surface: 31 31 31;
+  --lo-on-surface-variant: 68 71 70;
+  --lo-outline: 116 119 117;
+  --lo-outline-variant: 196 199 197;
+  --lo-success: 20 108 46;
+  --lo-on-success: 255 255 255;
+  --lo-success-container: 196 238 208;
+  --lo-on-success-container: 7 39 17;
+  --lo-warning: 140 80 0;
+  --lo-on-warning: 255 255 255;
+  --lo-warning-container: 255 222 173;
+  --lo-on-warning-container: 44 22 0;
+  --lo-error: 179 38 30;
+  --lo-on-error: 255 255 255;
+  --lo-error-container: 249 222 220;
+  --lo-on-error-container: 65 14 11;
+}
+html, body {
+  height: 100%;
+  margin: 0;
+  background: rgb(var(--lo-background));
+  color: rgb(var(--lo-on-background));
+}
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+}
+.scrollable {
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+
+/* Long placeholders end in an ellipsis instead of being cut (search boxes in narrow columns). */
+input::placeholder, textarea::placeholder { text-overflow: ellipsis; }
+input[type="search"], input[placeholder] { text-overflow: ellipsis; }
+
+/* Touch targets: the tools panel's tabs and pills reach 40 px on phones and touch screens. */
+@media (pointer: coarse), (max-width: 540px) {
+  .rp-tab { block-size: 2.5rem; min-inline-size: 2.5rem; }
+  #right-panel button.rounded-full, #right-panel [role="tab"] { min-height: 40px; }
+  #sidebar button.rounded-full { min-height: 36px; }
+  /* 44 px, what a finger needs: the close and refresh buttons of dialogs, the chat rows and the menu's search box. */
+  dialog .btn-square { min-inline-size: 44px; min-block-size: 44px; }
+  #sidebar .conv-row { min-block-size: 44px; }
+  #sidebar .input { min-block-size: 44px; }
+}

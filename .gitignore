@@ -1,0 +1,54 @@
+# Android / Gradle
+.gradle/
+build/
+app/build/
+local.properties
+*.apk
+*.aab
+*.ap_
+.idea/
+*.iml
+
+# macOS / Windows
+.DS_Store
+._*
+Thumbs.db
+
+# Python / Server
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+dist/
+server/build/
+.env
+state.json
+config.json
+*.log
+TODO.md
+*.jks
+*.keystore
+# Editor bundle dependencies
+node_modules/
+*.egg-info/
+
+# Cachés, copias de trabajo de agentes y datos de usuario de Xcode
+.ruff_cache/
+.mypy_cache/
+.kotlin/
+.claude/worktrees/
+xcuserdata/
+.loro.json
+
+# Todo lo interno del desarrollo (diario de sprints, capturas de pruebas, análisis) vive en interno/ y no se sube
+interno/
+
+# Agent skills: only the public one (loro-para-agentes) is published. The rest is the owner's way of working.
+.agents/skills/*
+!.agents/skills/loro-para-agentes/
+.claude/skills/*
+!.claude/skills/loro-para-agentes
+CLAUDE.md
+GEMINI.md
+AGENTS.override.md
+

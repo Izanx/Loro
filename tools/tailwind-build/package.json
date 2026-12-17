@@ -1,0 +1,15 @@
+{
+  "name": "loro-tailwind-build",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Genera server/loro_api/web/static/vendor/tailwind.css: el CSS de Tailwind de la web, estático, sin compilador en el navegador.",
+  "scripts": {
+    "build": "tailwindcss -c tailwind.config.js -i input.css -o ../../server/loro_api/web/static/vendor/tailwind.css --minify"
+  },
+  "devDependencies": {
+    "@tailwindcss/container-queries": "0.1.1",
+    "@tailwindcss/forms": "0.5.11",
+    "daisyui": "^4.12.24",
+    "tailwindcss": "3.4.17"
+  }
+}

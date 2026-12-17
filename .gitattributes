@@ -1,0 +1,5 @@
+# Translation lists only ever gain lines: when two changes add texts at the same time, keep both (C-43).
+server/loro_api/server_es.txt merge=union
+server/loro_api/errors_es.txt merge=union
+server/loro_api/web/static/i18n.js merge=union
+app/src/main/resources/loro_es.txt merge=union
