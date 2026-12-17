@@ -17,6 +17,7 @@ from uuid import UUID
 
 from .. import i18n, project_secrets
 from ..config import ServerConfig, env_value, get_default_data_dir
+from ..engine_paths import find_program
 from ..engines import (
     extract_send_files,
     generate_smart_title,
@@ -49,7 +50,7 @@ def resolve_codex_bin(cfg: ServerConfig) -> str | None:
 def detect_codex_bin() -> str | None:
     """Look for Codex in PATH and the usual install locations, ignoring the configured path."""
     return (
-        shutil.which("codex")
+        find_program("codex")
         or shutil.which("/opt/homebrew/bin/codex")
         or shutil.which("/usr/local/bin/codex")
         or shutil.which(str(Path.home() / ".local/bin/codex"))

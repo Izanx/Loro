@@ -17,6 +17,7 @@ from uuid import UUID
 
 from .. import i18n, project_secrets, subagents
 from ..config import ServerConfig, env_value, get_default_data_dir
+from ..engine_paths import find_program
 from ..engines import (
     extract_send_files,
     generate_smart_title,
@@ -178,7 +179,7 @@ def resolve_claude_bin(cfg: ServerConfig) -> str | None:
 def detect_claude_bin() -> str | None:
     """Look for Claude Code in PATH and the usual install locations, ignoring the configured path."""
     return (
-        shutil.which("claude")
+        find_program("claude")
         or shutil.which("/opt/homebrew/bin/claude")
         or shutil.which("/usr/local/bin/claude")
         or shutil.which(str(Path.home() / ".local/bin/claude"))

@@ -21,6 +21,7 @@ from typing import Any
 
 from .. import i18n, project_secrets, subagents
 from ..config import ServerConfig, env_value, get_default_data_dir
+from ..engine_paths import find_program
 from ..engine_processes import option_value
 from ..engines import (
     extract_send_files,
@@ -65,7 +66,7 @@ def resolve_opencode_bin(cfg: ServerConfig) -> str | None:
 def detect_opencode_bin() -> str | None:
     """Look for OpenCode in PATH and its usual install locations."""
     return (
-        shutil.which("opencode")
+        find_program("opencode")
         or shutil.which(str(Path.home() / ".opencode/bin/opencode"))
         or shutil.which("/opt/homebrew/bin/opencode")
         or shutil.which("/usr/local/bin/opencode")

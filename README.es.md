@@ -174,6 +174,30 @@ python server/main.py
 
 Abre `http://127.0.0.1:8765/setup` en ese ordenador y escanea el código QR con la app (o abre el cliente web).
 
+### Actualizar
+
+Vuelve a ejecutar la orden de instalación: actualiza Loro y conserva tus datos. También puedes hacerlo desde **Ajustes → Mantenimiento → Actualizaciones**, donde Loro avisa cuando hay una versión nueva publicada y la instala con un botón (y, si lo activas, él solo cuando el servidor esté libre: viene apagado). Solo se actualizan solas las instalaciones hechas con la orden.
+
+### Desinstalar
+
+El mismo instalador quita Loro (el programa, el comando, el arranque al iniciar sesión y el entorno). Tus datos se quedan, salvo que añadas `--purge`.
+
+```bash
+# macOS y Linux
+curl -fsSL https://raw.githubusercontent.com/Izanx/Loro/main/install.sh | sh -s -- --uninstall
+# y borrar también tus datos (te pide confirmar)
+curl -fsSL https://raw.githubusercontent.com/Izanx/Loro/main/install.sh | sh -s -- --uninstall --purge
+```
+
+```powershell
+# Windows (PowerShell)
+$env:LORO_ARGS = '--uninstall'; irm https://raw.githubusercontent.com/Izanx/Loro/main/install.ps1 | iex
+# y borrar también tus datos (te pide confirmar)
+$env:LORO_ARGS = '--uninstall --purge'; irm https://raw.githubusercontent.com/Izanx/Loro/main/install.ps1 | iex
+```
+
+En Windows, **cierra esa ventana de PowerShell antes de volver a instalar**: la variable `LORO_ARGS` se queda guardada en ella y volvería a desinstalar. Tus datos están en `~/Library/Application Support/Loro` (macOS), `~/.config/loro` (Linux) o `%APPDATA%\Loro` (Windows). Los agentes (Claude Code, Codex, Antigravity, OpenCode) son programas aparte y se quedan instalados.
+
 ### La app Android
 
 También hay un cliente web que funciona en cualquier navegador (y se instala como PWA desde el botón *Instalar app*), así que la app es opcional. Para Android, cuando haya una versión publicada, descarga el APK desde la página de [Releases](../../releases): mientras Loro esté en pre-lanzamiento, el APK es de pruebas y se instala a mano. O compílalo tú:

@@ -75,7 +75,11 @@ window.LoroUpdates = (() => {
       ${message ? `<p class="${ui.note(isError ? 'error' : undefined)} whitespace-pre-wrap">${esc(message)}</p>` : ''}
       <section class="${ui.card} flex flex-col gap-2">
         <h2 class="font-title text-[14px] font-semibold text-on-surface">Loro</h2>
-        ${row(`Servidor (${OS[server.platform] || server.platform})`, serverDetail)}
+        ${row(`Servidor (${OS[server.platform] || server.platform})`, serverDetail,
+          server.update_available && server.can_self_update ? `<button type="button" data-server-update class="${ui.primary}" ${busy ? 'disabled' : ''}>${LoroI18n.t('Update now')}</button>` : '')}
+        ${server.update_available && !server.can_self_update ? `<p class="${ui.note()}">${LoroI18n.t('This installation cannot update itself. To update, run the installer again: it keeps your data.')}</p>` : ''}
+        ${server.can_self_update ? `<label class="flex items-center gap-2 py-1 font-body text-[13px] text-on-surface"><input type="checkbox" data-auto-update class="checkbox checkbox-sm" ${server.auto_update ? 'checked' : ''}>
+          <span>${LoroI18n.t('Update by itself when the server is idle')}<span class="block text-[12px] text-on-surface-variant">${LoroI18n.t('Off by default. It downloads and installs the new version from the project repository and restarts the server.')}</span></span></label>` : ''}
         ${row(LoroI18n.t('Android app'), data.app.latest ? LoroI18n.t(`Latest published ${data.app.latest} (compare it on your phone)`) : LoroI18n.t('No published version'))}
         <p class="font-body text-[12px] text-on-surface-variant">${LoroI18n.t('To find new versions, the server reads the tags of the project\'s git repository.')}</p>
         ${data.repository_error ? `<p class="${ui.note('error')}">${esc(data.repository_error)}</p>` : ''}
@@ -125,6 +129,24 @@ window.LoroUpdates = (() => {
     }
   }
 
+  async function updateServer(view) {
+    const ok = await LoroDialog.confirm({ title: LoroI18n.t('Update Loro'),
+      message: LoroI18n.t('Version {} will be installed and the server will restart. You cannot start tasks meanwhile.').replace('{}', data.server.latest), ok: LoroI18n.t('Update') });
+    if (!ok) return;
+    busy = true;
+    draw(view, LoroI18n.t('Updating Loro…'));
+    try {
+      const result = await request('/updates/server', { method: 'POST' });
+      busy = false;
+      if (!result.ok) return draw(view, `${LoroI18n.t('The update failed.')}\n${result.output}`, true);
+      draw(view, LoroI18n.t('Updated. The server is restarting: the page reloads by itself.'));
+      setTimeout(() => location.reload(), 8000);
+    } catch (err) {
+      busy = false;
+      draw(view, err.message, true);
+    }
+  }
+
   function open() {
     const view = LoroDialog.panel({ title: LoroI18n.t('Updates'), icon: 'system_update', width: 640,
       subtitle: LoroI18n.t('Versions of Loro and the agents on the server.') });
@@ -133,11 +155,14 @@ window.LoroUpdates = (() => {
       if (event.target.matches?.('[data-help-details]')) rememberHelpOpen(event.target.open);
     }, true);
     view.dialog.addEventListener('click', (event) => {
+      if (event.target.closest('[data-server-update]')) return updateServer(view);
       const engine = event.target.closest('[data-engine]');
       if (engine) return updateEngine(view, engine.dataset.engine);
       const speech = event.target.closest('[data-speech]');
       if (speech) return updateSpeech(view, speech.dataset.speech);
       if (event.target.closest('[data-refresh]')) return load(view);
+      const auto = event.target.closest('[data-auto-update]');
+      if (auto) return load(view, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ auto_update: auto.checked }) });
       if (event.target.closest('[data-save]')) {
         const repository = view.body.querySelector('#up-repo').value.trim();
         return load(view, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ repository }) });

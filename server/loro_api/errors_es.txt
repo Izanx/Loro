@@ -220,3 +220,5 @@ Invalid reset time=>Hora de renovación no válida
 The version could not be checked. Try again later.=>No se pudo comprobar la versión. Inténtalo más tarde.
 That port belongs to a service that cannot be previewed.=>Ese puerto es de un servicio que no se puede previsualizar.
 The download is bigger than expected=>La descarga es más grande de lo esperado
+This installation cannot update itself: run the installer again.=>Esta instalación no puede actualizarse sola: ejecuta otra vez el instalador.
+Loro is up to date.=>Loro está actualizado.

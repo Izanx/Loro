@@ -12,7 +12,7 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
 
-from .. import __version__, engine_manifests, i18n
+from .. import __version__, engine_manifests, i18n, self_restart
 from ..context_options import clean_override, resolve
 from ..engine_setup import CATALOG, resolve_engine_bin
 from ..mcp_config import TOOL_TITLES, clamp_timeout, describe_project, project_root, write_recipes
@@ -23,7 +23,10 @@ from ..request_body import json_object
 from ..server_shared import SPEECH_LABELS, logger
 from ..setup_help import repository_help, step
 from ..updates import (
+    DEFAULT_REPOSITORY,
+    can_self_update,
     engine_status,
+    github_archive_url,
     installed_version,
     is_major_jump,
     is_newer,
@@ -31,6 +34,7 @@ from ..updates import (
     major_blocked,
     read_releases,
     run_engine_update,
+    run_server_update,
     valid_repository,
 )
 from .context import ServerContext
@@ -143,7 +147,41 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
         return await mcp_config_view()
 
     def update_repository() -> str:
-        return cfg_mgr.config.update_repository.strip()
+        return cfg_mgr.config.update_repository.strip() or DEFAULT_REPOSITORY
+
+    def queue_waiting() -> bool:
+        queue = getattr(app.state, "prompt_queue", None)
+        return bool(queue is not None and queue.store.items())
+
+    async def install_server_update() -> dict[str, Any]:
+        """Downloads the newest version into Loro's own environment and restarts. The caller has checked who asks."""
+        repository = update_repository()
+        releases, error, _ = await asyncio.to_thread(read_releases, repository)
+        latest, tag = releases.get("server", ""), releases.get("server_tag", "")
+        if not is_newer(latest, __version__):
+            raise HTTPException(status_code=409, detail=error or "Loro is up to date.")
+        url = github_archive_url(repository, tag)
+        if not can_self_update() or not url:
+            raise HTTPException(status_code=409, detail="This installation cannot update itself: run the installer again.")
+        if slots.busy() or queue_waiting():
+            raise HTTPException(status_code=409, detail="A task is running; update when it finishes.")
+        async with slots.maintenance:  # no agent turn may start while the code is being replaced
+            ok, output = await asyncio.to_thread(run_server_update, url)
+        if ok:
+            logger.info("Loro %s installed; restarting", latest)
+            asyncio.get_running_loop().call_later(1.5, lambda: self_restart.restart_process())
+        return {"ok": ok, "output": output, "version": latest, "restarting": ok}
+
+    async def auto_update_once() -> bool:
+        """The daily check of the automatic update: it only goes ahead when the server is idle."""
+        if not cfg_mgr.config.auto_update or not can_self_update() or slots.busy() or queue_waiting():
+            return False
+        try:
+            return bool((await install_server_update())["ok"])
+        except HTTPException:
+            return False  # up to date, or busy again: the next round tries again
+
+    app.state.auto_update_once = auto_update_once
 
     async def updates_view() -> dict[str, Any]:
         engines = await asyncio.gather(*(
@@ -163,6 +201,8 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
             "server": {
                 "version": __version__, "latest": releases.get("server", ""), "platform": platform.system(),
                 "update_available": is_newer(releases.get("server", ""), __version__),
+                "can_self_update": can_self_update() and bool(github_archive_url(repository, releases.get("server_tag", ""))),
+                "auto_update": cfg_mgr.config.auto_update,
             },
             "app": {"latest": releases.get("app", "")},
             "repository": repository,
@@ -181,11 +221,20 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
     @app.put("/updates")
     async def put_updates(request: Request) -> dict[str, Any]:
         body = await json_object(request)
-        repository = str(body.get("repository") or "").strip()
-        if repository and not valid_repository(repository):
-            raise HTTPException(status_code=400, detail="Use an https:// or git@server:path address.")
-        cfg_mgr.update({"update_repository": repository})
+        patch: dict[str, Any] = {}
+        if "repository" in body:
+            repository = str(body.get("repository") or "").strip()
+            if repository and not valid_repository(repository):
+                raise HTTPException(status_code=400, detail="Use an https:// or git@server:path address.")
+            patch["update_repository"] = "" if repository == DEFAULT_REPOSITORY else repository
+        if "auto_update" in body:
+            patch["auto_update"] = bool(body["auto_update"])
+        cfg_mgr.update(patch)
         return await updates_view()
+
+    @app.post("/updates/server")
+    async def update_server() -> dict[str, Any]:
+        return await install_server_update()
 
     @app.post("/updates/engines/{engine_id}")
     async def update_engine(engine_id: str) -> dict[str, Any]:

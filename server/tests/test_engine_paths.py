@@ -1,0 +1,71 @@
+"""An agent installed where the server's own PATH does not look is still found."""
+
+from __future__ import annotations
+
+import os
+import stat
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from loro_api import engine_paths
+
+
+class FindProgramTests(unittest.TestCase):
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+
+    def make(self, folder: Path, name: str) -> Path:
+        folder.mkdir(parents=True, exist_ok=True)
+        program = folder / name
+        program.write_text("#!/bin/sh\nexit 0\n")
+        program.chmod(program.stat().st_mode | stat.S_IEXEC)
+        return program
+
+    def test_a_program_outside_the_path_is_found_in_the_usual_folders(self) -> None:
+        program = self.make(self.root / "npm-global", "codex-x")
+        with mock.patch.dict(os.environ, {"PATH": "/usr/bin:/bin"}), \
+                mock.patch.object(engine_paths, "extra_dirs", return_value=[program.parent]):
+            self.assertEqual(engine_paths.find_program("codex-x"), str(program))
+
+    def test_a_program_on_the_path_wins(self) -> None:
+        on_path = self.make(self.root / "bin", "agy-x")
+        elsewhere = self.make(self.root / "other", "agy-x")
+        with mock.patch.dict(os.environ, {"PATH": str(on_path.parent)}), \
+                mock.patch.object(engine_paths, "extra_dirs", return_value=[elsewhere.parent]):
+            self.assertEqual(engine_paths.find_program("agy-x"), str(on_path))
+
+    def test_a_missing_program_is_none(self) -> None:
+        with mock.patch.dict(os.environ, {"PATH": "/usr/bin:/bin"}), mock.patch.object(engine_paths, "extra_dirs", return_value=[]):
+            self.assertIsNone(engine_paths.find_program("no-such-agent-xyz"))
+
+    def test_the_windows_folders_of_npm_and_winget_are_looked_at(self) -> None:
+        appdata, local = self.root / "AppData" / "Roaming", self.root / "AppData" / "Local"
+        (appdata / "npm").mkdir(parents=True)
+        (local / "Microsoft" / "WinGet" / "Links").mkdir(parents=True)
+        with mock.patch.object(engine_paths.platform, "system", return_value="Windows"), \
+                mock.patch.dict(os.environ, {"APPDATA": str(appdata), "LOCALAPPDATA": str(local)}), \
+                mock.patch.object(engine_paths, "_npm_global_dirs", return_value=[]), \
+                mock.patch.object(Path, "home", return_value=self.root):
+            folders = engine_paths.extra_dirs()
+        self.assertIn(appdata / "npm", folders)
+        self.assertIn(local / "Microsoft" / "WinGet" / "Links", folders)
+
+
+class InstallCommandTests(unittest.TestCase):
+    def test_each_system_gets_its_own_install_command(self) -> None:
+        from loro_api.engine_setup import catalog_entry
+        for system, codex, claude in (("Darwin", "brew install --cask codex", "curl -fsSL https://claude.ai/install.sh | bash"),
+                                      ("Windows", "npm install -g @openai/codex", "irm https://claude.ai/install.ps1 | iex"),
+                                      ("Linux", "npm install -g @openai/codex", "curl -fsSL https://claude.ai/install.sh | bash")):
+            with mock.patch("loro_api.engine_setup.platform.system", return_value=system):
+                self.assertEqual(catalog_entry("codex")["install"]["command"], codex, system)
+                self.assertEqual(catalog_entry("claude")["install"]["command"], claude, system)
+                self.assertNotIn("command_windows", catalog_entry("claude")["install"])
+
+
+if __name__ == "__main__":
+    unittest.main()

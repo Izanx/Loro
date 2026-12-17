@@ -56,4 +56,6 @@ Tell them, in this order:
   Python too old, no internet, or the port 8765 taken by another program) and run the installer again: it is safe to
   repeat.
 - Do not edit files inside the environment by hand, and do not run `sudo pip`.
-- To remove Loro: `sh install.sh --uninstall` (add `--purge` only if the user asks to delete their data too).
+- To remove Loro (add `--purge` only if the user asks to delete their data too):
+  - macOS and Linux: `curl -fsSL https://raw.githubusercontent.com/Izanx/Loro/main/install.sh | sh -s -- --uninstall`, or `sh install.sh --uninstall` from a copy of the repository.
+  - Windows: `$env:LORO_ARGS = '--uninstall'; irm https://raw.githubusercontent.com/Izanx/Loro/main/install.ps1 | iex`. Tell the user to open a new PowerShell window before installing again, because `LORO_ARGS` stays in the old one.

@@ -12,7 +12,7 @@ from loro_api.updates import (
 class UpdateTests(unittest.TestCase):
     def test_releases_come_from_prefixed_tags(self) -> None:
         listing = "a\trefs/tags/server-v2.1.0\nb\trefs/tags/server-v2.10.0^{}\nc\trefs/tags/app-v1.2.0\nd\trefs/tags/otra-v9.9\n"
-        self.assertEqual(releases_from_tags(listing), {"server": "2.10.0", "app": "1.2.0"})
+        self.assertEqual(releases_from_tags(listing), {"server": "2.10.0", "app": "1.2.0", "server_tag": "server-v2.10.0"})
 
     def test_version_comparison_is_numeric(self) -> None:
         self.assertTrue(is_newer("2.10.0", "2.9.9"))

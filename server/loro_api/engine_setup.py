@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import platform
 import re
 import shutil
 import tempfile
@@ -39,6 +40,7 @@ CATALOG: dict[str, dict[str, Any]] = {
         "install": {
             "explain": "Install the Antigravity command line (agy) with Google's installer: you do not need the Antigravity app. On Windows use: irm https://antigravity.google/cli/install.ps1 | iex. If you already have the app, it brings the agy command too; if Loro cannot find it, open the app once and run: agy install.",
             "command": "curl -fsSL https://antigravity.google/cli/install.sh | bash",
+            "command_windows": "irm https://antigravity.google/cli/install.ps1 | iex",
             "url": "https://antigravity.google/docs/cli/install",
         },
         "login": {
@@ -73,6 +75,8 @@ CATALOG: dict[str, dict[str, Any]] = {
         "install": {
             "explain": "Install it with Homebrew or npm (needs Node.js).",
             "command": "brew install --cask codex",
+            "command_windows": "npm install -g @openai/codex",
+            "command_linux": "npm install -g @openai/codex",
             "url": "https://github.com/openai/codex",
         },
         "login": {
@@ -110,6 +114,7 @@ CATALOG: dict[str, dict[str, Any]] = {
         "install": {
             "explain": "Install it with the official installer (no Node.js needed).",
             "command": "curl -fsSL https://claude.ai/install.sh | bash",
+            "command_windows": "irm https://claude.ai/install.ps1 | iex",
             "url": "https://code.claude.com/docs",
         },
         "login": {
@@ -147,6 +152,7 @@ CATALOG: dict[str, dict[str, Any]] = {
         "install": {
             "explain": "Install it with the official installer. Loro reuses your existing OpenCode and its settings.",
             "command": "curl -fsSL https://opencode.ai/install | bash",
+            "command_windows": "npm install -g opencode-ai",
             "url": "https://opencode.ai/docs",
         },
         "login": {
@@ -182,7 +188,15 @@ def _connector_bin(engine_id: str, cfg: ServerConfig | None) -> str | None:
 def catalog_entry(engine_id: str) -> dict[str, Any]:
     """The texts of an engine; a connector gets them from its manifest."""
     if engine_id in CATALOG:
-        return dict(i18n.localize(CATALOG[engine_id]))
+        entry = dict(i18n.localize(CATALOG[engine_id]))
+        install = dict(entry.get("install") or {})
+        system = {"Windows": "command_windows", "Linux": "command_linux"}.get(platform.system(), "")
+        if system and install.get(system):
+            install["command"] = install[system]  # the command of this computer's system, not the macOS one
+        for key in ("command_windows", "command_linux"):
+            install.pop(key, None)
+        entry["install"] = install
+        return entry
     manifest = engine_manifests.get(engine_id)
     return {
         "name": manifest.name, "vendor": manifest.vendor, "icon": manifest.icon, "summary": manifest.summary,

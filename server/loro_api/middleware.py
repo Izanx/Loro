@@ -549,7 +549,7 @@ class BearerAuthMiddleware:
             return
         # Where updates come from and which of Loro's tools exist are server settings too: a full phone must
         # not point the update check (`git ls-remote`, with the owner's ssh agent) at an address of its choosing.
-        if path in ("/updates", "/mcp/config") and method_is_write(scope) and dev_scope != "master" and not is_local:
+        if path in ("/updates", "/updates/server", "/mcp/config") and method_is_write(scope) and dev_scope != "master" and not is_local:
             await self._reject(scope, send_with_security_headers, 403, "Only the owner can change this setting")
             return
         if dev_scope == "readonly":

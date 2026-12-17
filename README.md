@@ -176,6 +176,30 @@ python server/main.py
 
 Open `http://127.0.0.1:8765/setup` on that computer, then scan the QR code with the app (or open the web client).
 
+### Update
+
+Run the install command again: it updates Loro and keeps your data. You can also do it from **Settings → Maintenance → Updates**, where Loro shows when a new version is published and installs it with one button (and, if you turn it on, by itself when the server is idle: it is off by default). Only installs made with the command can update themselves.
+
+### Uninstall
+
+The same installer removes Loro (the program, the command, the start at login and the environment). Your data stays unless you add `--purge`.
+
+```bash
+# macOS and Linux
+curl -fsSL https://raw.githubusercontent.com/Izanx/Loro/main/install.sh | sh -s -- --uninstall
+# also delete your data (asks you to confirm)
+curl -fsSL https://raw.githubusercontent.com/Izanx/Loro/main/install.sh | sh -s -- --uninstall --purge
+```
+
+```powershell
+# Windows (PowerShell)
+$env:LORO_ARGS = '--uninstall'; irm https://raw.githubusercontent.com/Izanx/Loro/main/install.ps1 | iex
+# also delete your data (asks you to confirm)
+$env:LORO_ARGS = '--uninstall --purge'; irm https://raw.githubusercontent.com/Izanx/Loro/main/install.ps1 | iex
+```
+
+On Windows, **close that PowerShell window before installing again**: the `LORO_ARGS` variable stays in it and would uninstall again. Your data lives in `~/Library/Application Support/Loro` (macOS), `~/.config/loro` (Linux) or `%APPDATA%\Loro` (Windows). The agents (Claude Code, Codex, Antigravity, OpenCode) are separate programs and stay installed.
+
 ### Get the Android app
 
 There is also a web client that works in any browser (and installs as a PWA from the *Install app* button), so the app is optional. For Android, once a version is published, download the APK from the [Releases page](../../releases): while Loro is in pre-release the APK is for testing and you install it by hand. Or build it yourself:

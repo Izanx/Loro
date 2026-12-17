@@ -288,13 +288,34 @@ También puedes abrir la dirección de Loro en el navegador del móvil e introdu
 
 #### 9.1 Actualizar Loro
 
-- **El servidor (macOS):** si lo instalaste con el comando, vuelve a ejecutarlo: actualiza sin tocar tus datos. Si usas Loro.app, sustitúyela en Aplicaciones por la nueva y ábrela otra vez.
+- **El servidor, si lo instalaste con el comando:** en **Ajustes → Mantenimiento → Actualizaciones** (en la web) Loro avisa cuando hay una versión nueva y ofrece el botón **Actualizar ahora**. Descarga la versión nueva del repositorio del proyecto (GitHub), la instala en su propio entorno y se reinicia solo; tus datos no se tocan. Solo lo puede pedir el dueño y no empieza si hay una tarea en marcha o mensajes en cola. Con la opción **Actualizar sola cuando el servidor esté libre** (apagada por defecto), Loro lo hace él mismo: mira si hay versión nueva unos minutos después de arrancar y luego cada seis horas, y solo actualiza cuando no hay nada en marcha. Si prefieres hacerlo a mano, vuelve a ejecutar la orden de instalación (apartado 4.1): actualiza igual y sin tocar tus datos.
+- **El servidor en macOS con Loro.app, o ejecutado desde el código fuente:** no se actualiza solo. Sustituye Loro.app en Aplicaciones por la nueva y ábrela otra vez, o actualiza el código con Git.
 - **Los agentes:** desde **Ajustes → Mantenimiento** puedes ver la versión instalada y la última de cada agente, y actualizarlo con un botón. Loro no actualiza un agente mientras hay una tarea en marcha: espera a que termine.
 - **La app Android:** instala el APK nuevo encima del anterior, igual que la primera vez; no se actualiza sola.
 
 Tus datos siguen en `~/Library/Application Support/Loro` al actualizar.
 
 #### 9.2 Desinstalar
+
+**Si lo instalaste con el comando** (apartado 4.1), el mismo instalador lo quita: el programa, el comando `loro`, el arranque al iniciar sesión y el entorno. Si Loro está abierto, lo cierra él.
+
+En macOS y Linux, en la Terminal:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Izanx/Loro/main/install.sh | sh -s -- --uninstall
+```
+
+En Windows, en PowerShell:
+
+```powershell
+$env:LORO_ARGS = '--uninstall'; irm https://raw.githubusercontent.com/Izanx/Loro/main/install.ps1 | iex
+```
+
+Tus datos se quedan. Para borrarlos también (configuración, conversaciones y claves de emparejamiento), añade `--purge`: `... | sh -s -- --uninstall --purge` en macOS y Linux, o `$env:LORO_ARGS = '--uninstall --purge'` en Windows. Te pide confirmar y **es irreversible**. Los datos están en `~/Library/Application Support/Loro` (macOS), `~/.config/loro` (Linux) o `%APPDATA%\Loro` (Windows).
+
+En Windows, **cierra esa ventana de PowerShell antes de volver a instalar**: la variable `LORO_ARGS` se queda guardada en ella y la orden de instalación volvería a desinstalar.
+
+**Si usas Loro.app en macOS:**
 
 1. Sal de Loro desde el menú del loro (**Salir**).
 2. Si Loro arranca solo al iniciar sesión, desactiva **Arranque automático** en el menú del loro antes de salir.
@@ -2805,7 +2826,7 @@ Aquí están las tareas de cuidado del servidor: versiones, espacio, copias de s
 
 Muestra las versiones de Loro, de los agentes instalados en el servidor y de los modelos de voz.
 
-- **Loro (servidor):** instalada, y si hay una versión nueva, el aviso **«Hay una versión nueva: actualiza para tenerla»**. Si la hay pero no está lista, dice «Hay una versión más nueva publicada», que llegará en una actualización de Loro.
+- **Loro (servidor):** instalada, con el botón **Actualizar ahora** y la casilla de actualización automática cuando la instalación puede actualizarse sola (ver 9.1), y si hay una versión nueva, el aviso **«Hay una versión nueva: actualiza para tenerla»**. Si la hay pero no está lista, dice «Hay una versión más nueva publicada», que llegará en una actualización de Loro.
 - **Agentes** (Claude Code, Codex, Antigravity, OpenCode): cada uno muestra **Instalado** o **No instalado**. Cuando hay una versión nueva aparece el botón **Actualizar**.
 - **Modelos de voz y dictado.**
 - **App de Android:** su versión.

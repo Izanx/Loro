@@ -11,6 +11,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import urllib.request
 from collections.abc import Callable
 from pathlib import Path
@@ -31,6 +32,9 @@ _PACKAGES = {
 # and as binaries, while its npm package stayed on 1.x: reading npm alone told people there was nothing new.
 _RELEASES = {"opencode": "anomalyco/opencode"}
 _REPO_URL = re.compile(r"^(https://|ssh://|git@[\w.\-]+:)[\w.\-~/:@%]+$")
+# Where the public project lives: the repository the server checks for new versions unless the owner gives another.
+DEFAULT_REPOSITORY = "https://github.com/Izanx/Loro.git"
+_GITHUB = re.compile(r"^https://github\.com/([\w.\-]+)/([\w.\-]+?)(?:\.git)?/?$")
 _BREW = ("/opt/homebrew/bin/brew", "/usr/local/bin/brew", "/home/linuxbrew/.linuxbrew/bin/brew")
 
 
@@ -78,12 +82,47 @@ def valid_repository(url: str) -> bool:
 
 
 def releases_from_tags(listing: str) -> dict[str, str]:
+    """The newest version of each kind from `git ls-remote --tags`. A server release is tagged `server-vX.Y.Z` or just
+    `vX.Y.Z`, an app release `app-vX.Y.Z`. `server_tag` is the tag of the newest server version (to download it)."""
     latest: dict[str, tuple[int, ...]] = {}
-    for kind, number in re.findall(r"refs/tags/(server|app)-v(\d+(?:\.\d+)+)(?:\^\{\})?$", listing, re.M):
+    tags: dict[str, str] = {}
+    for name, number in re.findall(r"refs/tags/((?:server-|app-)?v(\d+(?:\.\d+)+))(?:\^\{\})?$", listing, re.M):
+        kind = "app" if name.startswith("app-") else "server"
         parsed = tuple(int(p) for p in number.split("."))
         if parsed > latest.get(kind, ()):
             latest[kind] = parsed
-    return {kind: ".".join(str(p) for p in value) for kind, value in latest.items()}
+            tags[kind] = name
+    result = {kind: ".".join(str(p) for p in value) for kind, value in latest.items()}
+    if "server" in tags:
+        result["server_tag"] = tags["server"]
+    return result
+
+
+def github_archive_url(repository: str, tag: str) -> str:
+    """The zip of a tag in a GitHub repository, or "" for any other host: only GitHub is downloaded from by itself."""
+    found = _GITHUB.match(repository or "")
+    if not found or not re.fullmatch(r"[\w.\-]+", tag or ""):
+        return ""
+    return f"https://github.com/{found.group(1)}/{found.group(2)}/archive/refs/tags/{tag}.zip"
+
+
+def can_self_update() -> bool:
+    """True when Loro was installed with pip inside its own environment (what the installer makes): not a source
+    checkout, not the packaged app, not a system Python."""
+    if getattr(sys, "frozen", False) or sys.prefix == sys.base_prefix:
+        return False
+    return "site-packages" in Path(__file__).resolve().parts
+
+
+def run_server_update(archive_url: str, timeout: int = 900) -> tuple[bool, str]:
+    """`pip install --upgrade` of the new version into the environment Loro runs from. (ok, last lines of the output)."""
+    command = [sys.executable, "-m", "pip", "install", "--upgrade", "--disable-pip-version-check", archive_url]
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return False, str(exc)
+    tail = "\n".join((done.stdout + done.stderr).strip().splitlines()[-12:])
+    return done.returncode == 0, tail
 
 
 _GIT_ERRORS = {

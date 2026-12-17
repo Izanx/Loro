@@ -24,6 +24,7 @@ from pathlib import Path
 from . import __version__, i18n
 from .autostart import enable_autostart, is_autostart_enabled
 from .config import ConfigManager
+from .engine_paths import find_program
 from .launch import server_command
 
 AGENT_CLIS = (("claude", "Claude Code"), ("codex", "Codex"), ("opencode", "OpenCode"), ("agy", "Antigravity"))
@@ -223,7 +224,7 @@ def run_checks(port: int) -> list[Check]:
     checks.append(Check(bool(git), "git", "" if git else i18n.t(
         "Without git Loro cannot make working copies, show changes or apply patches."
     )))
-    found = [name for command, name in AGENT_CLIS if shutil.which(command)]
+    found = [name for command, name in AGENT_CLIS if find_program(command)]
     checks.append(Check(bool(found), i18n.t("Agent: {}", ", ".join(found)) if found else i18n.t("No agent found"),
                         "" if found else i18n.t("Install Claude Code, Codex, OpenCode or Antigravity and sign in.")))
     busy = port_is_open(port)

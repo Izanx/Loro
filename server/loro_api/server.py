@@ -326,6 +326,16 @@ def create_app(
                 except Exception:
                     logger.warning("The queue check failed", exc_info=True)
 
+        async def follow_auto_update() -> None:
+            # The owner turned it on: look for a new version a few minutes after the start and then every six hours.
+            await asyncio.sleep(300)
+            while True:
+                try:
+                    await app.state.auto_update_once()
+                except Exception:
+                    logger.warning("The automatic update check failed", exc_info=True)
+                await asyncio.sleep(6 * 3600)
+
         async def daily_log_prune() -> None:
             while True:
                 await asyncio.sleep(86400)
@@ -393,10 +403,12 @@ def create_app(
         schedule_watch = asyncio.create_task(follow_schedules())
         resource_watch = asyncio.create_task(watch_resources())
         queue_watch = asyncio.create_task(dispatch_queue())
+        update_watch = asyncio.create_task(follow_auto_update())
         try:
             yield
         finally:
             queue_watch.cancel()
+            update_watch.cancel()
             resource_watch.cancel()
             schedule_watch.cancel()
             terminal_watch.cancel()

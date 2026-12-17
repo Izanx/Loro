@@ -34,6 +34,10 @@ Loro ofrece a cada agente 24 herramientas `loro_*`. Las usa con tus permisos de 
 - Memorias, skills y equipos del orquestador que un agente propone quedan pendientes hasta que los apruebes. Las herramientas del orquestador solo las ve su agente principal, y las del equipo, sus ejecutores.
 - Puedes apagar cualquier herramienta para todos los agentes en Ajustes → MCP. Un servidor MCP de terceros se ejecuta con tus permisos: lee su análisis en «Descubrir» antes de instalarlo y revisa lo que pide.
 
+## Actualizaciones de Loro
+
+El botón **Actualizar ahora** (y la actualización automática, **apagada por defecto**) descarga la versión nueva del repositorio del proyecto en GitHub, la instala con `pip` en el entorno propio de Loro y reinicia el servidor. Eso significa ejecutar código que baja de ese repositorio: solo se usa una etiqueta de versión de la dirección configurada, por HTTPS y desde GitHub, y solo el dueño puede pedirlo. Si no te fías de recibir cambios sin revisarlos, deja la actualización automática apagada y actualiza a mano cuando hayas mirado qué cambia. No hay firma de las versiones: la confianza es la de la cuenta del repositorio.
+
 ## Datos en el ordenador
 
 - Las copias programadas van cifradas (AES-256-GCM). La clave es `backup.key`, en la carpeta de datos: protege las copias que saques de ahí, no frente a quien lea esa carpeta. Guárdala aparte para poder restaurar con `--restore-backup`.

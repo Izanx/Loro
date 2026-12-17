@@ -20,6 +20,7 @@ from dotenv import load_dotenv
 
 from . import engine_manifests, i18n, plugins
 from .context_options import clean_override
+from .engine_paths import find_program
 
 logger = logging.getLogger(__name__)
 
@@ -189,7 +190,7 @@ def get_default_data_dir() -> Path:
 
 
 def detect_agy_bin() -> str:
-    found = shutil.which("agy")
+    found = find_program("agy")
     if found:
         return found
 
@@ -421,6 +422,7 @@ class ServerConfig:
     context_defaults: dict[str, Any] = field(default_factory=dict)
     mcp_action_timeout: int = 240
     update_repository: str = ""
+    auto_update: bool = False  # install a new Loro version by itself when the server is idle (off: only tell the owner)
     onboarding_completed: bool = False
     tls_mode: str = "off"
     behind_proxy: bool = False  # a proxy or tunnel is in front: no request counts as coming from this computer
@@ -557,6 +559,7 @@ class ConfigManager:
             context_defaults=clean_override(raw.get("context_defaults")),
             mcp_action_timeout=int(raw.get("mcp_action_timeout") or 240),
             update_repository=str(raw.get("update_repository") or ""),
+            auto_update=bool(raw.get("auto_update", False)),
             onboarding_completed=bool(raw.get("onboarding_completed", False)),
             tls_mode=str(raw.get("tls_mode") or env_str("LORO_TLS_MODE") or "off").strip().lower(),
             behind_proxy=bool(raw.get("behind_proxy", env_str("LORO_BEHIND_PROXY") in {"1", "true", "yes"})),
@@ -621,6 +624,8 @@ class ConfigManager:
             c.mcp_action_timeout = int(patch["mcp_action_timeout"])
         if "update_repository" in patch:
             c.update_repository = str(patch["update_repository"]).strip()
+        if "auto_update" in patch:
+            c.auto_update = bool(patch["auto_update"])
         if "onboarding_completed" in patch:
             c.onboarding_completed = bool(patch["onboarding_completed"])
         if "tls_mode" in patch:
