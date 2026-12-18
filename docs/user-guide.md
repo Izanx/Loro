@@ -84,11 +84,13 @@ Loro usa los programas que tú ya usarías en la terminal. Instala los que quier
 
 **Claude Code**
 
-1. Instálalo en el ordenador donde corre Loro con el instalador oficial. En la Terminal:
+1. Instálalo en el ordenador donde corre Loro con el instalador oficial. En la Terminal de macOS o Linux:
 
    ```bash
    curl -fsSL https://claude.ai/install.sh | bash
    ```
+
+   En Windows, en PowerShell: `irm https://claude.ai/install.ps1 | iex`.
 
 2. Ejecuta `claude` una vez en la Terminal, con la misma cuenta de usuario que usará Loro, y sigue los pasos para iniciar sesión.
 
@@ -100,6 +102,8 @@ Loro usa los programas que tú ya usarías en la terminal. Instala los que quier
    brew install --cask codex
    ```
 
+   En Windows y Linux se instala con npm: `npm install -g @openai/codex`.
+
 2. Inicia sesión:
 
    ```bash
@@ -108,11 +112,13 @@ Loro usa los programas que tú ya usarías en la terminal. Instala los que quier
 
 **OpenCode**
 
-1. Instálalo con el instalador oficial:
+1. Instálalo con el instalador oficial. En la Terminal de macOS o Linux:
 
    ```bash
    curl -fsSL https://opencode.ai/install | bash
    ```
+
+   En Windows se instala con npm: `npm install -g opencode-ai`.
 
 2. Inicia sesión:
 
@@ -2680,7 +2686,7 @@ La voz tiene dos partes: cómo **te escucha** Loro (dictado) y cómo **te habla*
 
 **Voz local (modelos descargados).** Algunas voces funcionan sin internet porque se descargan en el ordenador:
 - **Dictado con Whisper.**
-- **Voz natural sin internet (Kokoro).**
+- **Voz natural sin internet (Kokoro).** La descarga incluye también la voz española **DaveFX** (unos 21 MB más), muy rápida; es la que se usa por defecto en español cuando está descargada.
 
 Cada una tiene **Descargar**, o **Quitar** si ya la tienes. Durante la descarga verás «Descargando…», y al terminar «Descargado». Si falla, «La descarga ha fallado». Si esta instalación no puede usar modelos de voz, aparece «Esta instalación no puede usar modelos de voz».
 

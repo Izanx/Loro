@@ -50,7 +50,7 @@ import java.util.Locale
 private enum class VoiceSource { Phone, Mac, Online }
 
 private const val MAC_VOICE_PREFIX = "local"
-private const val DEFAULT_MAC_VOICE = "local:ef_dora"
+private const val DEFAULT_MAC_VOICE = "local:davefx"
 private const val DEFAULT_ONLINE_VOICE = "es-ES-AlvaroNeural"
 
 private val ONLINE_VOICES = listOf(

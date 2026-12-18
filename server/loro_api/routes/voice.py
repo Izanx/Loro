@@ -52,7 +52,8 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
     async def tts_voices() -> dict[str, Any]:
         # Only the voices of the language in use: a voice of another one would read it with the wrong accent.
         local = [{"id": f"local:{key}", "name": f"{voice.name} · {i18n.t('on the Mac')}"}
-                 for key, voice in VOICES.items() if voice.language == i18n.language()]
+                 for key, voice in VOICES.items()
+                 if voice.language == i18n.language() and local_speech.voice_available(voice)]
         online = [v for v in ONLINE_VOICES if v["id"].split("-")[0] == i18n.language()]
         return {"voices": (local if local_speech.installed("voice") and local_speech.library_available() else []) + online}
 

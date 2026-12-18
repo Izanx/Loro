@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="color-scheme" content="dark" />
   <meta name="theme-color" content="#0E0F14" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Loro" />
@@ -534,9 +535,9 @@
         </div>
 
         <div class="flex items-center gap-1.5 md:gap-2 shrink-0">
-          <button type="button" id="right-panel-btn" onclick="toggleRightPanel()" aria-controls="right-panel" aria-expanded="false" aria-label="Project tools" title="Files, Git and terminal" class="btn btn-outline btn-square btn-sm shrink-0 gap-1.5 md:w-auto md:px-3">
+          <button type="button" id="right-panel-btn" onclick="toggleRightPanel()" aria-controls="right-panel" aria-expanded="false" aria-label="Project tools" title="Files, Git and terminal" class="btn btn-outline btn-square btn-sm shrink-0 gap-1.5 lg:w-auto lg:px-3">
             <span class="material-symbols-outlined text-[17px]" aria-hidden="true">code</span>
-            <span class="hidden md:inline">Tools</span>
+            <span class="hidden lg:inline">Tools</span>
           </button>
 
           <span class="toolbar-extra self-center w-px h-5 mx-0.5 bg-outline-variant/60" role="separator" aria-hidden="true"></span>
@@ -554,7 +555,7 @@
 
           <span class="toolbar-extra self-center w-px h-5 mx-0.5 bg-outline-variant/60" role="separator" aria-hidden="true"></span>
           <button type="button" id="orch-config-btn" data-orch-only onclick="openOrchestratorButton()" aria-label="Orchestrator Worktree" title="Orchestrator Worktree" class="btn btn-secondary btn-sm hidden relative gap-1.5 h-9">
-            <span class="lo-orch-icon text-[18px]" aria-hidden="true"></span><span class="hidden md:inline">Orchestrator</span>
+            <span class="lo-orch-icon text-[18px]" aria-hidden="true"></span><span class="hidden lg:inline">Orchestrator</span>
             <!-- Suggestions and proposed profiles to review: on this button, not on a second icon next to it. -->
             <span id="orch-config-badge" class="badge badge-primary badge-xs hidden absolute -top-1 -right-1 text-on-primary flex justify-center"></span>
           </button>
@@ -727,8 +728,8 @@
         <div id="composer-box" class="w-full chat-col rounded-2xl bg-surface-container border border-outline-variant px-4 md:px-5 pt-3.5 pb-3 flex flex-col gap-3 focus-within:border-primary/60 transition-colors">
           <input type="file" id="file-input" multiple accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.txt,.md,.markdown,.json,.jsonl,.yaml,.yml,.toml,.xml,.html,.htm,.css,.scss,.sql,.csv,.tsv,.log,.ini,.conf,.env,.properties,.gradle,.diff,.patch,.py,.kt,.kts,.java,.js,.jsx,.ts,.tsx,.sh,.bash,.zsh,.c,.h,.cpp,.hpp,.go,.rs,.swift,image/*,text/*,application/pdf,application/json" class="hidden" onchange="pickFiles(this.files); this.value='';" />
           <div id="composer-input-row" class="flex items-start">
-            <button type="button" id="slash-trigger-btn" onclick="toggleSlashTrigger()" aria-label="Quick commands /" title="Quick commands (/)" style="transition: width 220ms cubic-bezier(0.22,1,0.36,1), margin-right 220ms cubic-bezier(0.22,1,0.36,1), opacity 160ms ease, transform 200ms cubic-bezier(0.22,1,0.36,1);" class="btn btn-ghost btn-sm btn-square mt-0.5 mr-2 inline-flex items-center justify-center shrink-0 text-on-surface-variant overflow-hidden">/</button>
-            <textarea id="prompt-input" rows="2" placeholder="Ask Loro… (Enter sends, Shift+Enter new line)" aria-label="Ask Loro" class="w-full flex-1 bg-transparent border-0 p-0 resize-none font-body text-[14px] md:text-[15px] text-on-surface placeholder:text-on-surface-variant focus:ring-0 max-h-40"></textarea>
+            <button type="button" id="slash-trigger-btn" onclick="toggleSlashTrigger()" aria-label="Quick commands /" title="Quick commands (/)" style="transition: width 220ms cubic-bezier(0.22,1,0.36,1), margin-right 220ms cubic-bezier(0.22,1,0.36,1), opacity 160ms ease, transform 200ms cubic-bezier(0.22,1,0.36,1);" class="btn btn-ghost btn-sm btn-square -mt-1.5 mr-2 inline-flex items-center justify-center shrink-0 text-on-surface-variant overflow-hidden">/</button>
+            <textarea id="prompt-input" rows="2" style="field-sizing:content;min-height:2.7em" placeholder="Ask Loro… (Enter sends, Shift+Enter new line)" aria-label="Ask Loro" class="w-full flex-1 bg-transparent border-0 p-0 resize-none font-body text-[14px] md:text-[15px] text-on-surface placeholder:text-on-surface-variant focus:ring-0 max-h-40"></textarea>
           </div>
 
           <div class="composer-controls flex items-center justify-between gap-2">

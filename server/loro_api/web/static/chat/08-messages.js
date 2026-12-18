@@ -245,14 +245,14 @@
       const rendered = messages.map((m, idx) => {
         if (m.role === 'user') {
           const attsHtml = (m.atts && m.atts.length)
-            ? `<div class="flex flex-wrap gap-2 justify-end">${m.atts.map(a => {
+            ? `<div class="flex min-w-0 max-w-full flex-wrap gap-2 justify-end">${m.atts.map(a => {
                 if (isImageAtt(a)) {
                   const url = getAttUrl(a);
                   return `<button type="button" onclick="if(this.dataset.unavailable){return;} openImageLightbox(${jsArg(url)}, ${jsArg(a.filename || LoroI18n.t('Image'))})" aria-label="${esc(LoroI18n.t(`Enlarge ${a.filename || LoroI18n.t('Image')}`))}" class="btn btn-sm overflow-hidden">
                     <img src="${esc(url)}" alt="${esc(a.filename || LoroI18n.t('Attached image'))}" class="w-20 h-20 object-cover block" loading="lazy" data-att-img />
                   </button>`;
                 }
-                return `<span class="inline-flex items-center gap-1 rounded-md bg-surface-container border border-outline-variant px-2.5 py-1 font-code text-[11px] text-on-surface-variant"><span class="material-symbols-outlined text-[14px] text-primary" aria-hidden="true">description</span>${esc(a.filename)}</span>`;
+                return `<span class="inline-flex max-w-full min-w-0 items-center gap-1 rounded-md bg-surface-container border border-outline-variant px-2.5 py-1 font-code text-[11px] text-on-surface-variant"><span class="material-symbols-outlined text-[14px] text-primary shrink-0" aria-hidden="true">description</span><span class="truncate min-w-0">${esc(a.filename)}</span></span>`;
               }).join('')}</div>`
             : '';
           return `
@@ -934,7 +934,7 @@
       text = cut ? String(text).slice(0, STEP_OUTPUT_SHOWN) : text;
       const body = prose
         ? `<p class="step-block__prose">${esc(text)}</p>`
-        : `<pre class="font-code text-[11px] ${tone} bg-[#090A0E] rounded p-2 whitespace-pre-wrap break-all max-h-48 overflow-y-auto">${esc(text)}</pre>`;
+        : `<pre class="font-code text-[11px] ${tone} bg-surface-container-low border border-outline-variant rounded p-2 whitespace-pre-wrap break-all max-h-48 overflow-y-auto">${esc(text)}</pre>`;
       return `<div class="step-block${prose ? ' step-block--prose' : ''}"><div class="step-block__head"><span>${esc(label)}</span>
         <button type="button" class="btn btn-ghost btn-sm btn-square step-block__copy" onclick="copyPlain(messages[${msgIdx}].steps[${stepIdx}].${field})" aria-label="${esc(LoroI18n.t('Copy'))} ${esc(label)}" title="${esc(LoroI18n.t('Copy'))}">
           <span class="material-symbols-outlined" aria-hidden="true">content_copy</span></button></div>
@@ -972,7 +972,7 @@
           <span class="min-w-0 flex-1 truncate font-label text-[12px] text-on-surface-variant">${esc(s.label)}${s.note ? `<span class="opacity-70"> · ${esc(s.note)}</span>` : ''}</span>
           ${expandable ? `<span class="material-symbols-outlined text-[14px] text-on-surface-variant shrink-0 transition-transform ${open ? 'rotate-90' : ''}" aria-hidden="true">chevron_right</span>` : ''}`;
         const head = expandable
-          ? `<button type="button" onclick="toggleEventLine(${idx}, ${sIdx})" aria-expanded="${open}" class="btn btn-ghost btn-sm flex-1 flex items-center gap-2 text-left justify-start" title="${esc(s.label)}">${line}</button>`
+          ? `<button type="button" onclick="toggleEventLine(${idx}, ${sIdx})" aria-expanded="${open}" class="btn btn-ghost btn-sm min-w-0 flex-1 flex items-center gap-2 text-left justify-start" title="${esc(s.label)}">${line}</button>`
           : `<div class="min-w-0 flex-1 flex items-center gap-2 px-1.5 py-1" title="${esc(s.label)}">${line}</div>`;
         const chip = s.delegationId
           ? `<button type="button" class="btn btn-sm shrink-0 inline-flex items-center gap-1 text-primary" data-chat-delegation="${esc(s.delegationId)}" aria-label="${esc(LoroI18n.t('View task'))}" title="${esc(LoroI18n.t('View task'))}"><span class="material-symbols-outlined text-[13px]" aria-hidden="true">assignment</span><span class="hidden sm:inline">${esc(LoroI18n.t('View task'))}</span></button>`
@@ -985,7 +985,7 @@
               <button type="button" class="btn btn-ghost btn-sm text-primary" data-chat-diff="${esc(path)}">Diff</button>
             </div>`).join('')}
           </div>` : '';
-        return `<div><div class="flex items-center gap-1">${head}${chip}</div>${body}</div>`;
+        return `<div class="min-w-0"><div class="flex min-w-0 items-center gap-1">${head}${chip}</div>${body}</div>`;
       }).join('')}</div>`;
     }
 

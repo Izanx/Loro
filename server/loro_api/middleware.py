@@ -516,7 +516,8 @@ class BearerAuthMiddleware:
             if self._too_many_overall(ip, now):
                 await self._reject(scope, send_with_security_headers, 429, "Too many failed authentication attempts")
                 return
-            self._record_failure(ip, now)
+            if token:  # a request with no key at all (a browser tab with no session) guesses nothing: it must not lock the owner out
+                self._record_failure(ip, now)
             await self._reject(scope, send_with_security_headers, 401, "Unauthorized")
             return
 

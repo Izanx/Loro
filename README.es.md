@@ -14,7 +14,7 @@ mientras corren en tu propio ordenador, con tus proyectos y tus cuentas.
 <p><a href="README.md">English</a> | <b>Español</b></p>
 
 [![CI](https://github.com/Izanx/Loro/actions/workflows/ci.yml/badge.svg)](https://github.com/Izanx/Loro/actions/workflows/ci.yml)
-![Versión](https://img.shields.io/badge/versi%C3%B3n-0.8.1%20pre--lanzamiento-orange)
+![Versión](https://img.shields.io/badge/versi%C3%B3n-0.8.2%20pre--lanzamiento-orange)
 ![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue)
 ![Android](https://img.shields.io/badge/Android-Jetpack%20Compose-3ddc84)
 ![Web](https://img.shields.io/badge/web-PWA-5a67d8)
@@ -221,7 +221,7 @@ El selector de modelos usa el catálogo que da Codex. Si el catálogo no está d
 
 #### Claude Code
 
-Instala Claude Code en el servidor (`curl -fsSL https://claude.ai/install.sh | bash`) y ejecuta `claude` una vez (con la cuenta que ejecuta Loro) para iniciar sesión. Reinicia el puente y elige **Claude Code** en **Motor del servidor**. Si Loro no encuentra el ejecutable, indica su ruta absoluta en **Ajustes → Motores**, o define `LORO_CLAUDE_BIN`.
+Instala Claude Code en el servidor (`curl -fsSL https://claude.ai/install.sh | bash`; en Windows, en PowerShell: `irm https://claude.ai/install.ps1 | iex`) y ejecuta `claude` una vez (con la cuenta que ejecuta Loro) para iniciar sesión. Reinicia el puente y elige **Claude Code** en **Motor del servidor**. Si Loro no encuentra el ejecutable, indica su ruta absoluta en **Ajustes → Motores**, o define `LORO_CLAUDE_BIN`.
 
 La lista de conversaciones incluye las sesiones locales de Claude Code (también las empezadas en la terminal), y cada una se reanuda en la carpeta de su proyecto original. Los modelos son los alias `opus`, `sonnet`, `haiku` y `fable`, cada uno con un nivel de esfuerzo opcional. El selector de modo del chat corresponde a los modos de permiso de Claude Code: **Plan** → `plan` (solo lectura), **Accept Edits** → `acceptEdits` (edita archivos; los comandos de shell no aprobados de antemano se deniegan) y **Auto** → `auto` (Claude Code aprueba por sí mismo las acciones seguras). Con el modo seguro activado, Claude Code arranca con `--permission-prompt-tool stdio` y pregunta antes de cada acción; solo es de solo lectura si el chat está en **Plan** o el turno no tiene a quién preguntar. El grupo de permisos **¿Cuánta libertad le das al agente?** en **Ajustes → Motores** (Editar archivos / Automático / Sin restricciones, o `LORO_CLAUDE_PERMISSION_MODE`), puesto en **Sin restricciones** (`bypassPermissions`), hace que **Auto** corra sin ninguna comprobación de permisos; ese ajuste es también el valor por defecto cuando un cliente no envía modo.
 
@@ -231,7 +231,7 @@ Instala solo la línea de comandos, sin la app (`curl -fsSL https://antigravity.
 
 #### OpenCode
 
-Instala OpenCode en el servidor (`curl -fsSL https://opencode.ai/install | bash`) y ejecuta `opencode auth login` (o `opencode providers login`) con la cuenta que ejecuta Loro. Reinicia el puente y elige **OpenCode** en **Motor del servidor**. Si Loro no encuentra el ejecutable, indica su ruta absoluta en **Ajustes → Motores**, o define `LORO_OPENCODE_BIN`.
+Instala OpenCode en el servidor (`curl -fsSL https://opencode.ai/install | bash`; en Windows: `npm install -g opencode-ai`) y ejecuta `opencode auth login` (o `opencode providers login`) con la cuenta que ejecuta Loro. Reinicia el puente y elige **OpenCode** en **Motor del servidor**. Si Loro no encuentra el ejecutable, indica su ruta absoluta en **Ajustes → Motores**, o define `LORO_OPENCODE_BIN`.
 
 Las sesiones de OpenCode se leen directamente de su base de datos local, también las empezadas en la terminal o en otro cliente de OpenCode. Loro reanuda cada conversación en la carpeta de su proyecto original. El modo seguro y **Plan** usan el agente `plan` de OpenCode (solo lectura); **Auto** usa el agente `build` con `--auto`. El selector de modelos lista los que da `opencode models`. Las aprobaciones interactivas y el diff o la reversión no están disponibles en este adaptador.
 

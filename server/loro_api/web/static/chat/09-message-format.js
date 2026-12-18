@@ -308,7 +308,7 @@
       const modes = [
         { id: 'auto', label: 'Auto', desc: LoroI18n.t('Runs directly'), icon: 'bolt' },
         { id: 'plan', label: 'Plan', desc: LoroI18n.t('Plans only'), icon: 'checklist' },
-        { id: 'accept-edits', label: 'Accept Edits', desc: LoroI18n.t('Asks OK per file'), icon: 'verified' },
+        { id: 'accept-edits', label: LoroI18n.t('Accept Edits'), desc: LoroI18n.t('Asks OK per file'), icon: 'verified' },
       ].filter(md => activeEngine !== 'opencode' || md.id !== 'accept-edits');
       const modeGroup = document.getElementById('modal-mode-group');
       modeGroup.style.gridTemplateColumns = `repeat(${modes.length}, minmax(0, 1fr))`;

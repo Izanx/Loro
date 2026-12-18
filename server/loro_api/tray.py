@@ -18,6 +18,7 @@ from . import i18n
 from .autostart import disable_autostart, enable_autostart, is_autostart_enabled
 from .config import ConfigManager
 from .devices import create_local_ticket
+from .launch import GRACEFUL_SHUTDOWN_SECONDS
 from .server import create_app
 from .tls import fallback_host, listen_host, resolve_tls_materials
 
@@ -197,6 +198,9 @@ class TrayController:
                 "port": cfg.port,
                 "log_level": "info",
                 "access_log": False,
+                # Open WebSockets and streams would keep the old thread alive for ever on Windows and the restart
+                # would be aborted: after this many seconds uvicorn cancels what is still open.
+                "timeout_graceful_shutdown": GRACEFUL_SHUTDOWN_SECONDS,
             }
             if certfile and keyfile:
                 uv_kwargs["ssl_certfile"] = certfile

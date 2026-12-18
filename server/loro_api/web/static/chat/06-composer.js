@@ -188,16 +188,18 @@
       el.innerHTML = pendingAttachments.map((a, i) => {
         if (a.previewUrl) {
           return `
-            <div class="relative shrink-0 pt-1 pr-1">
-              <button type="button" onclick="openImageLightbox(${jsArg(a.previewUrl)}, ${jsArg(a.filename)})" aria-label="${esc(LoroI18n.t(`Enlarge ${a.filename}`))}" class="btn btn-outline btn-sm block overflow-hidden">
-                <img src="${a.previewUrl}" alt="${esc(a.filename)}" class="w-14 h-14 object-cover block" />
+            <div class="flex shrink-0 items-start gap-1 pt-1">
+              <button type="button" onclick="openImageLightbox(${jsArg(a.previewUrl)}, ${jsArg(a.filename)})" aria-label="${esc(LoroI18n.t(`Enlarge ${a.filename}`))}" class="btn btn-outline btn-sm block h-auto overflow-hidden p-0">
+                <img src="${a.previewUrl}" alt="${esc(a.filename)}" class="w-20 h-20 object-cover block" />
               </button>
-              <button type="button" onclick="editAttachment(${i})" aria-label="${esc(LoroI18n.t('Edit image'))}" title="${esc(LoroI18n.t('Edit image'))}" class="btn btn-sm btn-square absolute bottom-0 right-0 text-on-surface flex items-center justify-center">
+              <span class="flex flex-col gap-1">
+              <button type="button" onclick="editAttachment(${i})" aria-label="${esc(LoroI18n.t('Edit image'))}" title="${esc(LoroI18n.t('Edit image'))}" class="btn btn-sm btn-square text-on-surface flex items-center justify-center">
                 <span class="material-symbols-outlined text-[13px]" aria-hidden="true">draw</span>
               </button>
-              <button type="button" onclick="removeAttachment(${i})" aria-label="${esc(LoroI18n.t(`Remove ${a.filename}`))}" class="btn btn-sm btn-square absolute top-0 right-0 text-on-surface flex items-center justify-center">
+              <button type="button" onclick="removeAttachment(${i})" aria-label="${esc(LoroI18n.t(`Remove ${a.filename}`))}" class="btn btn-sm btn-square text-on-surface flex items-center justify-center">
                 <span class="material-symbols-outlined text-[13px]" aria-hidden="true">close</span>
               </button>
+              </span>
             </div>`;
         }
         return `

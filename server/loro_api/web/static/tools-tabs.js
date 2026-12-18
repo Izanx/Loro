@@ -22,7 +22,7 @@ window.LoroToolsTabs = (() => {
     const conversation = conversationsList.find((c) => c.id === activeConversationId);
     const engine = enginesList.find((e) => e.id === activeEngine);
     const gauge = gauges.get(activeConversationId);
-    const modes = { auto: 'Auto', 'accept-edits': 'Accept Edits', plan: 'Plan' };
+    const modes = { auto: 'Auto', 'accept-edits': LoroI18n.t('Accept Edits'), plan: 'Plan' };
     const full = !!gauge && (gauge.percent >= 70 || gauge.tokens >= 200000);
     const canCompact = ['agy', 'claude'].includes(activeEngine);
     const meter = gauge

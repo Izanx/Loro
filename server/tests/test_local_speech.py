@@ -67,9 +67,9 @@ class VoiceTests(unittest.TestCase):
         self.assertTrue(keep.exists())
 
     def test_every_spanish_and_english_voice_is_listed_once(self) -> None:
-        numbers = [voice.speaker for voice in local_speech.VOICES.values()]
+        numbers = [voice.speaker for voice in local_speech.VOICES.values() if voice.model == "kokoro"]
         self.assertEqual(len(numbers), len(set(numbers)))
-        self.assertEqual(sum(v.language == "es" for v in local_speech.VOICES.values()), 3)
+        self.assertEqual(sum(v.language == "es" for v in local_speech.VOICES.values()), 4)
         self.assertEqual(sum(v.language == "en" for v in local_speech.VOICES.values()), 28)
         self.assertEqual(local_speech.VOICES["em_alex"].name, "Álex (ES)")
         self.assertEqual(local_speech.VOICES["bf_emma"].accent, "en-gb")
@@ -77,6 +77,61 @@ class VoiceTests(unittest.TestCase):
     def test_every_voice_has_a_language_with_a_default(self) -> None:
         for language, key in local_speech.DEFAULT_VOICE.items():
             self.assertEqual(local_speech.VOICES[key].language, language)
+
+
+class PiperVoiceTests(unittest.TestCase):
+    """DaveFX is a Piper voice that comes with the voice model as an extra: nothing breaks without it."""
+
+    def _speech(self, *folders: str) -> tuple[local_speech.LocalSpeech, tempfile.TemporaryDirectory]:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        for name in folders:
+            (Path(tmp.name) / name).mkdir()
+        return local_speech.LocalSpeech(Path(tmp.name)), tmp
+
+    def test_the_main_model_alone_is_installed_and_offers_the_extra_as_an_update(self) -> None:
+        speech, _ = self._speech(local_speech._KOKORO.folder)
+        self.assertTrue(speech.installed("voice"))
+        self.assertFalse(speech.complete("voice"))
+        self.assertTrue(speech.outdated("voice"))
+        self.assertFalse(speech.voice_available(local_speech.VOICES["davefx"]))
+        self.assertTrue(speech.voice_available(local_speech.VOICES["ef_dora"]))
+
+    def test_the_status_tells_clients_when_an_extra_is_missing_so_they_can_offer_the_update(self) -> None:
+        speech, _ = self._speech(local_speech._KOKORO.folder)
+        with mock.patch.object(local_speech, "library_available", return_value=True):
+            voice = speech.status()["models"]["voice"]
+        self.assertTrue(voice["installed"])
+        self.assertFalse(voice["complete"])
+
+    def test_with_the_extra_everything_is_complete_and_it_is_not_forgotten_at_start(self) -> None:
+        speech, tmp = self._speech(local_speech._KOKORO.folder, local_speech._PIPER_DAVEFX.folder)
+        self.assertTrue(speech.complete("voice"))
+        self.assertFalse(speech.outdated("voice"))
+        self.assertTrue(speech.voice_available(local_speech.VOICES["davefx"]))
+        local_speech.LocalSpeech(Path(tmp.name))  # starting again keeps the folder of a voice that is offered
+        self.assertTrue((Path(tmp.name) / local_speech._PIPER_DAVEFX.folder).is_dir())
+
+    def test_without_the_extra_the_default_spanish_voice_falls_back_to_the_main_model(self) -> None:
+        speech, _ = self._speech(local_speech._KOKORO.folder)
+        said: list[int] = []
+        model = mock.Mock()
+        model.generate.side_effect = lambda text, sid, speed: (
+            said.append(sid), mock.Mock(samples=[0.1], sample_rate=16000))[1]
+        with (mock.patch.object(local_speech, "library_available", return_value=True),
+              mock.patch.object(speech, "_load_voice", return_value=model) as load):
+            speech.speak("Hola", "es")
+        self.assertEqual(said, [local_speech.VOICES["ef_dora"].speaker])
+        self.assertEqual(load.call_args.args[0].model, "kokoro")
+
+    def test_with_the_extra_the_default_spanish_voice_is_the_piper_one(self) -> None:
+        speech, _ = self._speech(local_speech._KOKORO.folder, local_speech._PIPER_DAVEFX.folder)
+        model = mock.Mock()
+        model.generate.return_value = mock.Mock(samples=[0.1], sample_rate=22050)
+        with (mock.patch.object(local_speech, "library_available", return_value=True),
+              mock.patch.object(speech, "_load_voice", return_value=model) as load):
+            speech.speak("Hola", "es")
+        self.assertEqual(load.call_args.args[0].model, "piper-davefx")
 
 
 class ModelIdleTests(unittest.TestCase):
@@ -92,8 +147,8 @@ class ModelIdleTests(unittest.TestCase):
             recognizer.create_stream.return_value.result.text = "hello"
             wav = local_speech.write_wav([0.1] * 100, 16000)
 
-            def load_voice(accent):
-                speech._voices[accent] = voice
+            def load_voice(chosen):
+                speech._voices[chosen.accent] = voice
                 return voice
 
             def load_recognizer(language):

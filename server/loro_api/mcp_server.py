@@ -393,6 +393,21 @@ def handle(message: dict[str, Any], grant: dict[str, Any]) -> dict[str, Any] | N
     return {"jsonrpc": "2.0", "id": msg_id, "result": result}
 
 
+def _utf8(stream: Any, **options: Any) -> Any:
+    """`stream` as UTF-8 text whatever the system default is (Windows gives cp1252: a «→» in a reply would kill the
+    process and the engine would see «Connection closed», though the server had done the work)."""
+    import io
+
+    try:
+        stream.reconfigure(encoding="utf-8", errors="replace", **options)
+        return stream
+    except (AttributeError, ValueError, OSError):
+        buffer = getattr(stream, "buffer", None)
+        if buffer is None:
+            return stream
+        return io.TextIOWrapper(buffer, encoding="utf-8", errors="replace", **options)
+
+
 def _stdio() -> tuple[Any, Any]:
     """stdin/stdout as UTF-8 text, also in windowed builds (PyInstaller console=False on Windows
     sets sys.stdin/sys.stdout to None even when the engine connected pipes to fds 0 and 1)."""
@@ -401,7 +416,8 @@ def _stdio() -> tuple[Any, Any]:
 
     stdin = sys.stdin if sys.stdin is not None else io.TextIOWrapper(os.fdopen(0, "rb"), encoding="utf-8")
     stdout = sys.stdout if sys.stdout is not None else io.TextIOWrapper(os.fdopen(1, "wb"), encoding="utf-8")
-    return stdin, stdout
+    # `\n` and not `\r\n` on Windows: one JSON message per line.
+    return _utf8(stdin), _utf8(stdout, newline="\n")
 
 
 def serve(grant_path: str) -> int:
@@ -421,7 +437,12 @@ def serve(grant_path: str) -> int:
         except ValueError:
             reply: dict[str, Any] | None = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": i18n.t("Invalid JSON")}}
         else:
-            reply = handle(message, grant) if isinstance(message, dict) else None
+            try:
+                reply = handle(message, grant) if isinstance(message, dict) else None
+            except Exception as exc:  # one failing call must not end the bridge: the engine would lose every tool
+                msg_id = message.get("id") if isinstance(message, dict) else None
+                reply = {"jsonrpc": "2.0", "id": msg_id, "error": {"code": -32603, "message": f"{type(exc).__name__}: {exc}"}} \
+                    if msg_id is not None else None
         if reply is not None:
             stdout.write(json.dumps(reply, ensure_ascii=False) + "\n")
             stdout.flush()

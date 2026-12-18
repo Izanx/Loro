@@ -385,6 +385,9 @@
       bar.classList.remove('hidden');
       bar.classList.add('flex');
       bar.classList.toggle('flex-wrap', Boolean(waiting || asking));
+      // A question with long options must not take the whole screen: the bar scrolls inside a bounded height.
+      bar.style.maxHeight = asking ? '40dvh' : '';
+      bar.style.overflowY = asking ? 'auto' : '';
       if (waiting) {
         bar.innerHTML = `<span class="material-symbols-outlined text-[18px] text-warning shrink-0" aria-hidden="true">shield</span>
           <span class="min-w-0 flex-1">${permissionAskerLine(waiting, m.permissionQueue)}<span class="block font-label text-[13px] font-semibold text-on-surface">${esc(waiting.title || LoroI18n.t('Confirm action'))}</span>
@@ -398,14 +401,14 @@
         const together = asking.length > 1 || asking.some(q => q.is_multi_select);
         const picks = questionPicks.get(m) || {};
         bar.innerHTML = asking.map((q, qi) => `<div class="flex w-full flex-col gap-1.5" role="group" aria-label="${esc(q.question)}">
-            <span class="inline-flex items-center gap-2 font-label text-[13px] font-semibold text-on-surface"><span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">help</span>${esc(q.question)}${q.is_multi_select ? `<span class="font-normal text-on-surface-variant">· ${esc(LoroI18n.t('choose one or more'))}</span>` : ''}</span>
+            <span class="inline-flex items-center gap-2 font-label text-[13px] font-semibold text-on-surface"><span class="material-symbols-outlined shrink-0 text-[18px] text-primary" aria-hidden="true">help</span>${esc(q.question)}${q.is_multi_select ? `<span class="font-normal text-on-surface-variant">· ${esc(LoroI18n.t('choose one or more'))}</span>` : ''}</span>
             <span class="flex flex-wrap gap-1.5">${(q.options || []).map((opt, oi) => {
               const on = (picks[qi] || []).includes(opt);
               const click = together ? `pickQuestionOption(${qi}, ${oi})` : `sendQuickReply(${jsArg(opt)})`;
               // C-44: the option the agent recommends carries a mark (and says so to screen readers).
               const best = q.recommended && q.recommended === opt
                 ? `<span class="inline-flex items-center gap-0.5 font-label text-[11px] font-semibold text-primary"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">star</span>${esc(LoroI18n.t('Recommended'))}</span>` : '';
-              return `<button type="button" onclick="${click}" ${together ? `aria-pressed="${on}"` : ''} ${best ? 'data-recommended="true"' : ''} class="btn btn-sm gap-1.5 ${on ? 'btn-secondary' : best ? 'btn-outline btn-primary' : 'btn-outline'}"><span>${on ? '✓ ' : ''}${esc(opt)}</span>${best}</button>`;
+              return `<button type="button" onclick="${click}" ${together ? `aria-pressed="${on}"` : ''} ${best ? 'data-recommended="true"' : ''} class="btn btn-sm h-auto min-h-8 max-w-full gap-1.5 whitespace-normal text-left ${on ? 'btn-secondary' : best ? 'btn-outline btn-primary' : 'btn-outline'}"><span class="min-w-0 break-words">${on ? '✓ ' : ''}${esc(opt)}</span>${best}</button>`;
             }).join('')}${q.allow_free_text ? `<button type="button" onclick="replyToQuestion(${qi})" data-write-answer class="btn btn-outline btn-sm inline-flex items-center gap-1 text-on-surface-variant"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">edit</span><span>${esc(LoroI18n.t('Write your answer'))}</span></button>` : ''}</span></div>`).join('')
           + (together ? `<span class="flex w-full justify-end"><button type="button" onclick="sendQuestionAnswers()" ${Object.values(picks).some(list => list.length) ? '' : 'disabled'} class="btn btn-sm btn-primary">${esc(LoroI18n.t('Send answers'))}</button></span>` : '');
       }

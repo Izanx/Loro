@@ -9,6 +9,7 @@ from typing import Any
 
 import uvicorn
 
+from loro_api import i18n
 from loro_api.autostart import (
     disable_autostart,
     enable_autostart,
@@ -23,14 +24,41 @@ from loro_api.config import (
 )
 from loro_api.db_backup import decrypt_backup
 from loro_api.devices import create_local_ticket
+from loro_api.launch import (
+    GRACEFUL_SHUTDOWN_SECONDS,
+    ensure_std_streams,
+    relaunch_detached,
+    should_detach,
+)
 from loro_api.server import create_app
 from loro_api.tls import listen_host, resolve_tls_materials
+
+
+def silence_proactor_resets() -> None:
+    """On Windows a client that closes its connection makes asyncio's Proactor transport log a harmless
+    `ConnectionResetError: [WinError 10054]` traceback each time (hundreds a day), hiding the real errors."""
+    from asyncio import proactor_events
+
+    transport: Any = proactor_events._ProactorBasePipeTransport
+    original = transport._call_connection_lost
+    if getattr(original, "_loro_quiet", False):
+        return
+
+    def quiet(self: Any, exc: BaseException | None) -> None:
+        try:
+            original(self, exc)
+        except ConnectionResetError:
+            pass
+
+    quiet._loro_quiet = True  # type: ignore[attr-defined]
+    transport._call_connection_lost = quiet
 
 
 def _configure_event_loop() -> None:
     """Use ProactorEventLoop on Windows so asyncio.create_subprocess_exec works."""
     if platform.system() == "Windows" and hasattr(asyncio, "WindowsProactorEventLoopPolicy"):
         asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
+        silence_proactor_resets()
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -42,6 +70,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--headless",
         action="store_true",
         help="Run HTTP/WebSocket server without system tray icon (recommended for Linux servers / systemd).",
+    )
+    parser.add_argument(
+        "--foreground",
+        action="store_true",
+        help="Windows: stay in this console (by default `loro` goes on in the background when you close it).",
     )
     parser.add_argument("--host", type=str, default=None, help="Override bind host (default from config).")
     parser.add_argument("--port", type=int, default=None, help="Override bind port (default from config).")
@@ -82,8 +115,16 @@ def main(argv: list[str] | None = None) -> int:
         from loro_api.setup_wizard import run as run_setup
 
         return run_setup(args_in[1:])
+    ensure_std_streams()
     _configure_event_loop()
     args = parse_args(argv)
+    console = bool(sys.stdout is not None and sys.stdout.isatty())
+    one_shot = bool(args.install_autostart or args.uninstall_autostart or args.print_token or args.restore_backup)
+    if should_detach(platform=sys.platform, frozen=bool(getattr(sys, "frozen", False)), headless=args.headless,
+                     foreground=args.foreground or one_shot, console=console, forced_foreground=bool(env_value("LORO_FOREGROUND"))
+                     ) and relaunch_detached(args_in):
+        print(i18n.t("Loro keeps running in the background. Look for its icon in the system tray, next to the clock."))
+        return 0
 
     if args.data_dir is None and not env_value("LORO_DATA_DIR"):
         # compat, brand rename (VoxNode → Loro): move the old data folder before anything reads it.
@@ -156,6 +197,7 @@ def main(argv: list[str] | None = None) -> int:
             port=cfg.port,
             log_level="info",
             access_log=False,
+            timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_SECONDS,  # open WebSockets must not stop the server from stopping
         )
         if certfile and keyfile:
             run_kwargs["ssl_certfile"] = certfile

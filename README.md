@@ -14,7 +14,7 @@ while they run on your own computer, with your projects and your accounts.
 <p><b>English</b> | <a href="README.es.md">Español</a></p>
 
 [![CI](https://github.com/Izanx/Loro/actions/workflows/ci.yml/badge.svg)](https://github.com/Izanx/Loro/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-0.8.1%20pre--release-orange)
+![Version](https://img.shields.io/badge/version-0.8.2%20pre--release-orange)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 ![Android](https://img.shields.io/badge/Android-Jetpack%20Compose-3ddc84)
 ![Web](https://img.shields.io/badge/web-PWA-5a67d8)
@@ -233,7 +233,7 @@ can edit the project within the Codex sandbox, without asking.
 
 #### Claude Code
 
-Install Claude Code on the server (`curl -fsSL https://claude.ai/install.sh | bash`) and run `claude` once (as the account that runs Loro) to sign in.
+Install Claude Code on the server (`curl -fsSL https://claude.ai/install.sh | bash`; on Windows, in PowerShell: `irm https://claude.ai/install.ps1 | iex`) and run `claude` once (as the account that runs Loro) to sign in.
 Restart the bridge and choose **Claude Code** under **Server engine**. If Loro cannot find the
 executable, set its absolute path under **Settings → Engines**, or set `LORO_CLAUDE_BIN`.
 
@@ -254,7 +254,7 @@ Install just the command line, no app needed (`curl -fsSL https://antigravity.go
 
 #### OpenCode
 
-Install OpenCode on the server (`curl -fsSL https://opencode.ai/install | bash`) and run `opencode auth login` (or `opencode providers login`) as the
+Install OpenCode on the server (`curl -fsSL https://opencode.ai/install | bash`; on Windows: `npm install -g opencode-ai`) and run `opencode auth login` (or `opencode providers login`) as the
 account that runs Loro. Restart the bridge and choose **OpenCode** under **Server engine**.
 If Loro cannot find the executable, set its absolute path under **Settings → Engines**,
 or set `LORO_OPENCODE_BIN`.

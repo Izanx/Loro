@@ -42,6 +42,7 @@ El instalador de Loro excluye la librería y los modelos de voz local. Cuando el
 - **eSpeak NG (GPL-3).** Es el fonetizador que incluye sherpa-onnx. Se obtiene aparte con la descarga de la voz local, fuera del instalador de Loro. [Código fuente de la revisión fijada por sherpa-onnx 1.13.8](https://github.com/csukuangfj/espeak-ng/tree/ed530aa113046142eb5115cf2fc9157854d0ffe1), [licencia](https://github.com/csukuangfj/espeak-ng/blob/ed530aa113046142eb5115cf2fc9157854d0ffe1/COPYING).
 - **Whisper (MIT).** Loro descarga la variante Turbo convertida a ONNX para el dictado local. [Código y licencia](https://github.com/openai/whisper), [modelos ASR de sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models).
 - **Kokoro 82M (Apache-2.0).** Loro descarga la variante multilingüe cuantizada a INT8 para la voz local. [Modelo y licencia](https://huggingface.co/hexgrad/Kokoro-82M), [modelos TTS de sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models).
+- **Voz Piper «davefx», español de España (CC0).** Se descarga junto a Kokoro como voz española adicional, en su variante INT8 convertida para sherpa-onnx. Los datos con los que se entrenó son de dominio público (CC0). [Ficha de la voz](https://huggingface.co/rhasspy/piper-voices/tree/main/es/es_ES/davefx/medium), [datos de entrenamiento](https://github.com/OHF-Voice/voice-datasets).
 
 ## Marcas
 

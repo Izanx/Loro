@@ -72,7 +72,7 @@ const LoroSchedules = (() => {
           } },
         { name: 'model', type: 'select', label: LoroI18n.t('Model'), value: start.model || '', options: modelOptions(firstModels, start.model || '') },
         { name: 'effort', type: 'select', label: LoroI18n.t('Effort'), value: start.effort || '', options: efforts },
-        { name: 'mode', type: 'select', label: LoroI18n.t('Mode'), value: start.mode || 'auto', options: [['auto', 'Auto'], ['accept-edits', 'Accept Edits'], ['plan', 'Plan']] },
+        { name: 'mode', type: 'select', label: LoroI18n.t('Mode'), value: start.mode || 'auto', options: [['auto', 'Auto'], ['accept-edits', LoroI18n.t('Accept Edits')], ['plan', 'Plan']] },
         { name: 'kind', type: 'select', label: LoroI18n.t('When'), value: start.kind, options: [['once', LoroI18n.t('Once')], ['daily', LoroI18n.t('Every day')], ['weekly', LoroI18n.t('Every week')], ['hours', LoroI18n.t('Every few hours')]] },
         { name: 'time', inputType: 'time', label: LoroI18n.t('Time (daily or weekly)'), value: start.time || '09:00' },
         { name: 'weekday', type: 'select', label: LoroI18n.t('Day (weekly)'), value: String(start.weekday || 0), options: DAYS.map((day, index) => [String(index), LoroI18n.t(day)]) },

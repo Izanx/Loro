@@ -28,3 +28,6 @@ select.select { padding-top: 0; padding-bottom: 0; }
 /* daisyUI paints a hovered toggle with currentColor, which wipes the colour of a checked one (pale track in light, dark in dark). */
 .toggle-primary:checked:hover,
 .toggle-primary[aria-checked=true]:hover { background-color: oklch(var(--p)); }
+
+/* The subtitle of a dialog takes up to three lines on a phone instead of ending in «…» after a few words. */
+.lo-dialog-subtitle:not(.hidden) { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }

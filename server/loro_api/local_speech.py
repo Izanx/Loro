@@ -57,10 +57,12 @@ class Archive:
     size: int
     sha256: str
     replaces: tuple[str, ...] = ()  # folders of older versions: they are removed once this one is in place
+    optional: bool = False  # an extra: the model works without it, and it is downloaded with the rest
 
 
-def _archive(release: str, folder: str, size: int, sha256: str, replaces: tuple[str, ...] = ()) -> Archive:
-    return Archive(folder, f"{_RELEASES}/{release}/{folder}.tar.bz2", size, sha256, replaces)
+def _archive(release: str, folder: str, size: int, sha256: str, replaces: tuple[str, ...] = (),
+             optional: bool = False) -> Archive:
+    return Archive(folder, f"{_RELEASES}/{release}/{folder}.tar.bz2", size, sha256, replaces, optional)
 
 
 _VERSIONED = re.compile(r"^(.*-v)(\d+)_(\d+)$")
@@ -77,6 +79,10 @@ def newer_names(folder: str) -> list[str]:
 
 _KOKORO = _archive("tts-models", "kokoro-int8-multi-lang-v1_0", 132353410,
                    "72c347230107ef8a31098ec4d468a605244beef5f1ed00db97efa13518800653")
+# Piper voice «davefx» (Spain, medium quality), int8. Its training data is CC0, see THIRD_PARTY_NOTICES.md.
+_PIPER_DAVEFX = _archive("tts-models", "vits-piper-es_ES-davefx-medium-int8", 21171632,
+                         "8bb8ac1cefb727caec9bd9c6c3185c673c8b42c53bd29bb25d5a7715dac37125", optional=True)
+_PIPER_FILES = {"piper-davefx": (_PIPER_DAVEFX, "es_ES-davefx-medium.onnx")}
 
 
 @dataclass(frozen=True)
@@ -86,6 +92,7 @@ class Voice:
     speaker: int
     accent: str  # what espeak is told: "es", "en-us" or "en-gb"
     name: str
+    model: str = "kokoro"  # "kokoro", or the key of a Piper voice in _PIPER_FILES
 
     @property
     def language(self) -> str:
@@ -104,6 +111,7 @@ def _voices(accent: str, label: str, speakers: dict[str, int]) -> dict[str, Voic
 
 # Kokoro v1.0 numbers its speakers; the order is fixed by the model (its metadata lists the same names).
 VOICES = {
+    "davefx": Voice(0, "es", "DaveFX (ES)", "piper-davefx"),  # the first one: the nicest and the fastest
     **_voices("es", "ES", {"ef_dora": 28, "em_alex": 29, "em_santa": 53}),
     **_voices("en-us", "US", {
         "af_alloy": 0, "af_aoede": 1, "af_bella": 2, "af_heart": 3, "af_jessica": 4, "af_kore": 5, "af_nicole": 6,
@@ -113,12 +121,13 @@ VOICES = {
         "bf_alice": 20, "bf_emma": 21, "bf_isabella": 22, "bf_lily": 23,
         "bm_daniel": 24, "bm_fable": 25, "bm_george": 26, "bm_lewis": 27}),
 }
-DEFAULT_VOICE = {"es": "ef_dora", "en": "af_heart"}
+DEFAULT_VOICE = {"es": "davefx", "en": "af_heart"}
+FALLBACK_VOICE = {"es": "ef_dora", "en": "af_heart"}  # when the default one is an extra that is not downloaded
 
 MODELS: dict[str, tuple[Archive, ...]] = {
     "dictation": (_archive("asr-models", "sherpa-onnx-whisper-turbo", 563790207,
                            "b11acbbcd660b44a8e0df33724feb5aaa709cf65668f2823d59f656312544f22"),),
-    "voice": (_KOKORO,),
+    "voice": (_KOKORO, _PIPER_DAVEFX),
 }
 
 
@@ -225,7 +234,7 @@ class LocalSpeech:
         self._open_wheel = opener or (lambda url: wheel_opener.open(url, timeout=60))
         self._probe = opener or (lambda url: urllib.request.urlopen(url, timeout=8))
         self._newer: tuple[float, dict[str, str]] | None = None
-        self._said: OrderedDict[tuple[str, int, float, float], bytes] = OrderedDict()
+        self._said: OrderedDict[tuple[str, str, int, float, float], bytes] = OrderedDict()
         self._lock = threading.Lock()  # the models are not made for two callers at once
         self._library_lock = threading.Lock()  # voice and dictation share one library installation
         self._library_download: dict[str, Any] = {}
@@ -237,14 +246,26 @@ class LocalSpeech:
         self._forget_old_voices()
 
     def _forget_old_voices(self) -> None:
-        """The first voices (Piper) were replaced by Kokoro: their files are of no use any more."""
+        """The first voices (Piper, other than the ones offered now) were replaced by Kokoro: their files are of no use."""
+        current = {archive.folder for archives in MODELS.values() for archive in archives}
         for old in self.folder.glob("vits-piper-*") if self.folder.is_dir() else ():
-            shutil.rmtree(old, ignore_errors=True)
+            if old.name not in current:
+                shutil.rmtree(old, ignore_errors=True)
 
     # ----- Models -----
 
     def installed(self, name: str) -> bool:
+        return all((self.folder / archive.folder).is_dir() for archive in MODELS[name] if not archive.optional)
+
+    def complete(self, name: str) -> bool:
+        """Installed, extras included."""
         return all((self.folder / archive.folder).is_dir() for archive in MODELS[name])
+
+    def voice_available(self, voice: Voice) -> bool:
+        """Whether a voice can be used now: those of the main model, or a Piper voice whose folder is there."""
+        if voice.model == "kokoro":
+            return True
+        return (self.folder / _PIPER_FILES[voice.model][0].folder).is_dir()
 
     def library_available(self) -> bool:
         if library_available():
@@ -288,6 +309,7 @@ class LocalSpeech:
             download = self._downloads.get(name, {})
             models[name] = {
                 "installed": ready and self.installed(name),
+                "complete": ready and self.complete(name),  # false when an extra that came later is missing
                 "size": sum(archive.size for archive in archives),
                 "downloading": bool(download.get("running")),
                 "received": int(download.get("received", 0)),
@@ -299,7 +321,7 @@ class LocalSpeech:
     def outdated(self, name: str) -> bool:
         """An older version is on disk and the current one is not: downloading it is an update."""
         if self.installed(name):
-            return False
+            return not self.complete(name)  # an extra voice that came after the model: downloading it is an update
         return any((self.folder / old).is_dir() for archive in MODELS[name] for old in archive.replaces)
 
     def newer_published(self, now: float | None = None) -> dict[str, str]:
@@ -309,7 +331,7 @@ class LocalSpeech:
             return self._newer[1]
         found: dict[str, str] = {}
         for name, archives in MODELS.items():
-            archive = archives[-1]
+            archive = [item for item in archives if not item.optional][-1]  # an extra has no versions to look for
             for candidate in newer_names(archive.folder):
                 try:
                     with self._probe(archive.url.replace(archive.folder, candidate)):
@@ -329,7 +351,7 @@ class LocalSpeech:
         """Downloads in the background; False when it is already there or on its way."""
         with self._lock:
             if (self._downloads.get(name, {}).get("running")
-                    or (self.installed(name) and self.library_available())):
+                    or (self.complete(name) and self.library_available())):
                 return False
             self._downloads[name] = {"running": True, "received": 0, "error": ""}
         threading.Thread(target=copy_context().run, args=(self.download, name), daemon=True).start()
@@ -476,14 +498,17 @@ class LocalSpeech:
         chosen = VOICES.get(voice)
         if chosen is None or chosen.language != language:
             chosen = VOICES[DEFAULT_VOICE[language]]
+        if not self.voice_available(chosen):  # an extra voice that is not downloaded: the main model's one
+            chosen = VOICES[FALLBACK_VOICE[language]]
         with self._lock:
             pitch = max(_PITCH_RANGE[0], min(_PITCH_RANGE[1], pitch))
-            key = (text, chosen.speaker, round(speed, 2), round(pitch, 2))
+            key = (text, chosen.model, chosen.speaker, round(speed, 2), round(pitch, 2))
             if (heard := self._said.get(key)) is not None:
                 self._last_voice = time.monotonic()
                 self._said.move_to_end(key)
                 return heard
-            model = self._voices.get(chosen.accent) or self._load_voice(chosen.accent)
+            slot = chosen.accent if chosen.model == "kokoro" else chosen.model
+            model = self._voices.get(slot) or self._load_voice(chosen)
             # A higher voice is the same recording played faster: it is asked slower so the duration stays the same.
             audio = model.generate(text, sid=chosen.speaker, speed=max(0.4, min(2.5, speed / pitch)))
             self._last_voice = time.monotonic()
@@ -520,9 +545,19 @@ class LocalSpeech:
         except Exception:  # a failed warm-up only means the first dictation is slower
             logger.warning("Could not warm up the dictation model", exc_info=True)
 
-    def _load_voice(self, accent: str) -> Any:
+    def _load_voice(self, voice: Voice) -> Any:
         import sherpa_onnx
 
+        if voice.model != "kokoro":
+            archive, onnx = _PIPER_FILES[voice.model]
+            base = self.folder / archive.folder
+            piper = sherpa_onnx.OfflineTtsConfig(model=sherpa_onnx.OfflineTtsModelConfig(
+                vits=sherpa_onnx.OfflineTtsVitsModelConfig(
+                    model=str(base / onnx), tokens=str(base / "tokens.txt"), data_dir=str(base / "espeak-ng-data")),
+                num_threads=_THREADS))
+            self._voices[voice.model] = sherpa_onnx.OfflineTts(piper)
+            return self._voices[voice.model]
+        accent = voice.accent
         base = self.folder / _KOKORO.folder
         config = sherpa_onnx.OfflineTtsConfig(model=sherpa_onnx.OfflineTtsModelConfig(
             kokoro=sherpa_onnx.OfflineTtsKokoroModelConfig(

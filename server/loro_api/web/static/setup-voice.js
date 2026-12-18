@@ -58,7 +58,7 @@
     $('pref-voice-source').addEventListener('change', (event) => {
       const wantMac = event.target.value === 'mac';
       const first = voiceList.find((item) => isMacVoice(item.id) === wantMac);
-      localStorage.setItem('loro_tts_voice', first ? first.id : (wantMac ? 'local:ef_dora' : 'es-ES-AlvaroNeural'));
+      localStorage.setItem('loro_tts_voice', first ? first.id : (wantMac ? 'local:davefx' : 'es-ES-AlvaroNeural'));
       fillVoices();
     });
 
@@ -73,19 +73,22 @@
         $('speech-dictation').textContent = error.message;
         return;
       }
-      const names = { dictation: LoroI18n.t('Dictation with Whisper'), voice: LoroI18n.t('Natural voice without internet (Kokoro)') };
+      const names = { dictation: LoroI18n.t('Dictation with Whisper'), voice: LoroI18n.t('Natural voice without internet (Kokoro and DaveFX)') };
       const target = { dictation: 'speech-dictation', voice: 'speech-voice' };
       const button = 'btn btn-sm shrink-0';
       for (const [id, model] of Object.entries(status.models)) {
         const size = `${Math.round(model.size / 1e6)} MB`;
+        const missingExtra = model.installed && model.complete === false;  // a voice that came after the model
         const detail = model.downloading ? `${LoroI18n.t('Downloading…')} ${Math.min(99, Math.round(model.received / model.size * 100))} %`
+          : missingExtra ? LoroI18n.t('A new voice is available: update to get it.')
           : model.installed ? `${LoroI18n.t('Downloaded')} · ${size}`
             : model.error ? `${LoroI18n.t('The download failed')}: ${model.error}` : size;
+        const update = missingExtra ? `<button type="button" data-speech="${id}" data-method="POST" class="${button} btn-primary">${esc(LoroI18n.t('Update'))}</button>` : '';
         const action = model.downloading ? ''
-          : `<button type="button" data-speech="${id}" data-method="${model.installed ? 'DELETE' : 'POST'}" class="${button}">${esc(LoroI18n.t(model.installed ? 'Remove' : 'Download'))}</button>`;
+          : `${update}<button type="button" data-speech="${id}" data-method="${model.installed ? 'DELETE' : 'POST'}" class="${button}">${esc(LoroI18n.t(model.installed ? 'Remove' : 'Download'))}</button>`;
         $(target[id]).innerHTML = !status.available
           ? `<span class="text-[13px] text-on-surface-variant">${esc(LoroI18n.t('This installation cannot run speech models'))}</span>`
-          : `<div class="flex items-center justify-between gap-3"><span><span class="block text-[14px] text-on-surface">${esc(names[id] || id)}</span><span class="block text-[12px] text-on-surface-variant">${esc(detail)}</span></span>${action}</div>`;
+          : `<div class="flex flex-wrap items-center justify-between gap-3"><span class="min-w-0 flex-1 basis-48"><span class="block text-[14px] text-on-surface">${esc(names[id] || id)}</span><span class="block text-[12px] text-on-surface-variant">${esc(detail)}</span></span><span class="flex gap-2">${action}</span></div>`;
       }
       if (!Object.values(status.models).some((model) => model.downloading)) refreshVoices();
       if (Object.values(status.models).some((model) => model.downloading)) speechTimer = setTimeout(loadSpeechModels, 2000);

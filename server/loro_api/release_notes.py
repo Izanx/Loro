@@ -8,6 +8,27 @@ from . import i18n
 
 NOTES: list[dict[str, Any]] = [
     {
+        "id": "2026-12-18",
+        "es": [
+            "Windows: Loro arranca solo al iniciar sesión, y `loro` escrito en una consola sigue funcionando al cerrarla.",
+            "Windows: las herramientas de Loro dejan de cortarse («Connection closed») con caracteres como → o ≤, y el reinicio desde la bandeja ya no se queda a medias.",
+            "Windows: las copias de trabajo pueden compartir `node_modules` con el proyecto sin permisos de administrador.",
+            "Una conversación hecha en una copia que ya no existe sigue en el proyecto en vez de dar error.",
+            "Las órdenes para instalar Claude, Codex, OpenCode y Antigravity en Windows salen en los manuales.",
+            "Voz española natural y sin internet (DaveFX, de Piper) como extra de la voz local; si falta un extra, Loro lo avisa y ofrece actualizar.",
+            "La web en el móvil se ve mejor: herramientas en tema claro, adjuntos largos, preguntas del orquestador y bienvenida.",
+        ],
+        "en": [
+            "Windows: Loro starts by itself when you log in, and `loro` typed in a console keeps running when you close it.",
+            "Windows: Loro's tools no longer drop («Connection closed») on characters like → or ≤, and restarting from the tray no longer stops halfway.",
+            "Windows: working copies can share `node_modules` with the project without administrator rights.",
+            "A conversation made in a copy that no longer exists goes on in the project instead of failing.",
+            "The commands to install Claude, Codex, OpenCode and Antigravity on Windows are in the manuals.",
+            "A natural Spanish voice that works without internet (DaveFX, from Piper) as an extra of the local voice; if an extra is missing, Loro says so and offers to update.",
+            "The web on a phone looks better: tools in the light theme, long attachments, the orchestrator's questions and the welcome screen.",
+        ],
+    },
+    {
         "id": "2026-12-09c",
         "es": [
             "Live espera unos segundos antes de enviar, para cancelar o corregir lo que ha entendido.",

@@ -4,6 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#0E0F14" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Loro" />
+  <link rel="manifest" href="/manifest.webmanifest" />
   <title>Welcome to Loro</title>
   <link rel="icon" type="image/svg+xml" href="/static/loro-cabeza.svg" />
   <link rel="icon" type="image/png" href="/icon-192.png" />
@@ -16,6 +22,8 @@
   <link href="/static/dialog.css" rel="stylesheet" />
   <script>if ((localStorage.getItem('loro_theme') || 'dark') === 'light') document.documentElement.classList.add('light');</script>
   <style>
+    /* Eight steps on a phone: the daisyUI minimum of 4rem per step would push the last ones off the screen. */
+    #progress .step { min-width: 0; }
     .step-enter { animation: stepIn .25s ease-out; }
     @keyframes stepIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   </style>
@@ -29,7 +37,7 @@
 </head>
 <body class="bg-background text-on-background font-body antialiased">
   <div class="min-h-screen flex flex-col">
-    <header class="sticky top-0 z-20 border-b border-outline-variant/60 bg-surface-container-low/95 backdrop-blur">
+    <header style="padding-top: env(safe-area-inset-top)" class="sticky top-0 z-20 border-b border-outline-variant/60 bg-surface-container-low/95 backdrop-blur">
       <div class="max-w-3xl mx-auto px-4 md:px-6 py-3 flex items-center justify-between gap-3">
         <div class="flex items-center gap-2.5 min-w-0">
           <span class="grid place-items-center w-9 h-9 rounded-full bg-primary-container text-on-primary-container"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">graphic_eq</span></span>
@@ -38,7 +46,7 @@
             <p id="step-caption" class="font-label text-[12px] text-on-surface-variant truncate">Paso 1</p>
           </div>
         </div>
-        <a href="/setup" class="font-label text-[12.5px] text-on-surface-variant hover:text-on-surface">Skip to settings</a>
+        <a href="/setup" class="font-label text-[12.5px] text-on-surface-variant hover:text-on-surface shrink-0 whitespace-nowrap">Skip to settings</a>
       </div>
       <div class="max-w-3xl mx-auto px-4 md:px-6 pb-3">
         <ol id="progress" class="steps w-full" aria-label="Progress"></ol>
@@ -96,16 +104,16 @@
       <h1 class="font-headline text-[26px] md:text-[30px] leading-tight text-on-surface">${text}</h1>
       <p class="max-w-xl text-[15px] leading-relaxed text-on-surface-variant">${intro}</p></div>`;
     const tip = (icon, text) => `<div class="alert flex gap-3 p-3.5 text-left">
-      <span class="material-symbols-outlined text-[20px] text-tertiary" aria-hidden="true">${icon}</span>
+      <span class="material-symbols-outlined shrink-0 text-[20px] text-tertiary" aria-hidden="true">${icon}</span>
       <p class="text-[13.5px] leading-relaxed text-on-surface-variant">${text}</p></div>`;
     const choice = (name, value, icon, head, text, selected, badge = '') => `<label class="card card-bordered bg-base-100 flex-row gap-3.5 cursor-pointer p-4 transition-colors ${selected ? '!border-primary !bg-surface-container' : 'hover:bg-surface-container'}">
       <input type="radio" name="${name}" value="${value}" ${selected ? 'checked' : ''} class="radio radio-sm mt-1 shrink-0" />
-      <span class="material-symbols-outlined text-[26px] text-primary" aria-hidden="true">${icon}</span>
+      <span class="material-symbols-outlined shrink-0 text-[26px] text-primary" aria-hidden="true">${icon}</span>
       <span class="min-w-0"><span class="flex flex-wrap items-center gap-2 font-title text-[15px] font-semibold text-on-surface">${head}${badge}</span>
       <span class="mt-1 block text-[13.5px] leading-relaxed text-on-surface-variant">${text}</span></span></label>`;
     const statusRow = (ok, label, explain, actions) => `<div class="card card-bordered bg-base-100 ${ok ? '' : '!border-warning/50'} p-4 flex flex-col gap-3">
       <div class="flex items-start gap-3">
-        <span class="material-symbols-outlined text-[24px] ${ok ? 'text-success' : ok === null ? 'text-on-surface-variant' : 'text-warning'}" aria-hidden="true">${ok ? 'check_circle' : ok === null ? 'help' : 'error'}</span>
+        <span class="material-symbols-outlined shrink-0 text-[24px] ${ok ? 'text-success' : ok === null ? 'text-on-surface-variant' : 'text-warning'}" aria-hidden="true">${ok ? 'check_circle' : ok === null ? 'help' : 'error'}</span>
         <div><p class="font-title text-[15px] font-semibold text-on-surface">${label}</p><p class="mt-1 text-[13.5px] leading-relaxed text-on-surface-variant">${explain}</p></div>
       </div>${actions ? `<div class="flex flex-wrap gap-2 pl-9">${actions}</div>` : ''}</div>`;
     const smallButton = (attrs, icon, text) => `<button type="button" ${attrs} class="btn btn-sm gap-1.5"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">${icon}</span>${text}</button>`;
@@ -179,7 +187,7 @@
         mount: () => {
           const draw = () => {
             $('projects').innerHTML = projects.length ? projects.map((path, i) => `<li class="flex items-center gap-2 rounded-DEFAULT bg-surface-container border border-outline-variant px-3 py-2.5">
-              <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">folder</span>
+              <span class="material-symbols-outlined shrink-0 text-[20px] text-primary" aria-hidden="true">folder</span>
               <code class="flex-1 min-w-0 truncate font-code text-[13px]">${esc(path)}</code>
               <button type="button" data-remove="${i}" class="btn btn-ghost btn-sm btn-square text-on-surface-variant" aria-label="${esc(LoroI18n.t(`Remove ${path}`))}"><span class="material-symbols-outlined text-[19px]" aria-hidden="true">close</span></button></li>`).join('')
               : '<li class="text-[13.5px] text-on-surface-variant">You have not added a folder yet.</li>';

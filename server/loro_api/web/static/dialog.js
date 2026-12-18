@@ -211,7 +211,7 @@ window.LoroDialog = (() => {
         <div class="flex items-center gap-2 min-w-0">
           ${icon === 'orchestrator' ? '<span class="lo-orch-icon text-[20px] text-primary" aria-hidden="true"></span>' : icon ? `<span class="material-symbols-outlined text-[20px] text-primary shrink-0" aria-hidden="true">${escapeHtml(icon)}</span>` : ''}
           <div class="min-w-0"><h1 id="${headingId}" class="${ui.title}">${escapeHtml(title)}</h1>
-            <p data-subtitle class="font-body text-[12px] text-on-surface-variant truncate ${subtitle ? '' : 'hidden'}">${escapeHtml(subtitle)}</p></div>
+            <p data-subtitle class="lo-dialog-subtitle font-body text-[12px] text-on-surface-variant ${subtitle ? '' : 'hidden'}">${escapeHtml(subtitle)}</p></div>
         </div>
         <button type="button" data-close aria-label="Close" class="${ui.close}"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span></button>
       </header>

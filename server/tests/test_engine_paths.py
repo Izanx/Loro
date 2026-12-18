@@ -66,6 +66,19 @@ class InstallCommandTests(unittest.TestCase):
                 self.assertEqual(catalog_entry("claude")["install"]["command"], claude, system)
                 self.assertNotIn("command_windows", catalog_entry("claude")["install"])
 
+    def test_windows_never_gets_a_shell_script_for_any_agent(self) -> None:
+        """A Windows server shows PowerShell or npm commands for every agent, never `curl … | bash`."""
+        from loro_api.engine_setup import CATALOG, catalog_entry
+        expected = {"claude": "irm https://claude.ai/install.ps1 | iex", "agy": "irm https://antigravity.google/cli/install.ps1 | iex",
+                    "codex": "npm install -g @openai/codex", "opencode": "npm install -g opencode-ai"}
+        with mock.patch("loro_api.engine_setup.platform.system", return_value="Windows"):
+            for engine_id in CATALOG:
+                command = catalog_entry(engine_id)["install"]["command"]
+                if engine_id in expected:
+                    self.assertEqual(command, expected[engine_id], engine_id)
+                self.assertNotIn("curl", command, engine_id)
+                self.assertNotIn("| bash", command, engine_id)
+
 
 if __name__ == "__main__":
     unittest.main()

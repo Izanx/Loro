@@ -368,7 +368,7 @@
       if (activeEngine !== 'opencode' && activeVar && activeVar.level !== 'Default' && activeVar.levelLower !== activeEffort) {
         activeEffort = activeVar.levelLower;
       }
-      const modeNames = { auto: 'Auto', plan: 'Plan', 'accept-edits': 'Accept Edits' };
+      const modeNames = { auto: 'Auto', plan: 'Plan', 'accept-edits': LoroI18n.t('Accept Edits') };
       const modeLabel = modeNames[activeMode] || activeMode;
       document.getElementById('composer-model-label').textContent = baseLabel;
       const effort = document.getElementById('composer-effort-label');

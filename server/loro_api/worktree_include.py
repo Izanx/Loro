@@ -196,6 +196,19 @@ def _clone(source: Path, target: Path) -> bool:
     return False
 
 
+def _link_directory(source: Path, target: Path) -> None:
+    """Link `target` to the folder `source`. On Windows a symbolic link needs administrator rights or developer mode
+    and fails (WinError 1314) for a normal user: a directory junction (`mklink /J`) needs neither and works the same."""
+    try:
+        os.symlink(source, target, target_is_directory=True)
+    except OSError:
+        if sys.platform != "win32":
+            raise
+        done = subprocess.run(["cmd", "/c", "mklink", "/J", str(target), str(source)], capture_output=True, text=True, timeout=30)
+        if done.returncode != 0:
+            raise
+
+
 def _copy(source: Path, target: Path) -> None:
     if _clone(source, target):
         return
@@ -262,7 +275,7 @@ def bring(project_root: Path, copy_root: Path, *, only_missing: bool = False) ->
         try:
             if shared:
                 target.parent.mkdir(parents=True, exist_ok=True)
-                os.symlink(source, target, target_is_directory=True)
+                _link_directory(source, target)
             else:
                 measured = _measure(project_root / PurePosixPath(relative), bytes_left, entries_left)
                 if measured is None:

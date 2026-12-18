@@ -1211,3 +1211,4 @@ LaunchAgent removed=>LaunchAgent desinstalado
 unknown error=>error desconocido
 Scheduled task could not start: {}=>La tarea programada no pudo empezar: {}
 The project was busy or a copy of it could not be made.=>El proyecto estaba ocupado o no se pudo hacer una copia.
+Loro keeps running in the background. Look for its icon in the system tray, next to the clock.=>Loro sigue funcionando en segundo plano. Busca su icono en la bandeja del sistema, junto al reloj.

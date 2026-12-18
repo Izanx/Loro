@@ -59,6 +59,20 @@ class Ipv6LimiterTests(unittest.TestCase):
 
 
 class RemainingSec09Tests(unittest.TestCase):
+    def test_a_tab_with_no_session_does_not_lock_the_owner_out(self) -> None:
+        mw = make(200)
+        peer = "192.168.1.20"
+        # Opening the chat without a session fires several 401s each time; none of them is a guess.
+        statuses = {call(mw, "/status", peer=peer, headers={"host": "mac.local:8765"}) for _ in range(40)}
+        self.assertEqual(statuses, {401})
+        self.assertEqual(call(mw, "/auth/session", peer=peer, headers={"host": "mac.local:8765"}, method="POST"), 200)
+
+    def test_a_wrong_key_still_counts_as_a_guess(self) -> None:
+        mw = make(200)
+        wrong = {"host": "mac.local:8765", "authorization": "Bearer nope"}
+        statuses = [call(mw, "/status", peer="192.168.1.21", headers=wrong) for _ in range(30)]
+        self.assertIn(429, [call(mw, "/auth/session", peer="192.168.1.21", headers={"host": "mac.local:8765"}, method="POST")] + statuses)
+
     def test_a_page_of_another_site_cannot_burn_the_owners_failure_budget(self) -> None:
         mw = make(200)
         hostile = {"host": "mac.local:8765", "origin": "https://evil.example"}
@@ -162,24 +176,24 @@ class LoginBodyLimitTests(unittest.TestCase):
 class ProxyHeaderTrustTests(unittest.TestCase):
     def test_a_remote_client_cannot_rotate_its_counter_with_a_header(self) -> None:
         mw = make()
-        statuses = [call(mw, "/tasks", peer="203.0.113.7", headers={"x-forwarded-for": f"198.51.100.{i}"}) for i in range(25)]
+        statuses = [call(mw, "/tasks", peer="203.0.113.7", headers={"authorization": "Bearer nope", "x-forwarded-for": f"198.51.100.{i}"}) for i in range(25)]
         self.assertEqual(statuses[:20], [401] * 20)
         self.assertEqual(statuses[20:], [429] * 5)  # before: every guess had a fresh counter and none was ever limited
 
     def test_behind_a_local_proxy_only_the_hop_it_added_counts(self) -> None:
         mw = make()
-        statuses = [call(mw, "/tasks", peer="127.0.0.1", headers={"x-forwarded-for": f"198.51.100.{i}, 203.0.113.9"})
+        statuses = [call(mw, "/tasks", peer="127.0.0.1", headers={"authorization": "Bearer nope", "x-forwarded-for": f"198.51.100.{i}, 203.0.113.9"})
                     for i in range(25)]
         self.assertEqual(statuses[20:], [429] * 5)
 
     def test_a_local_proxy_is_trusted_to_say_who_the_client_is(self) -> None:
         mw = make()
         for i in range(25):  # 25 different clients behind cloudflared, one failure each
-            self.assertEqual(call(mw, "/tasks", peer="127.0.0.1", headers={"cf-connecting-ip": f"198.51.100.{i}"}), 401)
+            self.assertEqual(call(mw, "/tasks", peer="127.0.0.1", headers={"authorization": "Bearer nope", "cf-connecting-ip": f"198.51.100.{i}"}), 401)
         for _ in range(20):  # one client failing over and over
-            call(mw, "/tasks", peer="127.0.0.1", headers={"cf-connecting-ip": "198.51.100.200"})
-        self.assertEqual(call(mw, "/tasks", peer="127.0.0.1", headers={"cf-connecting-ip": "198.51.100.200"}), 429)
-        self.assertEqual(call(mw, "/tasks", peer="127.0.0.1", headers={"cf-connecting-ip": "198.51.100.201"}), 401)
+            call(mw, "/tasks", peer="127.0.0.1", headers={"authorization": "Bearer nope", "cf-connecting-ip": "198.51.100.200"})
+        self.assertEqual(call(mw, "/tasks", peer="127.0.0.1", headers={"authorization": "Bearer nope", "cf-connecting-ip": "198.51.100.200"}), 429)
+        self.assertEqual(call(mw, "/tasks", peer="127.0.0.1", headers={"authorization": "Bearer nope", "cf-connecting-ip": "198.51.100.201"}), 401)
 
 
 class LoginLimitTests(unittest.TestCase):

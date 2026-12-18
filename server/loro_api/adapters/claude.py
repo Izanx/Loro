@@ -768,8 +768,12 @@ class ClaudeAdapter:
             yield {"type": "error", "message": i18n.t("Conversation not found in Claude Code.")}
             return
 
+        # A conversation made in a working copy that no longer exists goes on in the project it came from.
+        recorded = session.get("workdir")
+        if recorded and not Path(recorded).expanduser().is_dir():
+            recorded = None
         project = (
-            Path(session.get("workdir") or workdir or state.get("workdir") or ctx.cfg.default_workdir)
+            Path(recorded or workdir or state.get("workdir") or ctx.cfg.default_workdir)
             .expanduser()
             .resolve()
         )
