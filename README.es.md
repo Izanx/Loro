@@ -200,7 +200,7 @@ En Windows, **cierra esa ventana de PowerShell antes de volver a instalar**: la 
 
 ### La app Android
 
-También hay un cliente web que funciona en cualquier navegador (y se instala como PWA desde el botón *Instalar app*), así que la app es opcional. Para Android, cuando haya una versión publicada, descarga el APK desde la página de [Releases](../../releases): mientras Loro esté en pre-lanzamiento, el APK es de pruebas y se instala a mano. O compílalo tú:
+También hay un cliente web que funciona en cualquier navegador (y se instala como PWA desde el botón *Instalar app*), así que la app es opcional. Para Android, descarga `Loro-<versión>-foss.apk` desde la página de [Releases](../../releases) (la más nueva, aunque esté marcada como pre-lanzamiento) e instálalo a mano: Android te pide permitir instalar desde el navegador o el gestor de archivos. Comprueba la descarga con el archivo `.sha256` que va al lado. Es la versión de código abierto: sin servicios de Google, paquete `dev.sergiomoral.loro.foss`. Mientras Loro esté en pre-lanzamiento, es de pruebas. Loro no actualiza la app por sí solo: para actualizar, instala el APK nuevo encima del anterior (van firmados con la misma clave). O compílalo tú:
 
 ```bash
 cp local.properties.example local.properties
