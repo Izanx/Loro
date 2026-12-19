@@ -288,6 +288,8 @@ Mira [CONTRIBUTING.md](CONTRIBUTING.md) para ayudar y [SECURITY.md](SECURITY.es.
 
 Las preguntas, las ideas y lo que quieras enseñar van a las [Discusiones](../../discussions); los fallos, a las [incidencias](../../issues).
 
+Hacia dónde va Loro, y un sitio para contarnos qué esperarías de él: [El futuro de Loro — Equipos de IA que evolucionan contigo](../../discussions/8#espanol).
+
 ## Licencia
 
 Licencia MIT, ver [LICENSE](LICENSE).

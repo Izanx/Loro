@@ -321,6 +321,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) to help, and [SECURITY.md](SECURITY.md) f
 
 Questions, ideas and show-and-tell go to the [Discussions](../../discussions); bugs go to the [issues](../../issues).
 
+Where Loro is going, and a place to tell us what you would want from it: [The Future of Loro — AI teams that evolve with you](../../discussions/8).
+
 ## License
 
 MIT License, see [LICENSE](LICENSE).
