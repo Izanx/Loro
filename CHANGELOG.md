@@ -24,6 +24,7 @@ The number 0.8.4 was skipped: the fixes of its review grew into a larger release
 - Opening a conversation from a read-only device no longer clears the owner's unread marks.
 
 ### Fixed
+- Android: a reply rebuilt after a connection drop could show a paragraph twice, the second copy cut in the middle: the periodic snapshot of the run replaced the text while the replay was still adding its events on top.
 - Android: opening an APK from the chat did nothing again: the permission to install packages had been removed by mistake, so Android refused to launch the installer from the app.
 - Claude with subagents left running in the background: the turn now shows a «Waiting for the background subagents» step with the
   count of those still working, the subagents woken with `SendMessage` get their own card with the report they return, and an API

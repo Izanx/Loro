@@ -24,6 +24,7 @@ Se salta el número 0.8.4: los arreglos de su revisión crecieron hasta ser una 
 - Abrir una conversación desde un dispositivo de solo lectura ya no borra las marcas de «sin leer» del dueño.
 
 ### Corregido
+- Android: una respuesta reconstruida tras una caída de conexión podía mostrar un párrafo dos veces, con la segunda copia cortada por la mitad: la foto periódica de la tarea reemplazaba el texto mientras la repetición aún añadía sus eventos encima.
 - Android: abrir un APK desde el chat no hacía nada: se había quitado por error el permiso de instalar paquetes y Android no dejaba lanzar el instalador desde la app.
 - Claude con subagentes en segundo plano: el turno enseña un paso «Esperando a los subagentes en segundo plano» con la cuenta de los
   que siguen, los subagentes que despierta `SendMessage` tienen su tarjeta con el informe que devuelven, y un mensaje de error de la

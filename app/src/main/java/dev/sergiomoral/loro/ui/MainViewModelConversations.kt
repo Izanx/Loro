@@ -375,6 +375,14 @@ private fun MainViewModel.replayPermissionCardIfMissing(run: ActiveRunInfo) {
     }
 }
 
+/**
+ * The reply text once a snapshot of the run arrives. While a replay rebuilds the reply from the run's own events, the
+ * snapshot must not replace it: the events still to come would be added on top of text that already has them (a repeated
+ * paragraph, sometimes cut in the middle).
+ */
+internal fun textAfterSnapshot(replaying: Boolean, shown: String, snapshot: String): String =
+    if (replaying) shown else snapshot.ifBlank { shown }
+
 internal fun MainViewModel.attachToActiveRun(run: ActiveRunInfo) {
     if (!run.running) return
     _uiState.update { state ->
@@ -442,7 +450,7 @@ internal fun MainViewModel.attachToActiveRun(run: ActiveRunInfo) {
             val i = msgs.indexOfFirst { it.id == existingStream.id }
             if (i >= 0) {
                 msgs[i] = existingStream.copy(
-                    text = run.text.ifBlank { existingStream.text },
+                    text = textAfterSnapshot(replaying = replayJob?.isActive == true, shown = existingStream.text, snapshot = run.text),
                     steps = mappedSteps.ifEmpty { existingStream.steps },
                     editedFiles = (existingStream.editedFiles + extractEditedPaths(mappedSteps)).distinct(),
                     statusHint = statusHint ?: existingStream.statusHint,
