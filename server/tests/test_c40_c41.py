@@ -120,7 +120,7 @@ class AsksPermission:
 
 class BackgroundPermissionTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
-        folder = tempfile.TemporaryDirectory()
+        folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name).resolve()
         self.project = self.root / "repo"
@@ -243,7 +243,7 @@ print(json.dumps({"event": "step_update", "step_update": {"step_type": "agent_re
 
 class AgySilenceTests(unittest.IsolatedAsyncioTestCase):
     async def test_silence_does_not_count_while_a_permission_waits(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
+        tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(tmp.cleanup)
         folder = Path(tmp.name)
         script = python_program(folder, "agy", FAKE_AGY)
@@ -288,7 +288,7 @@ def worker(executor_id: str, engine: str, default: bool = False) -> dict[str, An
 class BackgroundQuotaTests(unittest.TestCase):
     def run_background(self, profile: dict[str, Any], quota: set[str], effects: bool = False,
                        ) -> tuple[list[dict[str, Any]], list[ChildTurn], OrchestrationStore, str]:
-        tmp = tempfile.TemporaryDirectory()
+        tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
         store = OrchestrationStore(root / "o.sqlite3")

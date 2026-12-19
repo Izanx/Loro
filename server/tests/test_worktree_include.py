@@ -135,7 +135,9 @@ class WorktreeIncludeTests(unittest.TestCase):
         tree = worktrees.create(self.repo, self.store, "c8")
         link = tree.root / "node_modules"
         self.assertTrue(link.is_symlink())
-        self.assertEqual(Path(os.readlink(link)).resolve(), (self.repo / "node_modules").resolve())  # Windows reads it back as \\?\C:\...
+        # Windows reads it back as \\?\C:\..., and a runner's temp folder may come with its short (8.3) names.
+        target = os.readlink(link).removeprefix("\\\\?\\")
+        self.assertEqual(os.path.realpath(target), os.path.realpath(self.repo / "node_modules"))
         self.assertEqual(tree.included.shared, ["node_modules"])
         self.assertEqual(tree.included.skipped, [("../fuera", worktree_include.OUTSIDE)])
         self.assertEqual(self.status(tree), "")

@@ -51,7 +51,7 @@ def activity_of(copies: CopyStore) -> ActivityService:
 
 class CountWithoutGitTests(unittest.TestCase):
     def setUp(self) -> None:
-        folder = tempfile.TemporaryDirectory()
+        folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name).resolve()
         self.project = project_in(self.root)

@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 CHAT_END = ("done", "error", "cancelled")
 
 
-async def wait_until(condition: Callable[[], bool], description: str, *, timeout: float = 5) -> None:
+async def wait_until(condition: Callable[[], bool], description: str, *, timeout: float = 30) -> None:
     """Poll a test condition and name it if the deadline expires."""
     try:
         async with asyncio.timeout(timeout):

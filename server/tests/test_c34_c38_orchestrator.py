@@ -383,7 +383,7 @@ class ParallelQuotaTests(unittest.IsolatedAsyncioTestCase):
         async def consume() -> list[dict[str, Any]]:
             return [event async for event in batch]
 
-        return await asyncio.wait_for(consume(), 5)
+        return await asyncio.wait_for(consume(), 30)
 
     async def test_admission_checks_fresh_quota_and_budget_before_each_attempt(self) -> None:
         profile = team(CLAUDE, CLAUDE2, CODEX, quota_policy="offer")

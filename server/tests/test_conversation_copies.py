@@ -73,7 +73,7 @@ class Writer:
 
 class CopySafetyTests(unittest.TestCase):
     def test_a_copy_runs_no_hooks_keeps_links_as_links_and_does_not_lose_work(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             root = Path(tmp).resolve()
             project = root / "repo"
             project.mkdir()
@@ -96,7 +96,7 @@ class CopySafetyTests(unittest.TestCase):
 
 class CopyOverTheServerTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
-        folder = tempfile.TemporaryDirectory()
+        folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name).resolve()
         self.project = self.root / "repo"
@@ -350,7 +350,7 @@ class CopyOverTheServerTests(unittest.IsolatedAsyncioTestCase):
 class OfferedTests(unittest.TestCase):
     def test_a_busy_git_does_not_stop_a_conversation_from_opening(self) -> None:
         from loro_api import worktrees
-        with tempfile.TemporaryDirectory() as folder:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
             store = CopyStore(Path(folder) / "copies.json", Path(folder) / "trees")
             copy = mock.Mock(id="c1")
             with mock.patch.object(store, "draft", side_effect=worktrees.WorktreeError("index.lock: File exists")):
