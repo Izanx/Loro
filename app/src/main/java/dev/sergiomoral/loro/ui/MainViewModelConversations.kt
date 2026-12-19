@@ -56,21 +56,7 @@ fun MainViewModel.selectEngine(engineId: String, thenOpen: String? = null) {
             if (thenOpen != null && _uiState.value.activeEngine == engineId) {
                 openConversation(thenOpen, activate = true).join()
             }
-            val current = _uiState.value
-            val preference = s.client.node(s.activeNodeId).engines[engineId]
-            if (preference != null && current.settings.activeNodeId == s.activeNodeId && current.activeEngine == engineId) {
-                // An opened conversation keeps its own model and effort; the engine's last ones are for a new chat.
-                val model = preference.model.takeIf { id -> thenOpen == null && current.models.any { it.id == id } && id != current.activeModel }
-                val modes = if (engineId == "opencode") setOf("auto", "plan") else setOf("auto", "plan", "accept-edits")
-                val mode = preference.mode.takeIf { it in modes && it != current.activeMode }
-                val effort = preference.effort.takeIf { thenOpen == null && it in setOf("low", "medium", "high", "xhigh", "max") && it != current.activeEffort }
-                if (model != null || mode != null || effort != null) {
-                    val session = api.updateSession(activeBaseUrl(s), s.apiToken, model = model, mode = mode, effort = effort, engine = myEngine()).session
-                    if (session.engine == engineId) _uiState.update {
-                        it.copy(activeModel = session.model, activeMode = session.mode, activeEffort = session.effort)
-                    }
-                }
-            }
+            applyEnginePreference(s, engineId, thenOpen)
 
         } catch (e: CancellationException) {
             throw e
@@ -81,6 +67,25 @@ fun MainViewModel.selectEngine(engineId: String, thenOpen: String? = null) {
         } finally {
             _uiState.update { it.copy(isSwitchingEngine = false, isContextLoading = false) }
             tryFlushNextQueuedPrompt()
+        }
+    }
+}
+
+/** The engine's last model, mode and effort come back after switching to it (not for an opened conversation: it has its own). */
+private suspend fun MainViewModel.applyEnginePreference(s: dev.sergiomoral.loro.data.AppSettings, engineId: String, thenOpen: String?) {
+    val current = _uiState.value
+    val preference = s.client.node(s.activeNodeId).engines[engineId]
+    if (preference != null && current.settings.activeNodeId == s.activeNodeId && current.activeEngine == engineId) {
+        // An opened conversation keeps its own model and effort; the engine's last ones are for a new chat.
+        val model = preference.model.takeIf { id -> thenOpen == null && current.models.any { it.id == id } && id != current.activeModel }
+        val modes = if (engineId == "opencode") setOf("auto", "plan") else setOf("auto", "plan", "accept-edits")
+        val mode = preference.mode.takeIf { it in modes && it != current.activeMode }
+        val effort = preference.effort.takeIf { thenOpen == null && it in setOf("low", "medium", "high", "xhigh", "max") && it != current.activeEffort }
+        if (model != null || mode != null || effort != null) {
+            val session = api.updateSession(activeBaseUrl(s), s.apiToken, model = model, mode = mode, effort = effort, engine = myEngine()).session
+            if (session.engine == engineId) _uiState.update {
+                it.copy(activeModel = session.model, activeMode = session.mode, activeEffort = session.effort)
+            }
         }
     }
 }

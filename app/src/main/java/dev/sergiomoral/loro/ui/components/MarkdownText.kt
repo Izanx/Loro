@@ -1,3 +1,5 @@
+@file:Suppress("MatchingDeclarationName") // MdBlock is internal only so the tests can read the blocks; the file is the composable
+
 package dev.sergiomoral.loro.ui.components
 
 import androidx.compose.foundation.layout.width
