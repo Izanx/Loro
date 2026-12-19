@@ -34,3 +34,12 @@ Bugs and ideas go to the issues. For a security problem, do **not** open an issu
 
 `docs/architecture.md` describes the server, the orchestrator, the web client and the Android app in detail, and
 `docs/user-guide.md` is the manual. `AGENTS.md` tells AI agents how to work in this repository.
+
+## Builds of the packaged app
+
+The packaged app (`Loro.app`, `Loro.exe`, `loro-api`) updates itself from the release it was published with
+(`server/loro_api/app_update.py`). The release workflow `.github/workflows/release.yml` builds it on macOS (arm64 and Intel),
+Windows and Linux (x64 and arm64) when a release is published, and attaches `Loro-<version>-<os>-<arch>.zip` plus its `.sha256`.
+For an existing tag, run the workflow by hand (Actions → Release builds → tag). To build one system yourself:
+`python scripts/package_release.py` (needs `pip install -r server/requirements.txt pyinstaller`), then
+`gh release upload vX.Y.Z release/* --clobber`. Installations made with the installer do not use these files.

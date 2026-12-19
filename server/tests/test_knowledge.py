@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 
 from loro_api.engines import extract_send_files
@@ -131,7 +132,7 @@ class RepeatedProposalTests(unittest.TestCase):
 
         first = self.propose("Use they/them for the owner")
         self.store.discard(first["id"])
-        with sqlite3.connect(self.store.path) as conn:
+        with closing(sqlite3.connect(self.store.path)) as conn, conn:
             conn.execute("UPDATE entries SET updated_at = '2000-01-01T00:00:00+00:00'")
         self.propose("Use they/them for the owner")
 
@@ -156,7 +157,7 @@ class SkillProposalTests(unittest.TestCase):
         self.assertEqual(len(self.store.skill_proposals(str(self.repo))), 1)
         done = self.store.approve_skill_proposal(p["id"], self.root / "general", content="1. ./gradlew assemble")
         self.assertEqual(done["path"], str(target))
-        text = target.read_text()
+        text = target.read_text(encoding="utf-8")
         self.assertIn("name: build-deploy", text)
         self.assertIn("./gradlew assemble", text)
         found = discover(str(self.repo), [])
@@ -165,7 +166,7 @@ class SkillProposalTests(unittest.TestCase):
 
     def test_a_link_planted_by_the_agent_is_never_written_through(self) -> None:
         victim = self.root / "zshrc"
-        victim.write_text("export SAFE=1\n")
+        victim.write_text("export SAFE=1\n", encoding="utf-8")
         folder = self.repo.resolve() / ".agents/skills/build-deploy"
         folder.mkdir(parents=True)
         (folder / "SKILL.md").symlink_to(victim)  # an existing file, or a dangling link: both are refused
@@ -173,7 +174,7 @@ class SkillProposalTests(unittest.TestCase):
                                      scope="project", project=str(self.repo), origin="agent:codex", overwrite=True)
         with self.assertRaises(KnowledgeError):
             self.store.approve_skill_proposal(p["id"], self.root / "general")
-        self.assertEqual(victim.read_text(), "export SAFE=1\n")
+        self.assertEqual(victim.read_text(encoding="utf-8"), "export SAFE=1\n")
         (folder / "SKILL.md").unlink()
         (folder / "SKILL.md").symlink_to(self.root / "does-not-exist")
         q = self.store.propose_skill(name="build-deploy", description="d", content="x",
@@ -201,7 +202,7 @@ class SkillProposalTests(unittest.TestCase):
         b = self.store.propose_skill(name="notas", description="d", content="y", scope="general")
         with self.assertRaises(KnowledgeError):
             self.store.approve_skill_proposal(b["id"], general)
-        self.assertIn("x", (general / "notas/SKILL.md").read_text())
+        self.assertIn("x", (general / "notas/SKILL.md").read_text(encoding="utf-8"))
         for bad in ({"name": "../evil"}, {"name": "ok-name", "content": "key sk-abcdefghijklmnopqrstuvwx"},
                     {"name": "ok-name", "description": " "}):
             with self.assertRaises(KnowledgeError):
@@ -221,12 +222,12 @@ class SkillsTests(unittest.TestCase):
             root = Path(tmp)
             skill = root / "repo/.agents/skills/build"
             skill.mkdir(parents=True)
-            (skill / "SKILL.md").write_text("---\nname: build\ndescription: Cómo compilar\n  y desplegar\n---\nPasos\n")
+            (skill / "SKILL.md").write_text("---\nname: build\ndescription: Cómo compilar\n  y desplegar\n---\nPasos\n", encoding="utf-8")
             (root / "repo/.claude/skills").mkdir(parents=True)
             (root / "repo/.claude/skills/build").symlink_to(skill)
             general = root / "general/notes"
             general.mkdir(parents=True)
-            (general / "SKILL.md").write_text("sin cabecera")
+            (general / "SKILL.md").write_text("sin cabecera", encoding="utf-8")
             found = discover(str(root / "repo"), [root / "general"])
             self.assertEqual([(s.name, s.scope) for s in found], [("build", "project"), ("notes", "general")])
             self.assertEqual(found[0].description, "Cómo compilar y desplegar")

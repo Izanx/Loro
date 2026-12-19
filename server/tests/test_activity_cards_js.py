@@ -26,6 +26,7 @@ def run(script: str):
     return json.loads(out)
 
 
+@unittest.skipUnless(shutil.which(NODE) or __import__("os").path.exists(NODE), "needs Node.js")
 class ActivityCardsTests(unittest.TestCase):
     def test_tokens_are_abbreviated(self) -> None:
         self.assertEqual(run("console.log(JSON.stringify([15200000, 1300, 999, 2000000000, 1000, 0].map(C.tokens)))"),

@@ -7,9 +7,6 @@ import android.provider.DocumentsContract.Document
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** One file to upload: where it is on the phone, its name and the project folder it goes to. */
-internal data class PendingUpload(val source: Uri, val name: String, val folder: String)
-
 /** The folder inside the project for a file found at `relative` inside the one being uploaded. */
 internal fun uploadFolder(target: String, relative: String): String =
     listOf(target, relative.substringBeforeLast('/', "")).filter { it.isNotEmpty() }.joinToString("/")

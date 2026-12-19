@@ -16,8 +16,8 @@ class WorkspaceEditorTests(unittest.TestCase):
         self.repo = Path(folder.name).resolve()
         self.root = self.repo / "app"
         (self.root / "src").mkdir(parents=True)
-        (self.root / "src" / "a.py").write_text("uno\n")
-        (self.repo / "fuera.txt").write_text("x\n")
+        (self.root / "src" / "a.py").write_text("uno\n", encoding="utf-8")
+        (self.repo / "fuera.txt").write_text("x\n", encoding="utf-8")
 
     def git(self, *args: str) -> None:
         subprocess.run(["git", "-C", str(self.repo), "-c", "user.name=t", "-c", "user.email=t@t", *args],
@@ -27,7 +27,7 @@ class WorkspaceEditorTests(unittest.TestCase):
         path = self.root / "src" / "a.py"
         first = workspace.revision_of(path)
         self.assertEqual(first["revision"], workspace.read_text(path)["revision"])
-        path.write_text("dos\n")
+        path.write_text("dos\n", encoding="utf-8")
         self.assertNotEqual(workspace.revision_of(path)["revision"], first["revision"])
         path.unlink()
         self.assertTrue(workspace.revision_of(path)["missing"])
@@ -37,15 +37,15 @@ class WorkspaceEditorTests(unittest.TestCase):
         self.git("init", "-q")
         self.git("add", ".")
         self.git("commit", "-qm", "x")
-        (self.root / "src" / "a.py").write_text("dos\n")
-        (self.root / "nuevo.txt").write_text("n\n")
-        (self.repo / "fuera.txt").write_text("y\n")
+        (self.root / "src" / "a.py").write_text("dos\n", encoding="utf-8")
+        (self.root / "nuevo.txt").write_text("n\n", encoding="utf-8")
+        (self.repo / "fuera.txt").write_text("y\n", encoding="utf-8")
         self.assertEqual(workspace.git_marks(self.root),
                          {"src": "modified", "src/a.py": "modified", "nuevo.txt": "new"})
 
     def test_opening_on_the_computer_never_runs_the_file(self) -> None:
         script = self.root / "malo.command"
-        script.write_text("echo\n")
+        script.write_text("echo\n", encoding="utf-8")
         with mock.patch("loro_api.workspace.sys.platform", "darwin"), \
                 mock.patch("loro_api.workspace.subprocess.Popen") as launched:
             workspace.open_on_computer(script, "edit")

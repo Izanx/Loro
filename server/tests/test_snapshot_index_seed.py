@@ -22,17 +22,17 @@ class SnapshotTest(unittest.TestCase):
         git(self.root, "config", "user.email", "t@example.com")
         git(self.root, "config", "user.name", "t")
         for name in ("a.txt", "b.txt", "c.txt"):
-            (self.root / name).write_text(name)
+            (self.root / name).write_text(name, encoding="utf-8")
         git(self.root, "add", ".")
         git(self.root, "commit", "-qm", "base")
 
     def messy(self) -> None:
-        (self.root / "a.txt").write_text("cambiado")           # modified
+        (self.root / "a.txt").write_text("cambiado", encoding="utf-8")           # modified
         (self.root / "b.txt").unlink()                          # deleted
-        (self.root / "nuevo.txt").write_text("nuevo")           # untracked
-        (self.root / "c.txt").write_text("staged")
+        (self.root / "nuevo.txt").write_text("nuevo", encoding="utf-8")           # untracked
+        (self.root / "c.txt").write_text("staged", encoding="utf-8")
         git(self.root, "add", "c.txt")                          # staged
-        (self.root / "c.txt").write_text("staged y luego otro")  # and changed again
+        (self.root / "c.txt").write_text("staged y luego otro", encoding="utf-8")  # and changed again
 
     def test_both_ways_give_the_same_tree(self) -> None:
         self.messy()
@@ -52,7 +52,7 @@ class SnapshotTest(unittest.TestCase):
         empty = self.root / "vacio"
         empty.mkdir()
         git(empty, "init", "-q")
-        (empty / "x.txt").write_text("x")
+        (empty / "x.txt").write_text("x", encoding="utf-8")
         self.assertIsNotNone(turn_changes.snapshot(empty))
 
 

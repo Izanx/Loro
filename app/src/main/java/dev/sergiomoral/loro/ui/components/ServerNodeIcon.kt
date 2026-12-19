@@ -17,8 +17,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
 
-data class ServerIconOption(val id: String, val label: String)
-
 val SERVER_ICON_OPTIONS = listOf(
     ServerIconOption("mac", "Mac"),
     ServerIconOption("linux", "Linux"),

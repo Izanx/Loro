@@ -19,6 +19,7 @@ from typing import Any
 from unittest.mock import patch
 
 from fakes import ScriptedRegistry
+from posix_only import posix_only
 
 from loro_api.config import ConfigManager
 from loro_api.metrics import MetricsStore
@@ -76,16 +77,19 @@ class SearchOrderTests(unittest.TestCase):
     claude = {"id": "claude-1", "title": "local", "modified": "2026-12-10 09:30", "engine": "claude"}
     opencode = {"id": "open-1", "title": "utc", "modified": "2026-12-10T09:00:00+00:00", "engine": "opencode"}
 
+    @posix_only("time.tzset")
     def test_the_old_text_key_put_the_older_local_one_first(self) -> None:
         with LocalZone("Etc/GMT-1"):
             wrong = sorted([self.opencode, self.claude], key=legacy_key, reverse=True)
         self.assertEqual([c["id"] for c in wrong], ["claude-1", "open-1"])
 
+    @posix_only("time.tzset")
     def test_utc_and_local_times_are_ordered_by_their_instant(self) -> None:
         with LocalZone("Etc/GMT-1"):
             ordered = newest_first([self.claude, self.opencode])
         self.assertEqual([c["id"] for c in ordered], ["open-1", "claude-1"])
 
+    @posix_only("time.tzset")
     def test_codex_iso_local_and_a_z_suffix_compare_too(self) -> None:
         codex = {"id": "codex-1", "modified": "2026-12-10T10:10:00"}  # local, 09:10 UTC at UTC+1
         zulu = {"id": "z-1", "modified": "2026-12-10T09:20:00Z"}
@@ -100,6 +104,7 @@ class SearchOrderTests(unittest.TestCase):
         self.assertEqual(instant_of(unknown), 0)
         self.assertEqual([c["id"] for c in newest_first([unknown, self.opencode, known])], ["k", "open-1", "u"])
 
+    @posix_only("time.tzset")
     def test_listed_conversations_carry_a_zone_aware_instant(self) -> None:
         engine = Engine([
             {"id": "c-local", "title": "a", "workdir": "/", "modified": "2026-12-10 09:30"},
@@ -117,6 +122,7 @@ class SearchOrderTests(unittest.TestCase):
 
 
 class ClaudeModifiedTimeTests(unittest.TestCase):
+    @posix_only("time.tzset")
     def test_claude_utc_timestamps_are_listed_in_local_time(self) -> None:
         """Claude's transcripts say «…Z»: cutting the zone off made them look an hour older in Spain."""
         from loro_api.adapters.claude import _local_minute
@@ -141,6 +147,7 @@ class UsageByLocalDayTests(unittest.TestCase):
                 ("claude", "m", tokens, tokens, created_at.isoformat()),
             )
 
+    @posix_only("time.tzset")
     def test_a_turn_after_local_midnight_counts_for_the_next_day(self) -> None:
         day = (datetime.now(UTC) - timedelta(days=3)).replace(hour=0, minute=0, second=0, microsecond=0)
         self.insert(day.replace(hour=12), 10)  # 14:00 local
@@ -150,6 +157,7 @@ class UsageByLocalDayTests(unittest.TestCase):
         next_day = (day + timedelta(days=1)).date().isoformat()
         self.assertEqual(by_day, {day.date().isoformat(): 10, next_day: 5})
 
+    @posix_only("time.tzset")
     def test_west_of_utc_an_early_utc_turn_counts_for_the_day_before(self) -> None:
         day = (datetime.now(UTC) - timedelta(days=3)).replace(hour=0, minute=0, second=0, microsecond=0)
         self.insert(day.replace(hour=1), 7)  # 20:00 local of the day before

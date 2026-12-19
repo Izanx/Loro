@@ -18,11 +18,9 @@ import android.webkit.WebViewClient
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -31,35 +29,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import dev.sergiomoral.loro.ui.i18n.tr
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-
-/** What the toolbar asks of the editor. */
-class CodeEditorController {
-    internal var web: WebView? = null
-
-    /** The text the editor last had, to tell its own edits from changes made outside it. */
-    internal var text: String = ""
-
-    private fun call(name: String, vararg args: JsonPrimitive) {
-        val all = listOf(JsonPrimitive(name), *args).joinToString(",")
-        web?.evaluateJavascript("window.vox && window.vox.call($all)", null)
-    }
-
-    fun undo() = call("undo")
-    fun redo() = call("redo")
-    fun search() = call("search")
-    fun askLine() = call("askLine")
-    fun goToLine(line: Int) = call("goToLine", JsonPrimitive(line))
-    fun insert(value: String) = call("insert", JsonPrimitive(value))
-
-    internal fun replaceText(value: String) {
-        text = value
-        call("setText", JsonPrimitive(value))
-    }
-
-    internal fun configure(options: EditorOptions) {
-        web?.evaluateJavascript("window.vox && window.vox.call('configure', ${options.json()})", null)
-    }
-}
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 private fun css(color: Color, alpha: Float = 1f): String {
     val argb = color.copy(alpha = alpha).toArgb()

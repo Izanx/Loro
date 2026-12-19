@@ -110,7 +110,7 @@ class SetupTextTests(unittest.TestCase):
         self.cfg.config.projects_dirs = [str(project)]
         recorded: list[str] = []
         with mock.patch("pathlib.Path.home", return_value=home), \
-                mock.patch.dict("os.environ", {"HOME": str(home)}), \
+                mock.patch.dict("os.environ", {"HOME": str(home), "USERPROFILE": str(home)}), \
                 mock.patch.object(audit, "record", side_effect=lambda kind, detail="", ip="": recorded.append(detail)):
             app = create_app(cfg_mgr=self.cfg)
             for lang in ("en", "es"):
@@ -136,7 +136,7 @@ class DownloadAndConsoleNameTests(unittest.TestCase):
         self.cfg.config.projects_dirs = [str(self.project)]
         self.cfg.config.allow_remote_terminal = True
         patches = [mock.patch("pathlib.Path.home", return_value=home),
-                   mock.patch.dict("os.environ", {"HOME": str(home)})]
+                   mock.patch.dict("os.environ", {"HOME": str(home), "USERPROFILE": str(home)})]
         for patch in patches:
             patch.start()
             self.addCleanup(patch.stop)

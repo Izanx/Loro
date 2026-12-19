@@ -5,16 +5,13 @@ import androidx.compose.ui.draw.clip
 import dev.sergiomoral.loro.ui.theme.LoroBrandIcon
 import dev.sergiomoral.loro.ui.theme.LoroMono
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,7 +38,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Description
@@ -62,21 +58,12 @@ import dev.sergiomoral.loro.ui.i18n.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.font.FontFamily
 import dev.sergiomoral.loro.ui.theme.LiveOrbIdleColors
 import dev.sergiomoral.loro.ui.theme.LoroNameFont
 import androidx.compose.ui.text.font.FontWeight
@@ -99,11 +86,8 @@ import dev.sergiomoral.loro.ui.theme.GeminiTeal
 import dev.sergiomoral.loro.ui.theme.GeminiText
 import dev.sergiomoral.loro.ui.theme.GeminiTextMuted
 import dev.sergiomoral.loro.ui.theme.GeminiViolet
-import kotlin.math.sin
-
-enum class LivePhase {
-    IDLE, LISTENING, TRANSCRIBING, THINKING, SPEAKING
-}
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 @Composable
 fun LiveVoiceOverlay(

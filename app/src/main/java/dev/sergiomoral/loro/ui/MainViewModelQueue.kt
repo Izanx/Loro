@@ -452,7 +452,7 @@ fun MainViewModel.openInboxItem(item: dev.sergiomoral.loro.data.InboxItem) {
     val engine = item.engine
     if (!cid.isNullOrBlank() && !engine.isNullOrBlank() && engine != _uiState.value.activeEngine) selectEngine(engine, cid)
     else if (!cid.isNullOrBlank()) selectConversation(cid)
-    else if (item.kind == "proposals" && item.target == "orchestrator") orchestratorConfig.reviewOwnerNotices()
+    else if (item.kind == "proposals" && (item.target == "orchestrator" || item.target == "adjustment")) orchestratorConfig.reviewOwnerNotices()
     else if (item.kind == "proposals") knowledge.openKnowledge(KnowledgeTab.Proposals)
 }
 

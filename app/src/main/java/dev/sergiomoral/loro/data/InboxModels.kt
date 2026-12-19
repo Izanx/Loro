@@ -22,6 +22,21 @@ data class InboxItem(
     val options: List<String> = emptyList(),
     /** For «background»: one short row per executor task working now (never its prompt). */
     val team: List<TeamRow> = emptyList(),
+    /** For a team adjustment (target «adjustment»): what applying it does, so it is decided from here. */
+    val action: InboxAction? = null,
+)
+
+/** A proposed team adjustment decided from «Activity»: an aptitude change (`aptitude`) or a capability marked «Yes» (`capability`). */
+@Serializable
+data class InboxAction(
+    val type: String = "",
+    @SerialName("executor_id") val executorId: String = "",
+    val area: String = "",
+    val value: Int = 0,
+    val project: String = "",
+    val capability: String = "",
+    /** The team that was active when it was proposed: applying it to another team is refused. */
+    @SerialName("profile_id") val profileId: String = "",
 )
 
 /** Something an agent left for the owner to decide (C-54): its kind, its name and its id where it is reviewed. */

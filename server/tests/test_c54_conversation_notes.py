@@ -9,6 +9,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from asgi_client import request
+from posix_only import posix_only
 
 from loro_api.adapters.agy import AgyAdapter
 from loro_api.config import ConfigManager
@@ -49,6 +50,7 @@ class PureTests(unittest.TestCase):
         block = notes_block("usa uv")
         self.assertEqual(strip_context(block + "hola"), "hola")
 
+    @posix_only("0600 permission bits")
     def test_store_is_private_and_forgets(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             store = ConversationNotes(Path(tmp) / "n.json")
@@ -113,7 +115,7 @@ class RouteTests(unittest.TestCase):
     def test_regenerated_title_is_saved_for_the_conversation(self) -> None:
         status, out = self.call("POST", "/conversations/c1/title/regenerate", {})
         self.assertEqual((status, out["title"], out["source"]), (200, "Arregla el login de la app, por favor", "local"))
-        self.assertEqual(json.loads(self.cfg.state_file.read_text())["custom_titles"]["c1"], out["title"])
+        self.assertEqual(json.loads(self.cfg.state_file.read_text(encoding="utf-8"))["custom_titles"]["c1"], out["title"])
 
 
 class TurnTests(unittest.IsolatedAsyncioTestCase):

@@ -1,8 +1,5 @@
 package dev.sergiomoral.loro.ui
 
-/** What the chat area shows. */
-enum class ChatContent { Messages, Loading, Welcome }
-
 /**
  * An empty chat only greets once we know there is nothing to bring: while the app starts, reconnects or
  * opens a conversation, the welcome screen would flash and then be replaced by the history.

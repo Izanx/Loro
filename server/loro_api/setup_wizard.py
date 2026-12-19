@@ -13,9 +13,11 @@ import platform
 import re
 import shutil
 import socket
+import ssl
 import subprocess
 import sys
 import time
+import urllib.request
 import webbrowser
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -213,23 +215,28 @@ class Check:
     blocking: bool = False
 
 
-def run_checks(port: int) -> list[Check]:
+def run_checks(port: int, config_file: Path | None = None, *, starting: bool = True) -> list[Check]:
     """What Loro needs from this computer. Only an old Python blocks; the rest is a warning with its consequence."""
     checks = []
     version = sys.version_info
     python_ok = (version.major, version.minor) >= MIN_PYTHON
     checks.append(Check(python_ok, f"Python {version.major}.{version.minor}.{version.micro}",
                         "" if python_ok else i18n.t("Loro needs Python 3.11 or newer."), blocking=True))
-    git = shutil.which("git")
+    git = find_program("git")
     checks.append(Check(bool(git), "git", "" if git else i18n.t(
         "Without git Loro cannot make working copies, show changes or apply patches."
     )))
     found = [name for command, name in AGENT_CLIS if find_program(command)]
     checks.append(Check(bool(found), i18n.t("Agent: {}", ", ".join(found)) if found else i18n.t("No agent found"),
                         "" if found else i18n.t("Install Claude Code, Codex, OpenCode or Antigravity and sign in.")))
-    busy = port_is_open(port)
-    checks.append(Check(True, i18n.t("Port {} is in use: Loro may already be running", port) if busy
-                        else i18n.t("Port {} is free", port)))
+    if not port_is_open(port):
+        checks.append(Check(True, i18n.t("Port {} is free", port)))
+    elif loro_answers(port):
+        checks.append(Check(True, i18n.t("Port {} is in use: Loro may already be running", port)))
+    else:
+        checks.append(Check(False, i18n.t("Port {} is used by another program", port),
+                            i18n.t("Close it, or give Loro another port: set \"port\" in {} and run the installer again.",
+                                   str(config_file or "config.json")), blocking=starting))  # not starting: nothing to block
     return checks
 
 
@@ -239,6 +246,40 @@ def port_is_open(port: int, host: str = "127.0.0.1") -> bool:
             return True
     except OSError:
         return False
+
+
+def loro_answers(port: int) -> bool:
+    """Is it Loro that answers on this port (and not some other program that happens to use it)? Its welcome page is public."""
+    context = ssl._create_unverified_context()  # noqa: S323 - this very computer, to read one public page
+    for scheme in ("http", "https"):
+        try:
+            with urllib.request.urlopen(f"{scheme}://127.0.0.1:{port}/welcome", timeout=2, context=context) as reply:  # noqa: S310
+                return "<title>Welcome to Loro</title>" in reply.read(4096).decode("utf-8", "replace")
+        except (OSError, ValueError):
+            continue
+    return False
+
+
+# ---------------------------------------------------------------- git (Windows)
+
+def git_offer() -> bool:
+    """A clean Windows has neither Git nor a way to get it except `winget`: offer it when it is missing."""
+    return sys.platform == "win32" and not find_program("git") and bool(shutil.which("winget"))
+
+
+def install_git() -> tuple[bool, str]:
+    """Install Git for Windows with winget and put it on this process's PATH, so the server started next finds it."""
+    try:
+        done = subprocess.run(["winget", "install", "-e", "--id", "Git.Git", "--silent", "--accept-package-agreements",
+                               "--accept-source-agreements"], capture_output=True, text=True, timeout=900)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return False, str(exc)
+    if done.returncode != 0:
+        return False, (done.stdout + done.stderr).strip()[-300:]
+    found = find_program("git")
+    if found:
+        os.environ["PATH"] = os.pathsep.join([str(Path(found).parent), os.environ.get("PATH", "")])
+    return bool(found), ""
 
 
 # ---------------------------------------------------------------- start
@@ -256,7 +297,10 @@ def start_server(cfg_mgr: ConfigManager) -> tuple[subprocess.Popen[bytes], Path]
         command.append("--headless")
     options: dict[str, object] = {}
     if sys.platform == "win32":
-        options["creationflags"] = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+        # This process IS the server and its output goes to the log read below: `--foreground` stops `loro` from handing itself
+        # over to a windowless copy (that is for a person typing `loro`), and no console window opens for the interpreter.
+        command.append("--foreground")
+        options["creationflags"] = 0x00000200 | 0x08000000  # CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW
     else:
         options["start_new_session"] = True
     log = open(log_path, "wb")  # noqa: SIM115 - stays open for the life of the child
@@ -331,7 +375,7 @@ def run(argv: list[str], term: Terminal | None = None) -> int:
     print_logo(term, art=not args.no_logo)
 
     term.write(term.bold(i18n.t("What Loro needs")))
-    checks = run_checks(port)
+    checks = run_checks(port, cfg_mgr.config_file, starting=not args.no_start)
     for check in checks:
         mark = term.green("✓") if check.ok else (term.red("✗") if check.blocking else term.yellow("!"))
         term.write(f"  {mark} {check.label}" + (f"  {term.dim(check.detail)}" if check.detail else ""))
@@ -349,14 +393,23 @@ def run(argv: list[str], term: Terminal | None = None) -> int:
         Choice(i18n.t("Open the welcome page when it is ready"), "",
                True if args.open_browser is None else args.open_browser),
     ]
+    offer_git = git_offer()
+    if offer_git:  # only ticked when a person answers: `--yes` never installs system software it was not asked for
+        defaults.append(Choice(i18n.t("Install Git (recommended)"), i18n.t("for working copies, changes and patches"), asking))
     if asking:
         try:
-            autostart, keep_awake, open_browser = checklist(term, i18n.t("What do you want?"), defaults)
+            answers = checklist(term, i18n.t("What do you want?"), defaults)
         except KeyboardInterrupt:
             term.write(term.yellow(i18n.t("Cancelled. Nothing was changed.")))
             return 130
     else:
-        autostart, keep_awake, open_browser = (choice.checked for choice in defaults)
+        answers = [choice.checked for choice in defaults]
+    autostart, keep_awake, open_browser = answers[:3]
+    if offer_git and answers[3]:
+        term.write(f"  {term.dim('…')} {i18n.t('Installing Git with winget (about a minute)')}")
+        ok, detail = install_git()
+        term.write(f"  {term.green('✓') if ok else term.yellow('!')} "
+                   + (i18n.t("Git installed") if ok else i18n.t("Git could not be installed: {}", detail or "winget")))
 
     if keep_awake != cfg_mgr.config.keep_awake:
         cfg_mgr.update({"keep_awake": keep_awake})
@@ -373,7 +426,7 @@ def run(argv: list[str], term: Terminal | None = None) -> int:
         return 0
 
     url = ""
-    if port_is_open(port):
+    if loro_answers(port):
         term.write(f"  {term.green('✓')} {i18n.t('Loro was already running')}")
     else:
         term.write(f"  {term.dim('…')} {i18n.t('Starting Loro')}")

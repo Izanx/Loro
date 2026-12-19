@@ -11,6 +11,8 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
+from posix_only import posix_only
+
 from loro_api import cli, i18n, launch, setup_wizard
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -46,6 +48,7 @@ class InstallerFilesTests(unittest.TestCase):
         text = (ROOT / "install.ps1").read_text(encoding="ascii")
         self.assertEqual(re.findall(r"-c '[^'\n]*\"[^'\n]*'", text), [])
 
+    @posix_only("/bin/sh")
     def test_the_shell_script_parses_and_answers_help(self) -> None:
         script = str(ROOT / "install.sh")
         self.assertEqual(subprocess.run(["sh", "-n", script], capture_output=True).returncode, 0)
@@ -56,6 +59,7 @@ class InstallerFilesTests(unittest.TestCase):
         spanish = subprocess.run(["sh", script, "--help"], capture_output=True, text=True, env={"LORO_LANG": "es_ES", "HOME": str(Path.home())})
         self.assertIn("Opciones", spanish.stdout)
 
+    @posix_only("/bin/sh")
     def test_the_shell_script_refuses_an_unknown_option_and_a_missing_source(self) -> None:
         script = str(ROOT / "install.sh")
         wrong = subprocess.run(["sh", script, "--nope"], capture_output=True, text=True, env={"LORO_LANG": "en", "HOME": str(Path.home())})
@@ -155,8 +159,43 @@ class WizardTests(unittest.TestCase):
             server.listen()
             port = server.getsockname()[1]
             self.assertTrue(setup_wizard.port_is_open(port))
-            self.assertIn(f"Port {port} is in use", " ".join(check.label for check in setup_wizard.run_checks(port)))
+            # Something that is not Loro on the port blocks the install and says so, instead of passing for Loro.
+            taken = next(c for c in setup_wizard.run_checks(port) if str(port) in c.label)
+            self.assertEqual((taken.ok, taken.blocking), (False, True))
+            self.assertIn("another program", taken.label)
+            not_starting = next(c for c in setup_wizard.run_checks(port, starting=False) if str(port) in c.label)
+            self.assertEqual((not_starting.ok, not_starting.blocking), (False, False))  # --no-start has nothing to block
+            with mock.patch.object(setup_wizard, "loro_answers", return_value=True):
+                running = next(c for c in setup_wizard.run_checks(port) if str(port) in c.label)
+            self.assertEqual((running.ok, running.blocking), (True, False))
+            self.assertIn("Loro may already be running", running.label)
         self.assertFalse(setup_wizard.port_is_open(port))
+
+    def test_only_loro_answering_counts_as_loro_running(self) -> None:
+        import http.server
+        import threading
+
+        def serve(body: bytes) -> tuple[http.server.HTTPServer, int]:
+            class Handler(http.server.BaseHTTPRequestHandler):
+                def do_GET(self) -> None:  # noqa: N802
+                    self.send_response(200)
+                    self.end_headers()
+                    self.wfile.write(body)
+
+                def log_message(self, *args: object) -> None:
+                    pass
+
+            server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            return server, server.server_address[1]
+
+        _, loro_port = serve(b"<html><head><title>Welcome to Loro</title></head></html>")
+        _, other_port = serve(b'{"app": "something else"}')
+        self.assertTrue(setup_wizard.loro_answers(loro_port))
+        self.assertFalse(setup_wizard.loro_answers(other_port))
+        self.assertFalse(setup_wizard.loro_answers(1))
 
     def test_yes_takes_the_defaults_and_writes_the_login_entry(self) -> None:
         with mock.patch.object(setup_wizard, "enable_autostart", return_value=(True, "ok")) as autostart:

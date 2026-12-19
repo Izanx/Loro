@@ -45,9 +45,9 @@ def _repo(folder: Path) -> Path:
     root = folder / "repo"
     (root / "web").mkdir(parents=True)
     (root / "server").mkdir()
-    (root / "web" / "a.txt").write_text("web base\n")
-    (root / "server" / "b.txt").write_text("server base\n")
-    (root / "server" / "c.txt").write_text("other base\n")
+    (root / "web" / "a.txt").write_text("web base\n", encoding="utf-8")
+    (root / "server" / "b.txt").write_text("server base\n", encoding="utf-8")
+    (root / "server" / "c.txt").write_text("other base\n", encoding="utf-8")
     _git(root, "init", "-q", "-b", "main")
     _git(root, "config", "user.email", "test@example.com")
     _git(root, "config", "user.name", "Test")
@@ -76,58 +76,58 @@ class C34OutOfScopeTests(RepoCase):
 
     def test_inside_and_harmless_outside_changes_are_applied(self) -> None:
         tree = self.executor_copy()
-        (tree.root / "web" / "a.txt").write_text("web new\n")
-        (tree.root / "server" / "b.txt").write_text("server new\n")
+        (tree.root / "web" / "a.txt").write_text("web new\n", encoding="utf-8")
+        (tree.root / "server" / "b.txt").write_text("server new\n", encoding="utf-8")
         result = worktrees.merge(tree, ["web"], [])
         self.assertTrue(result.applied)
         self.assertEqual(result.outside_applied, ["server/b.txt"])
         self.assertEqual(result.outside_kept, [])
         self.assertEqual(result.kept_patch, b"")
-        self.assertEqual((self.repo / "web" / "a.txt").read_text(), "web new\n")
-        self.assertEqual((self.repo / "server" / "b.txt").read_text(), "server new\n")
+        self.assertEqual((self.repo / "web" / "a.txt").read_text(encoding="utf-8"), "web new\n")
+        self.assertEqual((self.repo / "server" / "b.txt").read_text(encoding="utf-8"), "server new\n")
 
     def test_outside_changes_that_clash_stay_in_the_patch(self) -> None:
         tree = self.executor_copy()
-        (tree.root / "web" / "a.txt").write_text("web new\n")
-        (tree.root / "server" / "b.txt").write_text("server new\n")  # the user is editing it
-        (tree.root / "server" / "c.txt").write_text("other new\n")  # another running task owns it
-        (self.repo / "server" / "b.txt").write_text("user's own work\n")
+        (tree.root / "web" / "a.txt").write_text("web new\n", encoding="utf-8")
+        (tree.root / "server" / "b.txt").write_text("server new\n", encoding="utf-8")  # the user is editing it
+        (tree.root / "server" / "c.txt").write_text("other new\n", encoding="utf-8")  # another running task owns it
+        (self.repo / "server" / "b.txt").write_text("user's own work\n", encoding="utf-8")
         result = worktrees.merge(tree, ["web"], ["server/c.txt"])
         self.assertTrue(result.applied)
         self.assertEqual(result.outside_applied, [])
         self.assertEqual(sorted(result.outside_kept), ["server/b.txt", "server/c.txt"])
         self.assertEqual(worktrees.changed_files(result.kept_patch), ["server/b.txt", "server/c.txt"])
-        self.assertEqual((self.repo / "web" / "a.txt").read_text(), "web new\n")
-        self.assertEqual((self.repo / "server" / "b.txt").read_text(), "user's own work\n")
-        self.assertEqual((self.repo / "server" / "c.txt").read_text(), "other base\n")
+        self.assertEqual((self.repo / "web" / "a.txt").read_text(encoding="utf-8"), "web new\n")
+        self.assertEqual((self.repo / "server" / "b.txt").read_text(encoding="utf-8"), "user's own work\n")
+        self.assertEqual((self.repo / "server" / "c.txt").read_text(encoding="utf-8"), "other base\n")
 
     def test_a_running_task_without_scope_keeps_every_outside_change_apart(self) -> None:
         tree = self.executor_copy()
-        (tree.root / "web" / "a.txt").write_text("web new\n")
-        (tree.root / "server" / "b.txt").write_text("server new\n")
+        (tree.root / "web" / "a.txt").write_text("web new\n", encoding="utf-8")
+        (tree.root / "server" / "b.txt").write_text("server new\n", encoding="utf-8")
         result = worktrees.merge(tree, ["web"], ["."])
         self.assertEqual(result.outside_kept, ["server/b.txt"])
-        self.assertEqual((self.repo / "web" / "a.txt").read_text(), "web new\n")
-        self.assertEqual((self.repo / "server" / "b.txt").read_text(), "server base\n")
+        self.assertEqual((self.repo / "web" / "a.txt").read_text(encoding="utf-8"), "web new\n")
+        self.assertEqual((self.repo / "server" / "b.txt").read_text(encoding="utf-8"), "server base\n")
 
     def test_a_failed_task_touches_nothing_and_keeps_everything(self) -> None:
         tree = self.executor_copy()
-        (tree.root / "web" / "a.txt").write_text("web new\n")
+        (tree.root / "web" / "a.txt").write_text("web new\n", encoding="utf-8")
         result = worktrees.merge(tree, ["web"], [], apply=False)
         self.assertFalse(result.applied)
         self.assertEqual(worktrees.changed_files(result.kept_patch), ["web/a.txt"])
-        self.assertEqual((self.repo / "web" / "a.txt").read_text(), "web base\n")
+        self.assertEqual((self.repo / "web" / "a.txt").read_text(encoding="utf-8"), "web base\n")
 
     def test_the_principal_hears_what_was_applied_and_what_was_kept(self) -> None:
         def work(turn: ChildTurn, root: Path) -> None:
             if "Tarea uno" in turn.prompt:
-                (root / "web" / "a.txt").write_text("web new\n")
-                (root / "server" / "b.txt").write_text("server new\n")
-                (root / "server" / "c.txt").write_text("other new\n")
+                (root / "web" / "a.txt").write_text("web new\n", encoding="utf-8")
+                (root / "server" / "b.txt").write_text("server new\n", encoding="utf-8")
+                (root / "server" / "c.txt").write_text("other new\n", encoding="utf-8")
             else:
                 (root / "docs").mkdir(exist_ok=True)
-                (root / "docs" / "d.txt").write_text("docs\n")
-        (self.repo / "server" / "c.txt").write_text("user's own work\n")
+                (root / "docs" / "d.txt").write_text("docs\n", encoding="utf-8")
+        (self.repo / "server" / "c.txt").write_text("user's own work\n", encoding="utf-8")
         flow = Flow(self.repo, self.trees, work=work)
         events = flow.run([("claude-1", "web", "interfaz", "Tarea uno"), ("claude-2", "docs", "interfaz", "Tarea dos")],
                           team(CLAUDE, CLAUDE2))
@@ -138,7 +138,7 @@ class C34OutOfScopeTests(RepoCase):
         self.assertIn("server/c.txt", report["text"])
         self.assertIn("parche guardado", report["text"])
         self.assertNotIn("NO se aplicaron", report["text"])
-        self.assertEqual((self.repo / "server" / "b.txt").read_text(), "server new\n")
+        self.assertEqual((self.repo / "server" / "b.txt").read_text(encoding="utf-8"), "server new\n")
         principal = flow.principal_prompts[-1]
         self.assertIn("se aplicaron", principal)
         self.assertIn("server/c.txt", principal)
@@ -155,21 +155,21 @@ class C35ExecutorCopyTests(RepoCase):
         self.assertNotIn("estado inicial", _git(tree.root, "log", "-1", "--format=%s"))
 
     def test_uncommitted_work_of_the_folder_comes_along_uncommitted(self) -> None:
-        (self.repo / "server" / "b.txt").write_text("user's own work\n")
-        (self.repo / "web" / "new.txt").write_text("untracked\n")
+        (self.repo / "server" / "b.txt").write_text("user's own work\n", encoding="utf-8")
+        (self.repo / "web" / "new.txt").write_text("untracked\n", encoding="utf-8")
         tree = self.executor_copy()
         self.assertEqual(_git(tree.root, "rev-parse", "HEAD"), _git(self.repo, "rev-parse", "HEAD"))
-        self.assertEqual((tree.root / "server" / "b.txt").read_text(), "user's own work\n")
+        self.assertEqual((tree.root / "server" / "b.txt").read_text(encoding="utf-8"), "user's own work\n")
         self.assertIn("server/b.txt", _git(tree.root, "status", "--porcelain"))
-        (tree.root / "web" / "a.txt").write_text("web new\n")
+        (tree.root / "web" / "a.txt").write_text("web new\n", encoding="utf-8")
         self.assertEqual(worktrees.changed_files(worktrees.collect(tree)), ["web/a.txt"])
 
     def test_executor_commits_reach_the_branch_as_commits(self) -> None:
         tree = self.executor_copy()
-        (tree.root / "web" / "a.txt").write_text("web new\n")
+        (tree.root / "web" / "a.txt").write_text("web new\n", encoding="utf-8")
         _git(tree.root, "commit", "-q", "-am", "feat: web change")
-        (tree.root / "web" / "extra.txt").write_text("not committed\n")
-        (self.repo / "server" / "c.txt").write_text("user's own work\n")  # unrelated uncommitted work
+        (tree.root / "web" / "extra.txt").write_text("not committed\n", encoding="utf-8")
+        (self.repo / "server" / "c.txt").write_text("user's own work\n", encoding="utf-8")  # unrelated uncommitted work
         result = worktrees.merge(tree, ["web"], [])
         self.assertTrue(result.applied)
         self.assertEqual(result.commits, 1)
@@ -180,13 +180,13 @@ class C35ExecutorCopyTests(RepoCase):
         self.assertIn("web/extra.txt", status)
         self.assertIn("server/c.txt", status)
         self.assertNotIn("web/a.txt", status)
-        self.assertEqual((self.repo / "server" / "c.txt").read_text(), "user's own work\n")
+        self.assertEqual((self.repo / "server" / "c.txt").read_text(encoding="utf-8"), "user's own work\n")
 
     def test_commits_on_a_moved_branch_are_cherry_picked(self) -> None:
         tree = self.executor_copy()
-        (tree.root / "web" / "a.txt").write_text("web new\n")
+        (tree.root / "web" / "a.txt").write_text("web new\n", encoding="utf-8")
         _git(tree.root, "commit", "-q", "-am", "feat: web change")
-        (self.repo / "server" / "b.txt").write_text("moved\n")
+        (self.repo / "server" / "b.txt").write_text("moved\n", encoding="utf-8")
         _git(self.repo, "commit", "-q", "-am", "meanwhile")
         result = worktrees.merge(tree, ["web"], [])
         self.assertEqual(result.commits, 1)
@@ -194,17 +194,17 @@ class C35ExecutorCopyTests(RepoCase):
         self.assertEqual(_git(self.repo, "status", "--porcelain"), "")
 
     def test_commits_that_clash_with_uncommitted_work_come_in_uncommitted(self) -> None:
-        (self.repo / "web" / "a.txt").write_text("web base\nuser line\n")
+        (self.repo / "web" / "a.txt").write_text("web base\nuser line\n", encoding="utf-8")
         tip = _git(self.repo, "rev-parse", "HEAD")
         tree = self.executor_copy()
-        (tree.root / "web" / "a.txt").write_text("executor line\nweb base\nuser line\n")
+        (tree.root / "web" / "a.txt").write_text("executor line\nweb base\nuser line\n", encoding="utf-8")
         _git(tree.root, "commit", "-q", "-am", "feat: web change")
         result = worktrees.merge(tree, ["web"], [])
         self.assertTrue(result.applied)
         self.assertEqual(result.commits, 0)
         self.assertTrue(result.commits_note)
         self.assertEqual(_git(self.repo, "rev-parse", "HEAD"), tip)
-        self.assertEqual((self.repo / "web" / "a.txt").read_text(), "executor line\nweb base\nuser line\n")
+        self.assertEqual((self.repo / "web" / "a.txt").read_text(encoding="utf-8"), "executor line\nweb base\nuser line\n")
 
     def test_the_temporary_branch_goes_away_with_the_copy(self) -> None:
         tree = worktrees.create(self.repo, self.trees, "d2", branch="loro/encargo-d2")
@@ -535,7 +535,7 @@ class ParallelQuotaTests(unittest.IsolatedAsyncioTestCase):
         async def child(turn: ChildTurn) -> AsyncIterator[dict[str, Any]]:
             assert turn.workdir is not None
             name = "file-0" if "Task 0" in turn.prompt else "file-1"
-            (Path(turn.workdir) / name).write_text("executor change\n")
+            (Path(turn.workdir) / name).write_text("executor change\n", encoding="utf-8")
             yield {"type": "done", "response": "## Report\nStatus: done"}
 
         reports = []
@@ -549,7 +549,7 @@ class ParallelQuotaTests(unittest.IsolatedAsyncioTestCase):
         saved = [m for m in self.store.messages(self.oid) if m["role"] == "report"][-1]
         patch = Path(saved["meta"]["patch"])
         self.assertEqual(patch.parent.name, "parches")
-        self.assertIn("+++ b/file-1", patch.read_text())
+        self.assertIn("+++ b/file-1", patch.read_text(encoding="utf-8"))
         self.assertIn(str(patch), reports[-1]["text"])
 
     async def test_capped_batches_share_the_engine_window_and_refresh_its_quota(self) -> None:
@@ -731,12 +731,12 @@ class StopDuringPreparationTests(unittest.IsolatedAsyncioTestCase):
         async def finish_executor(**kwargs: Any) -> AsyncIterator[dict[str, Any]]:
             prompt = kwargs["prompt"]
             if "crea el informe" in prompt and "executor=" not in kwargs["ctx"].system_wrapper:
-                (Path(kwargs["workdir"]) / "informe.txt").write_text("executor change")
+                (Path(kwargs["workdir"]) / "informe.txt").write_text("executor change", encoding="utf-8")
                 yield {"type": "done", "response": "Done"}
                 finished.set()
                 return
             if "revisa el índice" in prompt and "executor=" not in kwargs["ctx"].system_wrapper:
-                (Path(kwargs["workdir"]) / "indice.txt").write_text("other change")
+                (Path(kwargs["workdir"]) / "indice.txt").write_text("other change", encoding="utf-8")
                 yield {"type": "done", "response": "Done"}
                 return
             async for event in stream_prompt(**kwargs):
@@ -777,7 +777,7 @@ class StopDuringPreparationTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse((self.project / "informe.txt").exists())
         self.assertEqual((self.project / "indice.txt").exists(), not whole_batch)
         patch = self.cfg.data_dir / "orchestrations" / oid / "parches" / f"{did}.patch"
-        self.assertIn("+++ b/informe.txt", patch.read_text())
+        self.assertIn("+++ b/informe.txt", patch.read_text(encoding="utf-8"))
         self.assertIn(str(patch), report["text"])
         if whole_batch:
             self.assertIn("lote", report["text"])

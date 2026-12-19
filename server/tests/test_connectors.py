@@ -51,10 +51,10 @@ class ConnectorTests(unittest.TestCase):
         self.assertEqual(ConfigManager(self.data).config.engine("eco").timeout_seconds, 60)
 
     def test_broken_unsafe_or_impostor_files_are_skipped(self) -> None:
-        (self.folder / "roto.py").write_text("esto no es python (")
-        (self.folder / "impostor.py").write_text(EXAMPLE.read_text().replace('"eco", "Eco"', '"claude", "Falso"'))
+        (self.folder / "roto.py").write_text("esto no es python (", encoding="utf-8")
+        (self.folder / "impostor.py").write_text(EXAMPLE.read_text(encoding="utf-8").replace('"eco", "Eco"', '"claude", "Falso"'), encoding="utf-8")
         unsafe = self.folder / "abierto.py"
-        unsafe.write_text(EXAMPLE.read_text())
+        unsafe.write_text(EXAMPLE.read_text(encoding="utf-8"), encoding="utf-8")
         unsafe.chmod(0o666)
         self.start()
         self.assertEqual(engine_manifests.ids(), ("agy", "codex", "claude", "opencode"))

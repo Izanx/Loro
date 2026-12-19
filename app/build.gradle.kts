@@ -1,9 +1,17 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.detekt)
+}
+
+// Release signing: `keystore.properties` (never in Git; see keystore.properties.example) makes `assemble*Release` produce a signed
+// APK. Without it the release APK is built unsigned, and Android Studio's «Generate Signed Bundle / APK» still works.
+val keystoreProperties = Properties().apply {
+    rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
 
 android {
@@ -16,8 +24,8 @@ android {
         applicationId = "dev.sergiomoral.loro"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.8.2"
+        versionCode = 4
+        versionName = "0.8.3"
     }
 
     flavorDimensions += "distribution"
@@ -34,8 +42,25 @@ android {
         }
     }
 
+    signingConfigs {
+        val signingKeys = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+        val missingKeys = signingKeys.filter { keystoreProperties.getProperty(it).isNullOrBlank() }
+        if (missingKeys.isNotEmpty() && missingKeys.size < signingKeys.size) {
+            throw GradleException("keystore.properties is incomplete: ${missingKeys.joinToString()} missing or empty.")
+        }
+        if (signingKeys.all { !keystoreProperties.getProperty(it).isNullOrBlank() }) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -57,6 +82,9 @@ android {
 }
 
 dependencies {
+    // An older Fragment (1.0.0) comes in through another library and fails the release lint check
+    // (InvalidFragmentVersionForActivityResult); the app itself has no fragments.
+    implementation("androidx.fragment:fragment:1.8.5")
     testImplementation("junit:junit:4.13.2")
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

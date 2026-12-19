@@ -20,8 +20,8 @@ class QuotedPathTests(unittest.TestCase):
         base = Path(self.tmp.name)
         self.repo = base / "repo"
         self.repo.mkdir()
-        (self.repo / "uno.txt").write_text("uno\n")
-        (self.repo / "canción.txt").write_text("canción\n")
+        (self.repo / "uno.txt").write_text("uno\n", encoding="utf-8")
+        (self.repo / "canción.txt").write_text("canción\n", encoding="utf-8")
         _git(base, "init", "-q", "-b", "main", str(self.repo))
         _git(self.repo, "config", "user.email", "test@example.com")
         _git(self.repo, "config", "user.name", "Test")
@@ -40,8 +40,8 @@ class QuotedPathTests(unittest.TestCase):
 
     def test_accented_file_is_listed(self) -> None:
         tree = self.copy()
-        (tree.root / "uno.txt").write_text("uno del ejecutor\n")
-        (tree.root / "canción.txt").write_text("canción del ejecutor\n")
+        (tree.root / "uno.txt").write_text("uno del ejecutor\n", encoding="utf-8")
+        (tree.root / "canción.txt").write_text("canción del ejecutor\n", encoding="utf-8")
         patch = worktrees.collect(tree)
         self.assertIn(b'"a/canci\\303\\263n.txt"', patch)  # Git really quotes it
         self.assertEqual(sorted(worktrees.changed_files(patch)), ["canción.txt", "uno.txt"])
@@ -51,23 +51,23 @@ class QuotedPathTests(unittest.TestCase):
 
     def test_accented_file_outside_scope_with_owner_changes_is_kept(self) -> None:
         tree = self.copy()
-        (tree.root / "uno.txt").write_text("uno del ejecutor\n")
-        (tree.root / "canción.txt").write_text("canción del ejecutor\n")
-        (self.repo / "canción.txt").write_text("canción del dueño\n")  # uncommitted work of the owner
+        (tree.root / "uno.txt").write_text("uno del ejecutor\n", encoding="utf-8")
+        (tree.root / "canción.txt").write_text("canción del ejecutor\n", encoding="utf-8")
+        (self.repo / "canción.txt").write_text("canción del dueño\n", encoding="utf-8")  # uncommitted work of the owner
         result = worktrees.merge(tree, ["uno.txt"])
         self.assertTrue(result.applied, result.message)
         self.assertIn("canción.txt", result.files)
         self.assertEqual(result.outside_kept, ["canción.txt"])
         self.assertEqual(worktrees.changed_files(result.kept_patch), ["canción.txt"])
-        self.assertEqual((self.repo / "uno.txt").read_text(), "uno del ejecutor\n")
-        self.assertEqual((self.repo / "canción.txt").read_text(), "canción del dueño\n")
+        self.assertEqual((self.repo / "uno.txt").read_text(encoding="utf-8"), "uno del ejecutor\n")
+        self.assertEqual((self.repo / "canción.txt").read_text(encoding="utf-8"), "canción del dueño\n")
 
     def test_quotes_and_b_slash_inside_names(self) -> None:
         tree = self.copy()
         (tree.root / "x b").mkdir()
-        (tree.root / "x b" / "y.txt").write_text("y\n")
-        (tree.root / 'comillas "a".txt').write_text("z\n")
-        (tree.root / "tab\there.txt").write_text("t\n")
+        (tree.root / "x b" / "y.txt").write_text("y\n", encoding="utf-8")
+        (tree.root / 'comillas "a".txt').write_text("z\n", encoding="utf-8")
+        (tree.root / "tab\there.txt").write_text("t\n", encoding="utf-8")
         patch = worktrees.collect(tree)
         self.assertEqual(sorted(worktrees.changed_files(patch)),
                          sorted(['comillas "a".txt', "tab\there.txt", "x b/y.txt"]))

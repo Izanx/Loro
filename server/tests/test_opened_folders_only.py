@@ -26,7 +26,7 @@ class OpenedFoldersOnlyTests(unittest.TestCase):
         self.elsewhere = root / "otra"  # outside the personal folder and never opened
         for path in (self.project, self.home / ".ssh", self.elsewhere):
             path.mkdir(parents=True)
-        patches = [mock.patch.dict(os.environ, {"HOME": str(self.home)}),
+        patches = [mock.patch.dict(os.environ, {"HOME": str(self.home), "USERPROFILE": str(self.home)}),
                    mock.patch.object(protected_paths, "_extra", []), mock.patch.object(protected_paths, "_allowed", [])]
         for patcher in patches:
             patcher.start()

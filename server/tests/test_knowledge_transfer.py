@@ -3,6 +3,7 @@
 import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 
 from loro_api.knowledge_service import KnowledgeService
@@ -34,11 +35,11 @@ class KnowledgeTransferTests(unittest.TestCase):
             self.store.approve_skill_proposal(self.skill()["id"], self.general)
         update = self.skill(overwrite=True)
         self.store.approve_skill_proposal(update["id"], self.general, content="pasos nuevos")
-        self.assertIn("pasos nuevos", (self.general / "desplegar" / "SKILL.md").read_text())
+        self.assertIn("pasos nuevos", (self.general / "desplegar" / "SKILL.md").read_text(encoding="utf-8"))
         self.assertEqual(len(list((self.root / "skill_backups").iterdir())), 1)
 
     def test_a_database_of_the_previous_version_keeps_its_proposals(self) -> None:
-        with sqlite3.connect(self.root / "knowledge.db") as conn:
+        with closing(sqlite3.connect(self.root / "knowledge.db")) as conn, conn:
             conn.execute("ALTER TABLE skill_proposals DROP COLUMN retire_ids")
             conn.execute("ALTER TABLE skill_proposals DROP COLUMN overwrite")
             conn.execute(

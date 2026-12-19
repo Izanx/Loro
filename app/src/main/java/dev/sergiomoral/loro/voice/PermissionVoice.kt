@@ -1,8 +1,5 @@
 package dev.sergiomoral.loro.voice
 
-/** What a spoken answer means for a pending permission request. */
-enum class VoiceDecision { Approve, Reject }
-
 // Approving runs a command or edits files, so it needs an explicit word: a stray «sí», «vale» or «ok» (a
 // television, someone else in the room, a misheard word) must never authorise anything. Words that people say in
 // ordinary talk («adelante» to someone coming in, «allow», «proceed») are not on the list either (ADR-25).

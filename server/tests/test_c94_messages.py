@@ -139,7 +139,7 @@ class C94MessagesTests(unittest.IsolatedAsyncioTestCase):
         ctx.cfg_mgr.config.mcp_action_timeout = 240
         registered = routes.register(FastAPI(), ctx)
         self.profile.background = True
-        (self.root / "Makefile").write_text("test:\n\ttrue\n")  # the project's own `test` command is `make test`
+        (self.root / "Makefile").write_text("test:\n\ttrue\n", encoding="utf-8")  # the project's own `test` command is `make test`
         with (mock.patch.object(routes.worktrees, "repo_root", return_value=self.root),
               mock.patch.object(routes.project_secrets, "values_for", return_value={}),
               mock.patch.object(routes.project_secrets, "environment", return_value={"PATH": "/bin"}),

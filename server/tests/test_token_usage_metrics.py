@@ -7,6 +7,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
+from posix_only import posix_only
+
 from loro_api.metrics import MetricsStore
 
 
@@ -48,6 +50,7 @@ class TokenUsageMetricsTests(unittest.TestCase):
                 conn.execute("DELETE FROM turn_usage WHERE created_at < ?", ((now - timedelta(days=10)).isoformat(),))
             self.assertEqual(len(store.summary(90)["tokens"]["by_day"]), 10)
 
+    @posix_only("time.tzset")
     def test_days_follow_the_local_clock(self) -> None:
         self.addCleanup(time.tzset)
         with mock.patch.dict("os.environ", {"TZ": "Etc/GMT-14"}), tempfile.TemporaryDirectory() as tmp:

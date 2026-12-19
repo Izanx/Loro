@@ -297,10 +297,6 @@ fun MainViewModel.cancelTerminalCommand() {
     _uiState.update { it.copy(terminalRunning = false) }
 }
 
-fun MainViewModel.clearTerminalOutput() {
-    _uiState.update { it.copy(terminalOutput = emptyList()) }
-}
-
 fun MainViewModel.startNewSession() {
     if (_uiState.value.isSwitchingEngine) return
     saveDraft(_uiState.value.activeConversationId, _uiState.value.inputText)

@@ -75,6 +75,22 @@ class SetupRouteTests(unittest.TestCase):
             reached, _ = run("http", "/api/setup/config", method="POST", headers=owner)
             self.assertTrue(reached, extra)
 
+    def test_welcome_opens_after_the_jump_from_http_to_https(self) -> None:
+        """Applying the connection restarts over HTTPS: the browser calls that navigation cross-site, and the
+        page must still open (it was answering «Unauthorized»)."""
+        jump = {"host": "127.0.0.1:8765", "sec-fetch-site": "cross-site", "sec-fetch-mode": "navigate", "sec-fetch-dest": "document"}
+        for path in ("/welcome", "/setup", "/ui"):
+            self.assertTrue(run("http", path, headers=jump)[0], path)
+
+    def test_cross_site_requests_to_setup_data_stay_refused(self) -> None:
+        base = {"host": "127.0.0.1:8765", "sec-fetch-site": "cross-site"}
+        for extra in ({"sec-fetch-mode": "cors", "sec-fetch-dest": "empty"},
+                      {"sec-fetch-mode": "navigate", "sec-fetch-dest": "iframe"},
+                      {"sec-fetch-mode": "navigate", "sec-fetch-dest": "document", "origin": "http://evil.example"}):
+            self.assertFalse(run("http", "/welcome", headers={**base, **extra})[0], extra)
+        navigate = {**base, "sec-fetch-mode": "navigate", "sec-fetch-dest": "document"}
+        self.assertFalse(run("http", "/api/setup/state", headers=navigate)[0])
+
     def test_changing_settings_on_this_computer_needs_the_key(self) -> None:
         for path in ("/api/setup/config", "/api/setup/pair-code", "/api/setup/token/regenerate"):
             reached, status = run("http", path, method="POST", headers={"host": "127.0.0.1:8765"})

@@ -29,14 +29,14 @@ class TurnChangesTests(unittest.TestCase):
         for folder in folders:
             self.addCleanup(folder.cleanup)
         data, home = (Path(f.name).resolve() for f in folders)
-        patcher = mock.patch.dict("os.environ", {"HOME": str(home)})
+        patcher = mock.patch.dict("os.environ", {"HOME": str(home), "USERPROFILE": str(home)})
         patcher.start()
         self.addCleanup(patcher.stop)
         self.project = home / "proj"
         self.project.mkdir()
         git(self.project, "init", "-q")
-        (self.project / "old.txt").write_text("a\n")
-        (self.project / "mine.txt").write_text("before the turn\n")
+        (self.project / "old.txt").write_text("a\n", encoding="utf-8")
+        (self.project / "mine.txt").write_text("before the turn\n", encoding="utf-8")
         git(self.project, "add", "old.txt")
         git(self.project, "commit", "-qm", "start")
         self.cfg = ConfigManager(data)
@@ -49,8 +49,8 @@ class TurnChangesTests(unittest.TestCase):
         project = self.project
 
         async def agent(_self: Any, ctx: Any, **_: Any) -> Any:
-            (project / "old.txt").write_text("changed by a script\n")
-            (project / "new.txt").write_text("new\n")
+            (project / "old.txt").write_text("changed by a script\n", encoding="utf-8")
+            (project / "new.txt").write_text("new\n", encoding="utf-8")
             git(project, "add", "old.txt", "new.txt")
             git(project, "commit", "-qm", "by the agent")
             yield {"type": "done", "conversation_id": CID, "response": "hecho"}
@@ -72,10 +72,10 @@ class TurnChangesTests(unittest.TestCase):
         command = {"type": "status", "state": "tool", "tool_name": "run_command", "step_state": "DONE"}
 
         async def agent(_self: Any, ctx: Any, **_: Any) -> Any:
-            (project / "one.txt").write_text("1\n")
+            (project / "one.txt").write_text("1\n", encoding="utf-8")
             yield {**command, "step_index": 0}
             yield {**command, "step_index": 1}  # nothing new: no second notice
-            (project / "two.txt").write_text("2\n")
+            (project / "two.txt").write_text("2\n", encoding="utf-8")
             yield {**command, "step_index": 2}
             yield {"type": "done", "conversation_id": CID, "response": "hecho"}
 
@@ -93,7 +93,7 @@ class TurnChangesTests(unittest.TestCase):
         project, data = self.project, self.cfg.data_dir
 
         async def connector() -> Any:
-            (project / "printed.txt").write_text("x\n")
+            (project / "printed.txt").write_text("x\n", encoding="utf-8")
             yield {"type": "delta", "text": "hecho"}
             yield {"type": "done", "conversation_id": "", "response": "hecho"}
 
@@ -110,7 +110,7 @@ class TurnChangesTests(unittest.TestCase):
         project, data = self.project, self.cfg.data_dir
 
         async def stopped() -> Any:
-            (project / "half.txt").write_text("x\n")
+            (project / "half.txt").write_text("x\n", encoding="utf-8")
             yield {"type": "delta", "text": "…"}
 
         async def main() -> None:
@@ -125,7 +125,7 @@ class TurnChangesTests(unittest.TestCase):
 
         def turn(name: str, text: str) -> None:
             before = turn_changes.snapshot(project)
-            (project / name).write_text(text)
+            (project / name).write_text(text, encoding="utf-8")
             after = turn_changes.snapshot(project)
             assert before is not None and after is not None
             turn_changes.save(data, CID, before[0], before[1], after[1])
@@ -145,7 +145,7 @@ class TurnChangesTests(unittest.TestCase):
     def test_the_turn_at_work_is_the_last_turn_and_counts_in_the_whole_conversation(self) -> None:
         data, project = self.cfg.data_dir, self.project
         before = turn_changes.snapshot(project)
-        (project / "first.txt").write_text("earlier turn\n")
+        (project / "first.txt").write_text("earlier turn\n", encoding="utf-8")
         after = turn_changes.snapshot(project)
         assert before is not None and after is not None
         turn_changes.save(data, CID, before[0], before[1], after[1])
@@ -154,13 +154,13 @@ class TurnChangesTests(unittest.TestCase):
         async def working() -> Any:
             yield {"type": "status", "state": "thinking", "conversation_id": CID}
             seen["empty"] = turn_changes.review(data, CID, project, last_only=True)["files"]
-            (project / "now.txt").write_text("this turn\n")
+            (project / "now.txt").write_text("this turn\n", encoding="utf-8")
             seen["running"] = turn_changes.is_running(CID)
             seen["last"] = [f["display_path"] for f in turn_changes.review(data, CID, project, last_only=True)["files"]]
             seen["all"] = sorted(f["display_path"] for f in turn_changes.review(data, CID, project)["files"])
             # Approved halfway: a later change to another file must not undo it.
             seen["keys"] = set(turn_changes.approval_keys(data, CID, project, str(project / "now.txt")))
-            (project / "later.txt").write_text("still the same turn\n")
+            (project / "later.txt").write_text("still the same turn\n", encoding="utf-8")
             yield {"type": "done", "conversation_id": CID}
 
         async def main() -> None:
@@ -183,7 +183,7 @@ class TurnChangesTests(unittest.TestCase):
         assert before is not None
         query = f"/diff?workdir={project}&conversation_id={CID}&source=session&session_scope=last"
         with mock.patch.dict(turn_changes._RUNNING, {CID: before}):
-            (project / "live.txt").write_text("being written\n")
+            (project / "live.txt").write_text("being written\n", encoding="utf-8")
             status, body, _ = request(self.app, "GET", query, token=self.key)
             self.assertEqual(status, 200)
             self.assertTrue(body["turn_running"])
@@ -196,7 +196,7 @@ class TurnChangesTests(unittest.TestCase):
         status = subprocess.run(["git", "-C", str(self.project), "status", "--porcelain"], capture_output=True, text=True)
         self.assertIn("?? mine.txt", status.stdout)
         assert before is not None
-        (self.project / "mine.txt").write_text("edited\n")
+        (self.project / "mine.txt").write_text("edited\n", encoding="utf-8")
         after = turn_changes.snapshot(self.project)
         assert after is not None
         turn_changes.save(self.cfg.data_dir, CID, before[0], before[1], after[1])
@@ -207,12 +207,12 @@ class TurnChangesTests(unittest.TestCase):
         project, data = self.project, self.cfg.data_dir
         zero = turn_changes.snapshot(project)
         assert zero is not None
-        (project / "mine.txt").write_text("turn one\n")
-        (project / "new.txt").write_text("added by turn one\n")
+        (project / "mine.txt").write_text("turn one\n", encoding="utf-8")
+        (project / "new.txt").write_text("added by turn one\n", encoding="utf-8")
         one = turn_changes.snapshot(project)
         assert one is not None
         turn_changes.save(data, CID, zero[0], zero[1], one[1])
-        (project / "mine.txt").write_text("turn two\n")
+        (project / "mine.txt").write_text("turn two\n", encoding="utf-8")
         (project / "new.txt").unlink()
         two = turn_changes.snapshot(project)
         assert two is not None
@@ -226,7 +226,7 @@ class TurnChangesTests(unittest.TestCase):
         # Back to before turn one: mine.txt as it was, new.txt gone.
         result = turn_changes.restore(data, CID, project, 0)
         self.assertEqual(result["restored"], 1)  # new.txt was already deleted by turn two; only mine.txt differed
-        self.assertEqual((project / "mine.txt").read_text(), "before the turn\n")
+        self.assertEqual((project / "mine.txt").read_text(encoding="utf-8"), "before the turn\n")
         self.assertFalse((project / "new.txt").exists())
         # The real index is untouched: mine.txt is still untracked, old.txt tracked.
         status = subprocess.run(["git", "-C", str(project), "status", "--porcelain"], capture_output=True, text=True).stdout
@@ -235,7 +235,7 @@ class TurnChangesTests(unittest.TestCase):
         undo = turn_changes.checkpoints(data, CID, project)[0]
         self.assertEqual(undo["index"], 2)
         turn_changes.restore(data, CID, project, undo["index"])
-        self.assertEqual((project / "mine.txt").read_text(), "turn two\n")
+        self.assertEqual((project / "mine.txt").read_text(encoding="utf-8"), "turn two\n")
 
     def test_restore_refuses_while_a_turn_works_and_for_a_missing_checkpoint(self) -> None:
         before = turn_changes.snapshot(self.project)

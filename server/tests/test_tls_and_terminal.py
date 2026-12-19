@@ -28,7 +28,7 @@ class SelfSignedCertificateTests(unittest.TestCase):
                 self.assertEqual(key.stat().st_mode & 0o777, 0o600)
             key.unlink()
             second = self.make(Path(tmp))
-            cert.write_text("roto")
+            cert.write_text("roto", encoding="utf-8")
             third = self.make(Path(tmp))
             self.assertEqual(len({first, second, third}), 3)
 

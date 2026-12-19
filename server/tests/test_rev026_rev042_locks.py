@@ -54,7 +54,7 @@ class LockTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_delete_waits_for_a_save_in_progress(self) -> None:
         target = self.project / "notes.txt"
-        target.write_text("draft")
+        target.write_text("draft", encoding="utf-8")
         delete = endpoint(self.app, "/workspace/delete", "POST")
         lock: asyncio.Lock = inspect.getclosurevars(
             endpoint(self.app, "/workspace/move", "POST")).nonlocals["workspace_write_lock"]  # the lock saves take

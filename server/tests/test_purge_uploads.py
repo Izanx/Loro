@@ -19,7 +19,7 @@ class PurgeTests(unittest.TestCase):
             old, recent, other, nested = (folder / "loro_api_file_old.png", folder / "loro_api_file_new.png",
                                           folder / "otra-cosa.txt", folder / "loro_api_file_dir")
             for path in (old, recent, other):
-                path.write_text("x")
+                path.write_text("x", encoding="utf-8")
             nested.mkdir()
             for path in (old, other):
                 os.utime(path, (now - 40 * 86400, now - 40 * 86400))

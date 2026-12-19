@@ -52,3 +52,7 @@ CLAUDE.md
 GEMINI.md
 AGENTS.override.md
 
+
+# Builds of the packaged app (scripts/package_release.py)
+release/
+keystore.properties

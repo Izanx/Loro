@@ -1,6 +1,7 @@
 """«Actividad»: what happened, from the turn journal and the security alerts."""
 
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -19,12 +20,20 @@ class ActivityHistoryTests(unittest.TestCase):
         for folder in folders:
             self.addCleanup(folder.cleanup)
         data, home, self.project = (Path(f.name).resolve() for f in folders)
-        patcher = mock.patch.dict("os.environ", {"HOME": str(home), "CLAUDE_CONFIG_DIR": str(home / ".claude")})
+        patcher = mock.patch.dict("os.environ", {"HOME": str(home), "USERPROFILE": str(home), "CLAUDE_CONFIG_DIR": str(home / ".claude")})
         patcher.start()
         self.addCleanup(patcher.stop)
         self.cfg = ConfigManager(data)
         self.app = create_app(cfg_mgr=self.cfg)
         self.journal = RunJournal(data / "runs.sqlite3")
+        start = self.journal.start
+
+        def start_apart(*args, **kwargs):  # the order is by time: Windows clocks tick every ~15 ms, so two starts could tie
+            run = start(*args, **kwargs)
+            time.sleep(0.03)
+            return run
+
+        self.journal.start = start_apart  # type: ignore[method-assign]
 
     def get(self, path: str) -> dict:
         status, body, _ = request(self.app, "GET", path, token=self.cfg.config.api_token)

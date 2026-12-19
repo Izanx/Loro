@@ -1,6 +1,7 @@
 """The menu bar icon is Loro's head: a template image on macOS, a coloured one with a state dot elsewhere."""
 
 import platform
+import sys
 import unittest
 from unittest import mock
 
@@ -119,3 +120,18 @@ class RetinaMenuBarImageTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PinTrayIconTests(unittest.TestCase):
+    def test_a_virtual_environment_is_pinned_by_the_interpreter_windows_records(self) -> None:
+        venv = r"C:\Loro\venv\Scripts\pythonw.exe"
+        base = r"C:\Python312\pythonw.exe"
+        with mock.patch.object(sys, "executable", venv), mock.patch.object(sys, "_base_executable", base, create=True):
+            found = tray._tray_executables()
+        self.assertEqual({venv.lower(), base.lower(), r"c:\python312\python.exe", r"c:\loro\venv\scripts\python.exe"}, found)
+        self.assertEqual({r"c:\x\app.exe"}, tray._tray_executables(r"C:\X\App.exe"))
+
+    def test_does_nothing_outside_windows(self) -> None:
+        if sys.platform == "win32":
+            self.skipTest("this machine is Windows")
+        self.assertFalse(tray.pin_tray_icon())

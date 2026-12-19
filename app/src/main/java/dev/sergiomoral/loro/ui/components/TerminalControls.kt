@@ -15,27 +15,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.WrapText
-import androidx.compose.material.icons.rounded.AttachFile
-import androidx.compose.material.icons.rounded.CleaningServices
-import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
-import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.VerticalAlignBottom
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import dev.sergiomoral.loro.ui.i18n.tr
 import dev.sergiomoral.loro.ui.theme.GeminiBlue
@@ -46,18 +36,6 @@ import dev.sergiomoral.loro.ui.theme.GeminiSurfaceContainer
 import dev.sergiomoral.loro.ui.theme.GeminiText
 import dev.sergiomoral.loro.ui.theme.GeminiTextMuted
 import dev.sergiomoral.loro.ui.theme.LoroMono
-
-internal enum class TerminalTool(val label: String, val icon: ImageVector) {
-    Search("Search the output", Icons.Rounded.Search),
-    Wrap("Wrap long lines", Icons.AutoMirrored.Rounded.WrapText),
-    Highlight("Highlight errors and warnings", Icons.Rounded.Palette),
-    End("Go to the end", Icons.Rounded.VerticalAlignBottom),
-    History("Recent commands", Icons.Rounded.History),
-    Attach("Insert a file or screenshot", Icons.Rounded.AttachFile),
-    Clear("Clear the screen", Icons.Rounded.CleaningServices),
-    Restart("Restart this terminal", Icons.Rounded.RestartAlt),
-    FullScreen("Full screen", Icons.Rounded.Fullscreen),
-}
 
 @Composable
 internal fun TerminalToolbar(active: Set<TerminalTool>, onTool: (TerminalTool) -> Unit) {

@@ -11,12 +11,9 @@ import dev.sergiomoral.loro.ui.theme.LoroMono
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.runtime.key
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -39,28 +36,22 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Code
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import dev.sergiomoral.loro.ui.i18n.Text
 import dev.sergiomoral.loro.ui.theme.GeminiSurfaceLow
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.selected
 import dev.sergiomoral.loro.ui.theme.GeminiSecondaryContainer
 import dev.sergiomoral.loro.ui.theme.GeminiOnSecondaryContainer
@@ -68,18 +59,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.material.icons.rounded.WrapText
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.sergiomoral.loro.data.DiffResponse
 import dev.sergiomoral.loro.ui.theme.GeminiBlue
 import dev.sergiomoral.loro.ui.theme.GeminiError
@@ -92,10 +78,8 @@ import dev.sergiomoral.loro.ui.theme.GeminiSurfaceHigh
 import dev.sergiomoral.loro.ui.theme.GeminiTeal
 import dev.sergiomoral.loro.ui.theme.GeminiText
 import dev.sergiomoral.loro.ui.theme.GeminiTextMuted
-
-enum class WorkspaceToolTab(val label: String) {
-    Files("Files"), Diffs("Diffs"), Repository("Repository"), Terminal("Terminal"), Artifacts("Artifacts")
-}
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -104,14 +88,12 @@ fun DiffViewerSheet(
     selectedPath: String?,
     isLoading: Boolean,
     onSelectFile: (String?) -> Unit,
-    onRefresh: () -> Unit,
     onDismiss: () -> Unit,
     activeWorkdir: String = "",
     terminalOutput: List<Pair<String, String>> = emptyList(),
     terminalRunning: Boolean = false,
     onRunCommand: (String) -> Unit = {},
     onCancelTerminal: () -> Unit = {},
-    onClearTerminal: () -> Unit = {},
     gitCommitTitle: String = "",
     gitCommitDescription: String = "",
     gitGeneratingCommit: Boolean = false,
@@ -753,7 +735,6 @@ fun DiffViewerSheet(
         content()
     }
 }
-
 
 @Composable
 internal fun StatText(added: Int, removed: Int) {

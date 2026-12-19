@@ -1,0 +1,73 @@
+name: Bug report / Fallo
+description: Something does not work as it should. / Algo no funciona como debería.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. The more exact you are, the faster it gets fixed. **Do not paste keys, tokens or the contents of `config.json`.**
+        Gracias por tomarte el tiempo. Cuanto más exacto seas, antes se arregla. **No pegues claves, tokens ni el contenido de `config.json`.**
+  - type: input
+    id: version
+    attributes:
+      label: Loro version / Versión de Loro
+      description: "Settings → Maintenance → Updates (web) or Settings → Updates (Android)."
+      placeholder: "0.8.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Where the server runs / Dónde corre el servidor
+      options: [macOS, Windows, Linux, Other / Otro]
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How you installed it / Cómo lo instalaste
+      options:
+        - Installer (install.sh / install.ps1) / Instalador
+        - Packaged app (Loro.app, Loro.exe) / App empaquetada
+        - From source / Desde el código fuente
+    validations:
+      required: true
+  - type: dropdown
+    id: client
+    attributes:
+      label: Where you see the problem / Dónde ves el problema
+      options: [Web in the browser / Web en el navegador, Android app / App Android, Server or installer / Servidor o instalador]
+    validations:
+      required: true
+  - type: dropdown
+    id: engine
+    attributes:
+      label: Agent involved / Agente implicado
+      options: [None or not sure / Ninguno o no lo sé, Claude Code, Codex CLI, Antigravity, OpenCode, Orchestrator / Orquestador, Own connector / Conector propio]
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened and what you expected / Qué pasó y qué esperabas
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / Pasos para reproducirlo
+      placeholder: "1. …\n2. …\n3. …"
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `loro doctor` / Salida de `loro doctor`
+      description: "Run `loro doctor` in a terminal and paste the result: it says how Loro is installed and what it can find, and has nothing private in it. / Ejecuta `loro doctor` en una terminal y pega el resultado: dice cómo está instalado Loro y qué encuentra, y no lleva nada privado."
+      render: text
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log lines / Líneas del registro
+      description: "Settings → Maintenance → Logs (turn on «Hide tokens and prompts» first) or the console output. Remove anything private. / Ajustes → Mantenimiento → Registro (activa antes «Ocultar tokens y prompts»), o la salida de la consola. Quita lo privado."
+      render: text
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or anything else / Capturas o algo más

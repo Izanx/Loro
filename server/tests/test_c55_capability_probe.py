@@ -86,8 +86,8 @@ class ProbeTests(unittest.TestCase):
                 self.assertNotIn(program, {"sh", "bash", "zsh"}, command)
 
     def test_build_tools_come_from_the_project_files(self) -> None:
-        (self.root / "package.json").write_text("{}")
-        (self.root / "gradlew").write_text("")
+        (self.root / "package.json").write_text("{}", encoding="utf-8")
+        (self.root / "gradlew").write_text("", encoding="utf-8")
         (self.root / "App.xcodeproj").mkdir()
         # The project's own wrapper is never run before the owner trusts the capability: Java is asked instead.
         self.assertEqual(build_commands(self.root),
@@ -180,6 +180,66 @@ class RouteTests(unittest.TestCase):
             worker = next(w for w in load_profile(path).executors if w.id == "haiku-1")  # type: ignore[union-attr]
             self.assertEqual(worker.project_capabilities[str(real)]["build_and_test"].status, "yes")
 
+
+    def test_the_activity_list_has_a_row_to_decide_each_passed_test(self) -> None:
+        from asgi_client import request
+
+        from loro_api.config import ConfigManager
+        from loro_api.orchestrator import save_profile
+        from loro_api.server import create_app
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = ConfigManager(Path(tmp) / "data")
+            save_profile(cfg.data_dir / "orchestrator.json", OrchestratorProfile.from_dict(TEAM))
+            app = create_app(cfg_mgr=cfg)
+            ProbeStore(cfg.data_dir / "capability_probes.json").record(
+                "haiku-1", "/p", "build_and_test", "claude", "haiku", "auto", ProbeResult("passed"))
+            token = cfg.config.api_token
+            _, inbox, _ = request(app, "GET", "/inbox", token=token, headers={"X-Loro-Lang": "es"})
+            rows = [r for r in inbox["items"] if r["kind"] == "proposals"]
+            self.assertEqual([r["target"] for r in rows], ["adjustment"])  # no aggregate row besides it
+            self.assertEqual(rows[0]["action"], {"type": "capability", "executor_id": "haiku-1", "project": "/p",
+                                                 "capability": "build_and_test", "profile_id": "default"})
+            self.assertIn("haiku-1", rows[0]["title"])
+            self.assertEqual(request(app, "POST", "/orchestrator/suggestions/capability/apply", token=token,
+                                     body=rows[0]["action"])[0], 200)
+            _, inbox, _ = request(app, "GET", "/inbox", token=token)
+            self.assertEqual([r for r in inbox["items"] if r["kind"] == "proposals"], [])
+
+    def test_two_approvals_at_once_both_stay_and_an_old_team_is_refused(self) -> None:
+        import asyncio
+
+        from asgi_client import arequest, request
+
+        from loro_api.config import ConfigManager
+        from loro_api.orchestrator import load_profile, save_profile
+        from loro_api.server import create_app
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = ConfigManager(Path(tmp) / "data")
+            path = cfg.data_dir / "orchestrator.json"
+            save_profile(path, OrchestratorProfile.from_dict(TEAM))
+            app = create_app(cfg_mgr=cfg)
+            store = ProbeStore(cfg.data_dir / "capability_probes.json")
+            for worker, model in (("haiku-1", "haiku"), ("sonnet", "sonnet")):
+                store.record(worker, "/p", "build_and_test", "claude", model, "auto", ProbeResult("passed"))
+            token = cfg.config.api_token
+            _, inbox, _ = request(app, "GET", "/inbox", token=token)
+            rows = [r for r in inbox["items"] if r["kind"] == "proposals"]
+            self.assertEqual(len(rows), 2)
+            self.assertIn("p", rows[0]["detail"])  # a build proposal says which project it is for
+
+            async def both() -> list[int]:
+                answers = await asyncio.gather(*(arequest(
+                    app, "POST", "/orchestrator/suggestions/capability/apply", token=token, body=row["action"]) for row in rows))
+                return [answer[0] for answer in answers]
+
+            self.assertEqual(asyncio.run(both()), [200, 200])
+            saved = load_profile(path)
+            done = [w.id for w in saved.executors if w.project_capabilities.get(str(Path("/p").resolve()))]  # type: ignore[union-attr]  # the server keys by the resolved path
+            self.assertEqual(sorted(done), ["haiku-1", "sonnet"])
+            stale = {**rows[0]["action"], "profile_id": "another-team"}
+            self.assertEqual(request(app, "POST", "/orchestrator/suggestions/capability/apply", token=token, body=stale)[0], 409)
 
     def test_accepting_needs_an_open_passed_test(self) -> None:
         from asgi_client import request

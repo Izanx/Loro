@@ -20,8 +20,8 @@ class NonAsciiTest(unittest.TestCase):
         git(self.root, "init", "-q")
         git(self.root, "config", "user.email", "a@b.c")
         git(self.root, "config", "user.name", "t")
-        (self.root / "canción.txt").write_text("uno\n")
-        (self.root / "plain.txt").write_text("x\n")
+        (self.root / "canción.txt").write_text("uno\n", encoding="utf-8")
+        (self.root / "plain.txt").write_text("x\n", encoding="utf-8")
         git(self.root, "add", ".")
         git(self.root, "commit", "-qm", "init")
 
@@ -30,7 +30,7 @@ class NonAsciiTest(unittest.TestCase):
         self.assertEqual(found, ["canción.txt"])
 
     def test_new_untracked_accented_file_is_found_too(self) -> None:
-        (self.root / "Presentación.md").write_text("hola\n")
+        (self.root / "Presentación.md").write_text("hola\n", encoding="utf-8")
         found = [m["path"] for m in workspace.search(self.root, "presentaci", False)["matches"]]
         self.assertEqual(found, ["Presentación.md"])
 
@@ -40,7 +40,7 @@ class NonAsciiTest(unittest.TestCase):
         self.assertEqual(diffstat.parse(diff), {"canción.txt": (1, 0)})
 
     def test_plain_diff_ignores_user_config(self) -> None:
-        (self.root / "canción.txt").write_text("uno\ndos\n")
+        (self.root / "canción.txt").write_text("uno\ndos\n", encoding="utf-8")
         git(self.root, "config", "diff.noprefix", "true")
         git(self.root, "config", "color.ui", "always")
         git(self.root, "config", "core.quotepath", "true")

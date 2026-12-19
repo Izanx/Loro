@@ -27,15 +27,15 @@ class PlantedGitConfigTests(unittest.TestCase):
         _git(self.root, "init", "-q", "-b", "main", str(self.repo))
         _git(self.repo, "config", "user.email", "t@example.com")
         _git(self.repo, "config", "user.name", "T")
-        (self.repo / "a.txt").write_text("a\n")
+        (self.repo / "a.txt").write_text("a\n", encoding="utf-8")
         _git(self.repo, "add", "-A")
         _git(self.repo, "commit", "-q", "-m", "init")
         self.mark = self.root / "ran"
         hook = self.root / "hook.sh"
-        hook.write_text(f"#!/bin/sh\ntouch {self.mark}\n")
+        hook.write_text(f"#!/bin/sh\ntouch {self.mark}\n", encoding="utf-8")
         hook.chmod(0o755)
         _git(self.repo, "config", "core.fsmonitor", str(hook))  # what a sandboxed agent can write into .git/config
-        (self.repo / "b.txt").write_text("b\n")
+        (self.repo / "b.txt").write_text("b\n", encoding="utf-8")
 
     def test_loro_git_tool_status_does_not_run_the_monitor(self) -> None:
         mcp_tools._git_exec(self.repo, "status", "--short")
@@ -43,7 +43,7 @@ class PlantedGitConfigTests(unittest.TestCase):
 
     def test_the_commit_of_the_tool_does_not_run_a_planted_hook(self) -> None:
         hook = self.repo / ".git" / "hooks" / "pre-commit"
-        hook.write_text(f"#!/bin/sh\ntouch {self.mark}\n")
+        hook.write_text(f"#!/bin/sh\ntouch {self.mark}\n", encoding="utf-8")
         hook.chmod(0o755)
         mcp_tools._git_exec(self.repo, "add", "b.txt")
         mcp_tools._git_exec(self.repo, "commit", "-m", "x")

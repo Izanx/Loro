@@ -82,7 +82,9 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
         # One row for each place they are reviewed (C-54): memories and skills, and the orchestrator's settings
         # (proposed profiles and adjustment suggestions). `target` says which screen the row opens.
         knowledge = counts.get("memories", 0) + counts.get("skills", 0)
-        orchestrator = counts.get("orchestrator", 0)
+        adjustments = await activity_service.adjustment_items()
+        items.extend(adjustments)
+        orchestrator = await activity_service.profile_proposal_count()  # the adjustments have their own rows
         if knowledge:
             items.append({"kind": "proposals", "target": "knowledge", "title": i18n.t("{} proposals to review", knowledge),
                           "detail": "", "conversation_id": None})

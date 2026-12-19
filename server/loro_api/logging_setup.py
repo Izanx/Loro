@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import logging
+import os
 import re
+import sys
 import time
 from collections import deque
 from logging.handlers import RotatingFileHandler
@@ -91,9 +93,71 @@ class RingBufferHandler(logging.Handler):
             pass
 
 
+def _release_file(handler: logging.FileHandler) -> None:
+    """On Windows an open file cannot be deleted, renamed or replaced by anybody else (the user clearing the log folder, an
+    uninstall, a test cleaning up): close it after each record and let the next one open it again in append mode."""
+    if sys.platform == "win32" and handler.stream is not None:
+        handler.acquire()
+        try:
+            if handler.stream is not None:
+                handler.stream.flush()
+                handler.stream.close()
+                handler.stream = None  # type: ignore[assignment]
+        finally:
+            handler.release()
+
+
+def _ignore_missing_file(handler: logging.Handler, record: logging.LogRecord) -> bool:
+    """The log folder was deleted or is locked: a log line must never turn into a traceback for every handler and every record."""
+    return isinstance(sys.exc_info()[1], OSError)
+
+
+class ReleasingFileHandler(logging.FileHandler):
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            super().emit(record)
+        except OSError:  # opening a file that is gone must not raise into the code that logged
+            self.handleError(record)
+            return
+        _release_file(self)
+
+    def handleError(self, record: logging.LogRecord) -> None:
+        if not _ignore_missing_file(self, record):
+            super().handleError(record)
+
+
+class ReleasingRotatingFileHandler(RotatingFileHandler):
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            super().emit(record)
+        except OSError:  # opening a file that is gone must not raise into the code that logged
+            self.handleError(record)
+            return
+        _release_file(self)
+
+    def handleError(self, record: logging.LogRecord) -> None:
+        if not _ignore_missing_file(self, record):
+            super().handleError(record)
+
+
+def _drop_file_handlers(*loggers: logging.Logger) -> None:
+    """Loro writes one log file per process (its data folder): a file handler left from an earlier configuration, for another
+    folder, must not stay attached (it would keep a deleted folder's file in every record from now on)."""
+    for logger in loggers:
+        for existing in list(logger.handlers):
+            if isinstance(existing, (ReleasingFileHandler, ReleasingRotatingFileHandler)):
+                logger.removeHandler(existing)
+                try:
+                    existing.close()
+                except Exception:
+                    pass
+
+
 def setup_ring_logger(logger_name: str = "loro-api", log_file: Path | None = None) -> RingBufferHandler:
     """Attach a ring buffer (and optional file handler) to the named logger."""
     target = logging.getLogger(logger_name)
+    if log_file is not None:
+        log_file = Path(os.path.abspath(log_file))  # a handler keeps an absolute path: compare like with like
     ring = RingBufferHandler(maxlen=250)
     fmt = LoroFormatter("%(asctime)s [%(levelname)s] %(message)s", privacy_mask=True)
     ring.setFormatter(fmt)
@@ -102,13 +166,18 @@ def setup_ring_logger(logger_name: str = "loro-api", log_file: Path | None = Non
         if isinstance(existing, RingBufferHandler):
             target.removeHandler(existing)
     target.addHandler(ring)
+    if log_file is not None:
+        for existing in list(target.handlers):
+            if isinstance(existing, ReleasingFileHandler) and Path(existing.baseFilename) != log_file:
+                target.removeHandler(existing)  # a handler of another data folder from an earlier configuration
+                existing.close()
 
     if log_file is not None and not any(
         isinstance(h, logging.FileHandler) and Path(getattr(h, "baseFilename", "")) == log_file
         for h in target.handlers
     ):
         try:
-            fh = logging.FileHandler(log_file, encoding="utf-8")
+            fh = ReleasingFileHandler(log_file, encoding="utf-8", delay=True)  # not opened until the first record
             fh.setFormatter(fmt)
             target.addHandler(fh)
         except Exception:
@@ -139,26 +208,17 @@ def apply_log_settings(
     fmt = LoroFormatter(LOG_FORMAT, privacy_mask=settings.privacy_mask)
     log_filter = PrivacyAndCategoryFilter(settings)
 
-    resolved_target = log_file.resolve()
-    # Close/remove existing RotatingFileHandlers for this log_file so size/backupCount take effect immediately.
-    for existing in list(root.handlers):
-        if isinstance(existing, RotatingFileHandler) and Path(existing.baseFilename).resolve() == resolved_target:
-            root.removeHandler(existing)
-            for name in ("uvicorn",):
-                srv = logging.getLogger(name)
-                if existing in srv.handlers:
-                    srv.removeHandler(existing)
-            try:
-                existing.close()
-            except Exception:
-                pass
+    # Close/remove the existing file handlers (this log file's, so size/backupCount take effect immediately, and any left by
+    # another data folder: there is one log file per process).
+    _drop_file_handlers(root, logging.getLogger("uvicorn"), logging.getLogger("loro-api"))
 
     try:
-        handler = RotatingFileHandler(
+        handler = ReleasingRotatingFileHandler(
             log_file,
             maxBytes=max(1, settings.max_file_mb) * 1_000_000,
             backupCount=max(1, settings.backup_count),
             encoding="utf-8",
+            delay=True,  # not opened until the first record: a quiet server holds no file
         )
         handler.setFormatter(fmt)
         _replace_filter(handler, log_filter)

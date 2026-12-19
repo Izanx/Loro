@@ -96,11 +96,12 @@ internal fun QueuedMessageEditor(
                 ) {
                     attachments.forEach { att ->
                         val chosen = selected == att.key
+                        val toggle = { selected = if (chosen) null else att.key }
                         Box(
                             Modifier.size(60.dp).clip(RoundedCornerShape(12.dp))
-                                .clickable(role = Role.Button) { selected = if (chosen) null else att.key },
+                                .clickable(role = Role.Button, onClick = toggle),
                         ) {
-                            AttachmentThumb(att, 60.dp)
+                            AttachmentThumb(att, 60.dp, toggle)
                             if (chosen) Surface(Modifier.matchParentSize(), color = GeminiBlue.copy(alpha = 0.25f), border = BorderStroke(2.dp, GeminiBlue)) {}
                         }
                     }
@@ -162,10 +163,11 @@ internal fun QueuedMessageEditor(
 
 /** An attachment as a square: the picture when it is one (from the phone or from the server), else a document mark. */
 @Composable
-private fun AttachmentThumb(att: QueueAttachmentView, size: androidx.compose.ui.unit.Dp) {
+private fun AttachmentThumb(att: QueueAttachmentView, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit = {}) {
     when {
         att.isImage && att.uri != null -> UriThumbnail(uri = att.uri, size = size)
-        att.isImage && att.url != null -> RemoteThumbnail(url = att.url, size = size)
+        // The picture has its own click handler: it must be the one that selects, or the tap never reaches the square around it.
+        att.isImage && att.url != null -> RemoteThumbnail(url = att.url, size = size, onClick = onClick)
         else -> Surface(Modifier.size(size), color = GeminiSurfaceHigh) {
             Column(Modifier.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Icon(Icons.Rounded.Description, null, tint = GeminiBlue)

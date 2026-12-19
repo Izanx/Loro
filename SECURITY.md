@@ -1,61 +1,79 @@
-# Seguridad de Loro
+**English** | [Español](SECURITY.es.md)
 
-Loro deja controlar desde el móvil o el navegador a agentes que ejecutan cosas en tu ordenador. Este documento dice qué protege y qué no.
+# Loro security
 
-## La regla que importa
+Loro lets you control, from your phone or a browser, agents that run things on your computer. This document says what it protects and what it does not.
 
-Quien tenga acceso completo puede pedir a un agente que lea, cambie, borre o ejecute cosas con tus permisos de usuario. Trata la clave y los dispositivos emparejados como el acceso a tu propio ordenador.
+## The rule that matters
 
-## Quién puede hacer qué
+Whoever has full access can ask an agent to read, change, delete or run things with your user's permissions. Treat the access key and the paired devices like access to your own computer.
 
-- **Dueño** (clave de acceso, o la web abierta desde el icono de Loro): todo, incluido emparejar, revocar, cambiar ajustes, ver el registro de seguridad y gestionar secretos.
-- **Dispositivo completo** (emparejado por QR): conversar con los agentes y usar los proyectos. No cambia ajustes ni empareja a otros. La terminal remota está apagada salvo que la actives.
-- **Dispositivo de solo lectura:** mirar, sin ejecutar ni cambiar.
-- **Otro proceso de tu ordenador:** puede leer parte de la configuración en `/api/setup/*`, sin la clave. Para cambiar algo necesita ser el dueño. Un proceso que corra con tu mismo usuario y lea el disco puede obtener la clave de `config.json`: Loro no protege frente a eso.
-- **Agente:** corre con tu usuario. Los permisos de cada motor y el techo del equipo del orquestador limitan lo que hace, pero no son un aislamiento del sistema.
-- **Red local e internet:** necesitan la clave o el token de su dispositivo. Los intentos fallidos se limitan por dirección y en total.
+## Who can do what
 
-## Conexión
+- **Owner** (the access key, or the web opened from Loro's icon): everything, including pairing, revoking, changing settings, reading the security log and managing secrets.
+- **Full device** (paired by QR code): talk to the agents and use the projects. It cannot change settings or pair others. The remote terminal is off unless you turn it on.
+- **Read-only device:** look, without running or changing anything.
+- **Another process on your computer:** it can read part of the configuration at `/api/setup/*` without the key. To change anything it has to be the owner. A process running as your own user that can read the disk can get the key from `config.json`: Loro does not protect against that.
+- **Agent:** runs as your user. Each engine's permissions and the orchestrator team's ceiling limit what it does, but they are not system isolation.
+- **Local network and internet:** they need the key or their device's token. Failed attempts are limited per address and in total.
 
-- Es directa: no hay servidores intermedios de Loro.
-- Con certificado propio, la app fija su huella y rechaza otro certificado o uno caducado.
-- HTTP sin cifrar solo tiene sentido en este equipo, la red local o Tailscale. La app lo limita a esos casos; Android no permite expresarlo en su configuración de red.
-- Con Tailscale puedes usar su certificado de Let's Encrypt. Un dominio propio con Let's Encrypt hay que obtenerlo por tu cuenta e indicarlo como certificado personalizado.
-- Si publicas el servidor con un proxy o túnel, usa HTTPS y configura la dirección pública. El límite de intentos confía en las cabeceras de un proxy que corra en tu mismo equipo. Con un proxy o túnel delante, activa «Detrás de un proxy o un túnel» en la configuración: sin él, todo lo que llega por el proxy parece venir de este equipo y se salta las claves de las rutas de dueño. Con el ajuste, el panel de configuración y esas rutas piden la clave de acceso.
-- Con un proxy inverso que no añade `X-Forwarded-For` (nginx lo hace solo si se lo pides con `proxy_set_header X-Forwarded-For $remote_addr;`), Loro vería a todos los visitantes como si estuvieran en este ordenador y les dejaría leer sin clave las páginas de `/setup` y sus registros. Si usas uno, añade esa cabecera y activa «Detrás de un proxy o un túnel». Cloudflare Tunnel y Tailscale Serve ya la añaden.
+## Connection
 
-## Qué pueden hacer los agentes con las herramientas de Loro (MCP)
+- It is direct: there are no Loro servers in between.
+- With your own certificate, the app pins its fingerprint and refuses another certificate or an expired one.
+- Plain HTTP only makes sense on this computer, the local network or Tailscale. The app limits it to those cases; Android's network configuration cannot express that.
+- With Tailscale you can use its Let's Encrypt certificate. A domain of your own with Let's Encrypt has to be obtained by you and given as a custom certificate.
+- If you publish the server through a proxy or tunnel, use HTTPS and set the public address. The attempt limit trusts the headers of a proxy running on your own computer. With a proxy or tunnel in front, turn on «Behind a proxy or a tunnel» in the settings: without it, everything arriving through the proxy looks as if it came from this computer and skips the keys of the owner-only routes. With the setting on, the settings panel and those routes ask for the access key.
+- With a reverse proxy that does not add `X-Forwarded-For` (nginx does it only if you ask with `proxy_set_header X-Forwarded-For $remote_addr;`), Loro would see every visitor as if they were on this computer and let them read the `/setup` pages and their logs without a key. If you use one, add that header and turn on «Behind a proxy or a tunnel». Cloudflare Tunnel and Tailscale Serve already add it.
 
-Loro ofrece a cada agente 24 herramientas `loro_*`. Las usa con tus permisos de usuario, así que cuentan como parte de lo que el agente puede hacer:
+## What agents can do with Loro's tools (MCP)
 
-- Cada turno recibe un acceso propio, atado a su motor, conversación y proyecto. Vive en un archivo privado (0600) de la carpeta de datos, nunca en la línea de comandos, y desaparece al terminar el turno (como mucho a las 6 horas si el turno no avisa de su fin).
-- En un turno en **modo plan** (solo lectura) no pueden escribir en Git ni publicar. Publicar (subir cambios, desplegar) solo se permite en turnos con permiso completo y fuera del modo seguro; con «aceptar ediciones» o en modo seguro, las herramientas te preguntan antes. `loro_git` rechaza archivos sensibles (`.env`, claves, temporales) y exige confirmación explícita para fusionar o subir.
-- `loro_project_action` solo ejecuta las acciones que definiste para el proyecto (revisar, compilar, probar, publicar); desplegar exige confirmación explícita. `loro_send_file` sigue las mismas reglas de descarga que el servidor.
-- Memorias, skills y equipos del orquestador que un agente propone quedan pendientes hasta que los apruebes. Las herramientas del orquestador solo las ve su agente principal, y las del equipo, sus ejecutores.
-- Puedes apagar cualquier herramienta para todos los agentes en Ajustes → MCP. Un servidor MCP de terceros se ejecuta con tus permisos: lee su análisis en «Descubrir» antes de instalarlo y revisa lo que pide.
+Loro gives each agent 24 `loro_*` tools. It uses them with your user's permissions, so they count as part of what the agent can do:
 
-## Actualizaciones de Loro
+- Each turn gets its own access, tied to its engine, conversation and project. It lives in a private file (0600 on macOS and Linux; on Windows your user folder's permissions protect it) in the data folder, never on the command line, and disappears when the turn ends (after 6 hours at most if the turn never says it ended).
+- In a turn in **plan mode** (read-only) they cannot write to Git or publish. Publishing (pushing changes, deploying) is only allowed in turns with full permission and outside safe mode; with «accept edits» or in safe mode, the tools ask you first. `loro_git` refuses sensitive files (`.env`, keys, temporary files) and asks for explicit confirmation to merge or push.
+- `loro_project_action` only runs the actions you defined for the project (review, build, test, publish); deploying needs explicit confirmation. `loro_send_file` follows the same download rules as the server.
+- Memories, skills and orchestrator teams that an agent proposes stay pending until you approve them. The orchestrator's tools are only seen by its principal agent, and the team's, by its executors.
+- You can switch any tool off for all agents in Settings → MCP. A third-party MCP server runs with your permissions: read its analysis in «Discover» before installing it and review what it asks for.
 
-El botón **Actualizar ahora** (y la actualización automática, **apagada por defecto**) descarga la versión nueva del repositorio del proyecto en GitHub, la instala con `pip` en el entorno propio de Loro y reinicia el servidor. Eso significa ejecutar código que baja de ese repositorio: solo se usa una etiqueta de versión de la dirección configurada, por HTTPS y desde GitHub, y solo el dueño puede pedirlo. Si no te fías de recibir cambios sin revisarlos, deja la actualización automática apagada y actualiza a mano cuando hayas mirado qué cambia. No hay firma de las versiones: la confianza es la de la cuenta del repositorio.
+## Loro updates
 
-## Datos en el ordenador
+The **Update now** button (and automatic update, which is **off by default**) downloads the new version from the project's GitHub repository, installs it with `pip` in Loro's own environment and restarts the server. That means running code downloaded from that repository: only a version tag of the configured address is used, over HTTPS and from GitHub, and only the owner can ask for it. If you do not trust receiving changes without reviewing them, leave automatic update off and update by hand once you have looked at what changes. The packaged app (`Loro.app`, `Loro.exe`, `loro-api`) downloads instead the release's program for its system and checks its SHA-256 sum before touching anything; that sum travels in the same release, so it protects against a broken download, not against a compromised account. It keeps the previous program until the new one has been running for a while and puts it back if something fails. Releases are not signed: the trust is the trust in the repository's account.
 
-- Las copias programadas van cifradas (AES-256-GCM). La clave es `backup.key`, en la carpeta de datos: protege las copias que saques de ahí, no frente a quien lea esa carpeta. Guárdala aparte para poder restaurar con `--restore-backup`.
-- Las bases de datos en uso y las copias previas a una migración no van cifradas.
-- Los secretos por proyecto se guardan en `project_secrets.json` (solo tu usuario, sin cifrar). El agente de ese proyecto los recibe como variables de entorno y puede usarlos o enviarlos. Loro oculta su valor en lo que muestra, pero no si llega partido en varios trozos o transformado, ni en el historial propio de cada motor.
+## What leaves your computer
 
-## Conectores propios
+Loro has no server of its own, sends no telemetry or usage statistics, and the web loads nothing from third parties (no fonts or scripts from a CDN). These are the connections the server can make on its own, and when:
 
-Un archivo en la carpeta `connectors` de los datos se ejecuta dentro del servidor con tus permisos. Copia solo código que entiendas. Un agente que pueda escribir en esa carpeta podría instalar uno, que se cargaría al reiniciar; los conectores cargados aparecen en los registros. Con un agente por ACP, Loro solo decide sobre los permisos que el propio agente le consulta, y el modo plan no impide lo que haga sin preguntar.
+- **Looking for new versions:** when you open Settings → Maintenance → Updates and, only if you turned on automatic update, every few hours. It asks for the project repository's tags on GitHub (`git ls-remote`) and, for each installed agent, its latest version on GitHub (releases API), Homebrew (`formulae.brew.sh`) or npm (`registry.npmjs.org`).
+- **Updating Loro:** when you ask (or, if you turned it on, when the server is idle). It downloads the new tag from GitHub, or, in the packaged app, the program for your system and its checksum from the release.
+- **Voices:** system and local voices use no network. Cloud voices (off by default) send Microsoft the text to be read. Downloading the local voice models fetches files from GitHub (`k2-fsa/sherpa-onnx`) and PyPI.
+- **Discovering skills and MCP servers:** only when you search in Knowledge → Discover. It queries GitHub's search, `raw.githubusercontent.com`, the MCP registry (`registry.modelcontextprotocol.io`) and a public skills search engine (`claudeskills.info`). The text of your search is sent.
+- **OpenCode with an OpenRouter key:** to show the credit you have left, Loro asks `openrouter.ai` with that key when the usage panel loads.
+- **`loro doctor`:** only when you run it. It checks whether it can reach `github.com` (HEAD, no data); `--no-network` skips that. The report holds no keys or configuration contents, and hides your home folder, user name and e-mail addresses.
+- **Webhook notice:** only if you set an address. It receives a short text notice when a task ends, something fails or there is a security-log event.
+- **The agents:** Claude Code, Codex, Antigravity and OpenCode talk to their own providers with your accounts. That is up to each agent and to what you ask of it; Loro does not mediate it.
+- **The Android app** only connects to the servers you add. The `play` version uses the QR scanner of Google Play services; the `foss` one does not.
 
-## Avisos
+If you see a connection that is not in this list, it is a bug: tell us (below).
 
-El registro de seguridad anota accesos, intentos fallidos, emparejamientos y cambios sensibles. El aviso sobre rutas sensibles en una respuesta es una pista ante instrucciones ocultas en archivos o webs, no una barrera.
+## Data on the computer
 
-## Si algo va mal
+- Scheduled backups are encrypted (AES-256-GCM). The key is `backup.key`, in the data folder: it protects the copies you take out of there, not against someone who can read that folder. Keep it apart so you can restore with `--restore-backup`.
+- Databases in use and the copies made before a migration are not encrypted.
+- Per-project secrets are kept in `project_secrets.json` (your user only, unencrypted). The agent of that project receives them as environment variables and can use or send them. Loro hides their value in what it shows, but not if it arrives split into several pieces or transformed, nor in each engine's own history.
 
-Revoca el dispositivo o genera una clave nueva en Ajustes, revisa el registro de seguridad y cambia los secretos que el agente pudiera leer.
+## Your own connectors
 
-## Avisar de un fallo
+A file in the `connectors` folder of the data runs inside the server with your permissions. Copy only code you understand. An agent that can write to that folder could install one, which would load on restart; loaded connectors appear in the logs. With an ACP agent, Loro only decides on the permissions the agent itself asks about, and plan mode does not stop what it does without asking.
 
-No publiques los detalles en abierto. Escribe a **contacto@sergiomoral.dev**, indicando la versión y cómo reproducirlo. Respondo lo antes posible y te aviso cuando haya arreglo.
+## Notices
+
+The security log records accesses, failed attempts, pairings and sensitive changes. The warning about sensitive paths in an answer is a hint against instructions hidden in files or web pages, not a barrier.
+
+## If something goes wrong
+
+Revoke the device or generate a new key in Settings, review the security log and change the secrets the agent could have read.
+
+## Reporting a vulnerability
+
+Do not publish the details in the open. Write to **contacto@sergiomoral.dev**, saying the version and how to reproduce it. I answer as soon as I can and tell you when there is a fix.

@@ -34,11 +34,11 @@ class MergeCase(unittest.TestCase):
         base = Path(self.tmp.name)
         self.repo = base / "repo"
         (self.repo / "server" / "loro_api").mkdir(parents=True)
-        (self.repo / "app.py").write_text(LINES)
-        (self.repo / "server" / "loro_api" / "server_es.txt").write_text(TEXTS)
+        (self.repo / "app.py").write_text(LINES, encoding="utf-8")
+        (self.repo / "server" / "loro_api" / "server_es.txt").write_text(TEXTS, encoding="utf-8")
         # The repository's own attributes: the lists of texts are joined line by line.
         (self.repo / ".gitattributes").write_text(
-            (Path(__file__).resolve().parents[2] / ".gitattributes").read_text())
+            (Path(__file__).resolve().parents[2] / ".gitattributes").read_text(encoding="utf-8"), encoding="utf-8")
         _git(base, "init", "-q", "-b", "main", str(self.repo))
         _git(self.repo, "config", "user.email", "test@example.com")
         _git(self.repo, "config", "user.name", "Test")
@@ -56,9 +56,9 @@ class MergeCase(unittest.TestCase):
 
     def edit(self, root: Path, rel: str, old: str, new: str) -> None:
         path = root / rel
-        text = path.read_text()
+        text = path.read_text(encoding="utf-8")
         self.assertIn(old, text)
-        path.write_text(text.replace(old, new, 1))
+        path.write_text(text.replace(old, new, 1), encoding="utf-8")
 
     def assert_no_markers(self) -> None:
         for path in self.repo.rglob("*"):
@@ -78,7 +78,7 @@ class C43ThreeWayTests(MergeCase):
         self.assertTrue(second.applied, second.message)
         self.assertEqual(second.conflicts, [])
         self.assertEqual(second.kept_patch, b"")
-        text = (self.repo / "app.py").read_text()
+        text = (self.repo / "app.py").read_text(encoding="utf-8")
         self.assertIn("línea 5 de A\n", text)
         self.assertIn("línea 8 de B\n", text)
         # The user's index is not touched: the merged result is an uncommitted change, not a staged one.
@@ -87,13 +87,13 @@ class C43ThreeWayTests(MergeCase):
     def test_lines_added_at_the_end_of_the_texts_list_are_all_kept(self) -> None:
         rel = "server/loro_api/server_es.txt"
         a, b = self.copy("a"), self.copy("b")
-        (a.root / rel).write_text(TEXTS + "Open=>Abrir\n")
-        (b.root / rel).write_text(TEXTS + "Close=>Cerrar\n")
+        (a.root / rel).write_text(TEXTS + "Open=>Abrir\n", encoding="utf-8")
+        (b.root / rel).write_text(TEXTS + "Close=>Cerrar\n", encoding="utf-8")
         self.assertTrue(worktrees.merge(a, ["server"]).applied)
         second = worktrees.merge(b, ["server"])
         self.assertTrue(second.applied, second.message)
         self.assertEqual(second.conflicts, [])
-        text = (self.repo / rel).read_text()
+        text = (self.repo / rel).read_text(encoding="utf-8")
         self.assertIn("Open=>Abrir\n", text)
         self.assertIn("Close=>Cerrar\n", text)
         self.assert_no_markers()
@@ -102,16 +102,16 @@ class C43ThreeWayTests(MergeCase):
         a, b = self.copy("a"), self.copy("b")
         self.edit(a.root, "app.py", "línea 7\n", "línea 7 de A\n")
         self.edit(b.root, "app.py", "línea 7\n", "línea 7 de B\n")
-        (b.root / "nuevo.py").write_text("sin choque\n")
+        (b.root / "nuevo.py").write_text("sin choque\n", encoding="utf-8")
         self.assertTrue(worktrees.merge(a, []).applied)
-        before = (self.repo / "app.py").read_text()
+        before = (self.repo / "app.py").read_text(encoding="utf-8")
         second = worktrees.merge(b, [])
         self.assertEqual([c.path for c in second.conflicts], ["app.py"])
-        self.assertEqual((self.repo / "app.py").read_text(), before)  # left exactly as it was
+        self.assertEqual((self.repo / "app.py").read_text(encoding="utf-8"), before)  # left exactly as it was
         self.assert_no_markers()
         # What did not clash went in; what clashed is in the kept patch.
         self.assertTrue(second.applied)
-        self.assertEqual((self.repo / "nuevo.py").read_text(), "sin choque\n")
+        self.assertEqual((self.repo / "nuevo.py").read_text(encoding="utf-8"), "sin choque\n")
         self.assertEqual(worktrees.changed_files(second.kept_patch), ["app.py"])
         conflict = second.conflicts[0]
         self.assertEqual(conflict.base, LINES.encode())
@@ -119,9 +119,9 @@ class C43ThreeWayTests(MergeCase):
         self.assertIn(b"l\xc3\xadnea 7 de A\n", conflict.current or b"")
         folder = Path(self.tmp.name) / "parches" / "d2-conflictos"
         worktrees.save_conflicts(second.conflicts, folder)
-        self.assertEqual((folder / "base" / "app.py").read_text(), LINES)
-        self.assertIn("línea 7 de B", (folder / "executor" / "app.py").read_text())
-        self.assertIn("línea 7 de A", (folder / "current" / "app.py").read_text())
+        self.assertEqual((folder / "base" / "app.py").read_text(encoding="utf-8"), LINES)
+        self.assertIn("línea 7 de B", (folder / "executor" / "app.py").read_text(encoding="utf-8"))
+        self.assertIn("línea 7 de A", (folder / "current" / "app.py").read_text(encoding="utf-8"))
 
     def test_a_clash_in_every_file_touches_nothing(self) -> None:
         a, b = self.copy("a"), self.copy("b")
@@ -131,7 +131,7 @@ class C43ThreeWayTests(MergeCase):
         second = worktrees.merge(b, [])
         self.assertFalse(second.applied)
         self.assertEqual([c.path for c in second.conflicts], ["app.py"])
-        self.assertIn("línea 7 de A", (self.repo / "app.py").read_text())
+        self.assertIn("línea 7 de A", (self.repo / "app.py").read_text(encoding="utf-8"))
         self.assert_no_markers()
 
     def test_the_users_uncommitted_work_in_the_same_file_is_merged_not_lost(self) -> None:
@@ -140,7 +140,7 @@ class C43ThreeWayTests(MergeCase):
         self.edit(self.repo, "app.py", "línea 9\n", "línea 9 del usuario\n")
         result = worktrees.merge(tree, ["app.py"])
         self.assertTrue(result.applied, result.message)
-        text = (self.repo / "app.py").read_text()
+        text = (self.repo / "app.py").read_text(encoding="utf-8")
         self.assertIn("línea 9 del usuario\n", text)
         self.assertIn("línea 12 del ejecutor\n", text)
 
@@ -153,7 +153,7 @@ class C43ThreeWayTests(MergeCase):
         self.assertEqual(worktrees.merge(a, []).commits, 1)
         second = worktrees.merge(b, [])
         self.assertTrue(second.applied, second.message)
-        text = (self.repo / "app.py").read_text()
+        text = (self.repo / "app.py").read_text(encoding="utf-8")
         self.assertIn("línea 5 de A\n", text)
         self.assertIn("línea 8 de B\n", text)
         self.assert_no_markers()
@@ -174,7 +174,7 @@ class C43ReportTests(MergeCase):
                     self.edit(self.repo, "app.py", "línea 7\n", "línea 7 de la carpeta\n")
                 else:
                     (workdir / "docs").mkdir()
-                    (workdir / "docs" / "d.txt").write_text("docs\n")
+                    (workdir / "docs" / "d.txt").write_text("docs\n", encoding="utf-8")
                 text = "## Informe\nCambios: hecho\nComandos: —\nPendiente: —\nRiesgos: —"
             else:
                 principal_prompts.append(turn.prompt)
@@ -229,7 +229,7 @@ class C43ReportTests(MergeCase):
         self.assertTrue((self.repo / "docs" / "d.txt").is_file())
         for kind in ("base", "executor", "current"):
             self.assertTrue((folders[0] / kind / "app.py").is_file(), kind)
-        self.assertIn("línea 7 de la carpeta", (self.repo / "app.py").read_text())
+        self.assertIn("línea 7 de la carpeta", (self.repo / "app.py").read_text(encoding="utf-8"))
         self.assert_no_markers()
 
 

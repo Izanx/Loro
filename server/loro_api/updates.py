@@ -17,7 +17,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from . import engine_manifests, i18n
+from . import app_update, engine_manifests, i18n
 from .setup_help import classify_git_error
 
 ENGINE_NAMES = engine_manifests.NAMES
@@ -107,9 +107,11 @@ def github_archive_url(repository: str, tag: str) -> str:
 
 
 def can_self_update() -> bool:
-    """True when Loro was installed with pip inside its own environment (what the installer makes): not a source
-    checkout, not the packaged app, not a system Python."""
-    if getattr(sys, "frozen", False) or sys.prefix == sys.base_prefix:
+    """True when Loro can replace itself: installed with pip inside its own environment (what the installer makes), or the
+    packaged app with a build in the release. Not a source checkout, not a system Python."""
+    if getattr(sys, "frozen", False):
+        return app_update.can_update_packaged()  # the packaged app updates from the zip of the release, not with pip
+    if sys.prefix == sys.base_prefix:
         return False
     return "site-packages" in Path(__file__).resolve().parts
 

@@ -28,7 +28,7 @@ class OpenCodeHistoryTests(unittest.TestCase):
     def test_synthetic_text_is_hidden_and_files_become_attachments(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             report = Path(tmp) / "informe.txt"
-            report.write_text("x")
+            report.write_text("x", encoding="utf-8")
             export = {"messages": [
                 entry("user", [{"type": "text", "text": '"hola"'}, {"type": "text", "text": "interno", "synthetic": True}]),
                 entry("system", [{"type": "text", "text": "no"}]),

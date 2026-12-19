@@ -1,6 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
 import platform
-from PyInstaller.utils.hooks import collect_submodules
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 block_cipher = None
 
@@ -40,7 +40,8 @@ a = Analysis(
         ("loro_api/web/static/vendor/editor/*", "loro_api/web/static/vendor/editor"),
         ("loro_api/web/static/vendor/xterm/*", "loro_api/web/static/vendor/xterm"),
         ("loro_api/web/static/fonts/*", "loro_api/web/static/fonts"),
-    ],
+    ]
+    + collect_data_files("tzdata"),  # Windows has no system time-zone database (the package is only installed there)
     hiddenimports=hiddenimports,
     hookspath=[],
     hooksconfig={},

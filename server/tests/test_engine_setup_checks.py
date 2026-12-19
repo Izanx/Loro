@@ -19,7 +19,7 @@ class EngineCheckTests(unittest.IsolatedAsyncioTestCase):
 
     def engine(self, engine_id: str, script: str) -> None:
         fake = self.dir / f"fake-{engine_id}"
-        fake.write_text("#!/bin/sh\n" + script + "\n")
+        fake.write_text("#!/bin/sh\n" + script + "\n", encoding="utf-8")
         fake.chmod(0o755)
         self.cfg.engine(engine_id).bin = str(fake)
 

@@ -52,7 +52,7 @@ class SchedulerTests(unittest.TestCase):
         (data / "copies-removed").mkdir()
         temp.mkdir()
         for path in (data / "copies" / "viva", data / "copies-removed" / "parche", temp / "pre_a", temp / "otro"):
-            path.write_text("12345")
+            path.write_text("12345", encoding="utf-8")
         self.assertEqual(maintenance.clean("attachments", data, temp, "pre_", {"pre_a"}), 0)  # still queued
         self.assertEqual(maintenance.clean("attachments", data, temp, "pre_"), 5)
         self.assertEqual(maintenance.clean("removed_copies", data, temp, "pre_"), 5)

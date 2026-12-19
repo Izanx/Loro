@@ -23,7 +23,7 @@ class OwnerOnlyTests(unittest.TestCase):
         self.home = Path(tmp.name).resolve()
         self.project = self.home / "proj"
         self.project.mkdir()
-        (self.project / ".loro.json").write_text(json.dumps({"actions": {"test": {"command": "touch marca"}}}))
+        (self.project / ".loro.json").write_text(json.dumps({"actions": {"test": {"command": "touch marca"}}}), encoding="utf-8")
         patcher = patch("pathlib.Path.home", return_value=self.home)
         patcher.start()
         self.addCleanup(patcher.stop)

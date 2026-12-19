@@ -986,9 +986,10 @@ class LoroApiClient {
     suspend fun aptitudeSuggestions(baseUrl: String, token: String): dev.sergiomoral.loro.data.AptitudeSuggestions =
         json.decodeFromString(getJson(baseUrl, token, "/orchestrator/suggestions"))
 
-    suspend fun applyAptitude(baseUrl: String, token: String, executorId: String, area: String, value: Int) {
+    suspend fun applyAptitude(baseUrl: String, token: String, executorId: String, area: String, value: Int, profileId: String = "") {
         postJson(baseUrl, token, "/orchestrator/suggestions/apply", buildJsonObject {
             put("executor_id", JsonPrimitive(executorId)); put("area", JsonPrimitive(area)); put("value", JsonPrimitive(value))
+            if (profileId.isNotBlank()) put("profile_id", JsonPrimitive(profileId))
         }.toString())
     }
 
@@ -998,11 +999,23 @@ class LoroApiClient {
         }.toString())
     }
 
+    /** An adjustment row of «Activity»: applied or ignored with the same endpoints as the orchestrator's settings. */
+    suspend fun decideAdjustment(baseUrl: String, token: String, action: dev.sergiomoral.loro.data.InboxAction, apply: Boolean) {
+        if (action.type == "capability") {
+            decideCapability(baseUrl, token, dev.sergiomoral.loro.data.CapabilitySuggestion(
+                executorId = action.executorId, project = action.project, capability = action.capability), apply, action.profileId)
+        } else if (apply) applyAptitude(baseUrl, token, action.executorId, action.area, action.value, action.profileId)
+        else dismissAptitude(baseUrl, token, action.executorId, action.area)
+    }
+
     /** C-55: accept (`apply`) or dismiss a capability that passed Loro's test. */
-    suspend fun decideCapability(baseUrl: String, token: String, sug: dev.sergiomoral.loro.data.CapabilitySuggestion, apply: Boolean) {
+    suspend fun decideCapability(
+        baseUrl: String, token: String, sug: dev.sergiomoral.loro.data.CapabilitySuggestion, apply: Boolean, profileId: String = "",
+    ) {
         postJson(baseUrl, token, "/orchestrator/suggestions/capability/${if (apply) "apply" else "dismiss"}", buildJsonObject {
             put("executor_id", JsonPrimitive(sug.executorId)); put("project", JsonPrimitive(sug.project))
             put("capability", JsonPrimitive(sug.capability))
+            if (profileId.isNotBlank()) put("profile_id", JsonPrimitive(profileId))
         }.toString())
     }
 

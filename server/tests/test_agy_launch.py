@@ -27,7 +27,7 @@ class AgyLaunchTest(unittest.IsolatedAsyncioTestCase):
             state: dict[str, Any] = {"engine": "agy", "workdir": str(root), "safe_mode": False}
             adapter = AgyAdapter()
             events = [e async for e in adapter.stream_prompt(ctx=context(cfg, state, {}), prompt="hola", mode="auto", **kwargs)]
-            argv = json.loads(seen.read_text()) if seen.exists() else []
+            argv = json.loads(seen.read_text(encoding="utf-8")) if seen.exists() else []
             return events, argv
 
     async def test_a_program_that_cannot_start_is_an_error_event_not_an_exception(self) -> None:

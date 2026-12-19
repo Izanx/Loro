@@ -52,9 +52,12 @@ fun MainViewModel.shortenConversation() {
 fun MainViewModel.shortenFromMeter() {
     val engine = _uiState.value.activeEngine
     dismissCompactHint()
-    shorten(engine in setOf("agy", "claude"), engine)
+    shorten(engineCanCompact(engine), engine)
     _uiState.update { it.copy(contextGauge = null, contextGaugeConversation = null) }
 }
+
+/** Engines whose own conversation can be shortened in place; the others start a new one. */
+internal fun engineCanCompact(engine: String): Boolean = engine in setOf("agy", "claude")
 
 /** «Compact» in the options sheet: only where the engine can shorten the open conversation (Claude, Antigravity; the orchestrator's principal). */
 internal fun compactAction(state: MainUiState, viewModel: MainViewModel): (() -> Unit)? {
@@ -63,7 +66,7 @@ internal fun compactAction(state: MainUiState, viewModel: MainViewModel): (() ->
     val nothingToShorten = state.messages.isEmpty() || state.activeConversationId == null
     val cannotNow = !state.isConnected || state.isStreaming
     if (cannotNow || nothingToShorten) return null
-    if (engine !in setOf("agy", "claude")) return null
+    if (!engineCanCompact(engine)) return null
     return if (orchestrating) ({ viewModel.orchestrator.shortenPrincipal("compact", false) }) else ({ viewModel.shorten(true, engine) })
 }
 

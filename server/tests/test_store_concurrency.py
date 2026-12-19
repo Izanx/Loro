@@ -32,7 +32,7 @@ class ConcurrentWritesTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "x.json"
             self.assertEqual(in_threads(20, lambda n: atomic_write_text(path, str(n))), [])
-            self.assertTrue(path.read_text().isdigit())
+            self.assertTrue(path.read_text(encoding="utf-8").isdigit())
             self.assertEqual([p.name for p in Path(tmp).iterdir()], ["x.json"])
 
     def test_twenty_threads_saving_copies_keep_all_twenty(self) -> None:

@@ -435,4 +435,5 @@ def upload_file(path: Path, source: Any, *, max_bytes: int = MAX_UPLOAD_BYTES, r
             else:
                 publish_new_file(temporary, path)
         finally:
+            output.close()  # Windows cannot delete a file that is still open
             temporary.unlink(missing_ok=True)

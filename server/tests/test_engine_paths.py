@@ -21,7 +21,7 @@ class FindProgramTests(unittest.TestCase):
     def make(self, folder: Path, name: str) -> Path:
         folder.mkdir(parents=True, exist_ok=True)
         program = folder / name
-        program.write_text("#!/bin/sh\nexit 0\n")
+        program.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         program.chmod(program.stat().st_mode | stat.S_IEXEC)
         return program
 
@@ -65,6 +65,20 @@ class InstallCommandTests(unittest.TestCase):
                 self.assertEqual(catalog_entry("codex")["install"]["command"], codex, system)
                 self.assertEqual(catalog_entry("claude")["install"]["command"], claude, system)
                 self.assertNotIn("command_windows", catalog_entry("claude")["install"])
+
+    def test_a_clean_windows_is_told_it_needs_node_for_codex_and_opencode(self) -> None:
+        """A new Windows has no Node.js: the text says how to get it before the `npm` command (and says nothing of Homebrew)."""
+        from loro_api.engine_setup import catalog_entry
+        with mock.patch("loro_api.engine_setup.platform.system", return_value="Windows"):
+            for engine_id in ("codex", "opencode"):
+                explain = catalog_entry(engine_id)["install"]["explain"]
+                self.assertIn("winget install -e --id OpenJS.NodeJS.LTS", explain, engine_id)
+                self.assertNotIn("Homebrew", explain, engine_id)
+                self.assertNotIn("explain_windows", catalog_entry(engine_id)["install"])
+        with mock.patch("loro_api.engine_setup.platform.system", return_value="Linux"):
+            self.assertNotIn("Homebrew", catalog_entry("codex")["install"]["explain"])
+        with mock.patch("loro_api.engine_setup.platform.system", return_value="Darwin"):
+            self.assertIn("Homebrew", catalog_entry("codex")["install"]["explain"])
 
     def test_windows_never_gets_a_shell_script_for_any_agent(self) -> None:
         """A Windows server shows PowerShell or npm commands for every agent, never `curl … | bash`."""

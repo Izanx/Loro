@@ -6,6 +6,7 @@ import sqlite3
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from pathlib import Path
 
 from loro_api.task_store import TaskStore
@@ -16,7 +17,7 @@ class TaskStoreTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.path = Path(self.tmp.name) / "turn-activity.sqlite3"
-        with sqlite3.connect(self.path) as conn:
+        with closing(sqlite3.connect(self.path)) as conn, conn:
             conn.execute("CREATE TABLE activity (id INTEGER PRIMARY KEY, reply TEXT NOT NULL)")
             conn.execute("INSERT INTO activity(reply) VALUES ('old turn')")
         self.store = TaskStore(self.path)
@@ -24,7 +25,7 @@ class TaskStoreTests(unittest.TestCase):
 
     def test_migration_preserves_activity_and_is_repeatable(self) -> None:
         self.store.initialize()
-        with sqlite3.connect(self.path) as conn:
+        with closing(sqlite3.connect(self.path)) as conn, conn:
             self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 3)
             self.assertEqual(conn.execute("SELECT reply FROM activity").fetchone()[0], "old turn")
 
@@ -97,7 +98,7 @@ class TaskStoreTests(unittest.TestCase):
         self.assertEqual(self.store.complete_relay("request-2", "thread-2"), completed)
         with self.assertRaises(ValueError):
             self.store.complete_relay("request-2", "another-thread")
-        with sqlite3.connect(self.path) as conn:
+        with closing(sqlite3.connect(self.path)) as conn, conn:
             events = conn.execute(
                 "SELECT type FROM task_events WHERE task_id = ? ORDER BY seq", (task["id"],)
             ).fetchall()
@@ -125,7 +126,7 @@ class TaskStoreTests(unittest.TestCase):
         self.assertEqual(self.store.interrupt_running_relays(), 1)
         self.assertEqual(self.store.get_relay("request-3")["state"], "interrupted")
         self.assertFalse(self.store.claim_relay("request-3"))
-        with sqlite3.connect(self.path) as conn:
+        with closing(sqlite3.connect(self.path)) as conn, conn:
             events = conn.execute(
                 "SELECT type FROM task_events WHERE task_id = ? ORDER BY seq", (task["id"],)
             ).fetchall()
@@ -142,11 +143,11 @@ class TaskStoreTests(unittest.TestCase):
         self.assertFalse(self.store.claim_relay("request-4"))
 
     def test_migrates_existing_v1_database(self) -> None:
-        with sqlite3.connect(self.path) as conn:
+        with closing(sqlite3.connect(self.path)) as conn, conn:
             conn.execute("PRAGMA user_version = 1")
             conn.execute("CREATE TABLE IF NOT EXISTS old_marker (value TEXT)")
         # A v1 database has the relay table without the new columns.
-        with sqlite3.connect(self.path) as conn:
+        with closing(sqlite3.connect(self.path)) as conn, conn:
             conn.execute("DROP TABLE relay_requests")
             conn.execute(
                 """CREATE TABLE relay_requests (
@@ -165,7 +166,7 @@ class TaskStoreTests(unittest.TestCase):
                 (task["id"],),
             )
         self.store.initialize()
-        with sqlite3.connect(self.path) as conn:
+        with closing(sqlite3.connect(self.path)) as conn, conn:
             columns = {row[1] for row in conn.execute("PRAGMA table_info(relay_requests)")}
             self.assertIn("approved_packet", columns)
             self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 3)
@@ -176,7 +177,7 @@ class TaskStoreTests(unittest.TestCase):
 
     def test_migrates_existing_v2_relay_without_metadata(self) -> None:
         task = self.store.create_task("Antigua", "Objetivo")
-        with sqlite3.connect(self.path) as conn:
+        with closing(sqlite3.connect(self.path)) as conn, conn:
             conn.execute("DROP TABLE relay_requests")
             conn.execute(
                 """CREATE TABLE relay_requests (
@@ -196,7 +197,7 @@ class TaskStoreTests(unittest.TestCase):
             )
             conn.execute("PRAGMA user_version = 2")
         self.store.initialize()
-        with sqlite3.connect(self.path) as conn:
+        with closing(sqlite3.connect(self.path)) as conn, conn:
             self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 3)
             state = conn.execute(
                 "SELECT state FROM relay_requests WHERE request_id = 'v2-relay'"

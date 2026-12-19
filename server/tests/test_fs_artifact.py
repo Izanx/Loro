@@ -38,10 +38,10 @@ class FsArtifactTests(unittest.TestCase):
             home = Path(tmp).resolve() / "home"
             (home / "proy").mkdir(parents=True)
             (home / ".ssh").mkdir()
-            (home / "proy" / "nota.md").write_text("hola")
-            (home / "privado.txt").write_text("notas personales")
-            (home / ".ssh" / "id_ed25519").write_text("clave privada")
-            with (mock.patch.dict(os.environ, {"HOME": str(home)}),
+            (home / "proy" / "nota.md").write_text("hola", encoding="utf-8")
+            (home / "privado.txt").write_text("notas personales", encoding="utf-8")
+            (home / ".ssh" / "id_ed25519").write_text("clave privada", encoding="utf-8")
+            with (mock.patch.dict(os.environ, {"HOME": str(home), "USERPROFILE": str(home)}),
                   mock.patch.object(protected_paths, "_extra", []), mock.patch.object(protected_paths, "_allowed", [])):
                 cfg = ConfigManager(Path(tmp) / "datos")
                 cfg.config.api_token = "t" * 40

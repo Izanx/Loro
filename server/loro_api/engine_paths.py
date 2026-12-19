@@ -50,7 +50,10 @@ def extra_dirs() -> list[Path]:
         if local:
             dirs += [Path(local) / "Microsoft" / "WinGet" / "Links", Path(local) / "Volta" / "bin",
                      Path(local) / "Programs" / "Antigravity" / "bin"]
-        dirs += [home / "scoop" / "shims", Path(os.environ.get("PROGRAMFILES", r"C:\Program Files")) / "nodejs"]
+        dirs += [home / "scoop" / "shims", Path(os.environ.get("PROGRAMFILES", r"C:\Program Files")) / "nodejs",
+                 Path(os.environ.get("PROGRAMFILES", r"C:\Program Files")) / "Git" / "cmd"]  # Git for Windows, even if the PATH is old
+        if local:
+            dirs.append(Path(local) / "Programs" / "Git" / "cmd")
     else:
         dirs += [Path("/opt/homebrew/bin"), Path("/usr/local/bin"), Path("/home/linuxbrew/.linuxbrew/bin"),
                  Path("/snap/bin")]

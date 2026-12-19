@@ -21,14 +21,21 @@ from .capability_probe import ProbeStore
 from .conversation_copies import CopyStore
 from .knowledge_store import KnowledgeStore
 from .live_run import pending_kind
-from .orchestrator.models import capability_still_open
-from .orchestrator.profiles import load_profile
+from .orchestrator.models import CAPABILITY_LABELS, capability_still_open
+from .orchestrator.profiles import ProfileStore, load_profile
 from .orchestrator.store import OrchestrationStore
 from .prompt_queue import PromptQueue
 from .run_journal import RunJournal
 from .run_slots import RunSlot, RunSlots
 from .scheduler import ResultStore
 from .timed_value import TimedValue
+
+AREA_LABELS = {
+    "interfaz": i18n.mark("Interfaces"), "codigo-complejo": i18n.mark("Complex code"),
+    "codigo-sencillo": i18n.mark("Simple code"), "comandos": i18n.mark("Commands"), "revision": i18n.mark("Review"),
+    "pruebas": i18n.mark("Testing"), "documentacion": i18n.mark("Documentation"),
+    "investigacion": i18n.mark("Research"), "refactor": i18n.mark("Refactoring"),
+}
 
 logger = logging.getLogger("loro-api")
 
@@ -201,6 +208,56 @@ class ActivityService:
         if report_id in self.delivering:
             return False
         return await asyncio.to_thread(self.orchestrations.remove_pending_report, oid, report_id)
+
+    async def adjustment_items(self) -> list[dict[str, Any]]:
+        """One row per team adjustment Loro proposes (an aptitude change, a capability that passed its test), each with
+        the action that decides it, so it can be applied or ignored from «Activity» without opening the settings."""
+        try:
+            profile = await asyncio.to_thread(load_profile, self.orchestrator_profile_path)
+            if profile is None:
+                return []
+            # Applying it later is refused if another team is active by then.
+            team = (await asyncio.to_thread(ProfileStore(self.orchestrator_profile_path).load_state))["active_id"]
+            since = (datetime.now(UTC) - timedelta(days=90)).isoformat()
+            history = await asyncio.to_thread(self.orchestrations.all_messages_since, since)
+            dismissed = await asyncio.to_thread(self.orchestrations.dismissals)
+            outcomes = aptitude.outcomes_from_history(history)
+            capabilities = await asyncio.to_thread(
+                self.capability_probes.suggestions, lambda e: capability_still_open(profile, e))
+        except Exception:
+            logger.exception("Could not list the team adjustments")
+            return []
+        rows: list[dict[str, Any]] = []
+        for sug in aptitude.suggestions(outcomes, profile.executors, dismissed):
+            area = i18n.t(AREA_LABELS.get(sug.area, sug.area))
+            rows.append({
+                "kind": "proposals", "target": "adjustment", "conversation_id": None,
+                "title": i18n.t("Adjust {}: {} {} → {}", sug.executor_id, area, sug.current, sug.proposed),
+                "detail": i18n.t("{} % success over {} rated tasks", round(sug.success * 100), sug.rated),
+                "action": {"type": "aptitude", "executor_id": sug.executor_id, "area": sug.area, "value": sug.proposed,
+                           "profile_id": team},
+                "apply_label": i18n.t("Apply"),
+            })
+        for entry in capabilities:
+            label = i18n.t(CAPABILITY_LABELS.get(entry["capability"], entry["capability"]))
+            rows.append({
+                "kind": "proposals", "target": "adjustment", "conversation_id": None,
+                "title": i18n.t("{} passed Loro's test: «{}»", entry["executor_id"], label),
+                "detail": (i18n.t("Only in {}. Mark it «Yes»?", Path(entry["project"]).name)
+                           if entry["capability"] == "build_and_test" and entry["project"] else i18n.t("Mark it «Yes»?")),
+                "action": {"type": "capability", "executor_id": entry["executor_id"], "project": entry["project"],
+                           "capability": entry["capability"], "profile_id": team},
+                "apply_label": i18n.t("Mark «Yes»"),
+            })
+        return rows
+
+    async def profile_proposal_count(self) -> int:
+        """Teams proposed for the orchestrator and waiting for review (read now, never from the cache)."""
+        try:
+            return len(await asyncio.to_thread(self.orchestrations.list_profile_proposals, "pending"))
+        except Exception:
+            logger.exception("Could not count proposed teams")
+            return 0
 
     async def pending_proposals(self, workdir: str | None) -> dict[str, int]:
         """Knowledge and orchestrator proposals waiting for review, counted apart from «Waiting for you»."""

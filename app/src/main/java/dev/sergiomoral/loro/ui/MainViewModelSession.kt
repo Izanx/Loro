@@ -174,6 +174,23 @@ fun MainViewModel.dismissInboxItem(item: dev.sergiomoral.loro.data.InboxItem) {
     }
 }
 
+/** Applies or ignores a proposed team adjustment from «Activity»; its row leaves the list, and the settings see it decided. */
+fun MainViewModel.decideInboxAdjustment(item: dev.sergiomoral.loro.data.InboxItem, apply: Boolean) {
+    val action = item.action ?: return
+    val s = _uiState.value.settings
+    viewModelScope.launch {
+        catchingNonCancellation { api.decideAdjustment(activeBaseUrl(s), s.apiToken, action, apply) }
+            .onSuccess {
+                _uiState.update { st -> st.copy(inboxItems = st.inboxItems.filterNot { it.action == action }) }
+                // The badges count proposals: read them again instead of waiting for the next poll.
+                catchingNonCancellation { api.fetchStatus(activeBaseUrl(s), s.apiToken) }.getOrNull()?.pendingProposals?.let { pending ->
+                    _uiState.update { st -> st.copy(serverStatus = st.serverStatus?.copy(pendingProposals = pending)) }
+                }
+            }
+            .onFailure { _uiState.update { st -> st.copy(inboxOpen = false, bannerMessage = tr("Could not complete")) } }
+    }
+}
+
 /**
  * CAP-13: the owner answers a question of the team (from «Waiting for you» or the live view). On success its row
  * leaves «Waiting for you» and the live view reads again; else the banner says why.

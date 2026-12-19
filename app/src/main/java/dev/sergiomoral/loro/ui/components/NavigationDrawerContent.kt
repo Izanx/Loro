@@ -167,7 +167,6 @@ fun NavigationDrawerContent(
     onConversationNotes: (String) -> Unit = {},
     onDeleteConversation: (String) -> Unit,
     onImportDesktop: () -> Unit,
-    onOpenFolderBrowser: () -> Unit = {},
     onOpenServerAndSettings: () -> Unit
 ) {
     var searchQuery by remember(activeEngine) { mutableStateOf("") }
@@ -232,10 +231,7 @@ fun NavigationDrawerContent(
                 listOf<DrawerRow>(needsHeader) + if (needsHeader.folded) emptyList() else needs.flatMap(withChildren)
             val newest = { list: List<ConversationItem> -> list.maxOfOrNull { it.lastUsed } ?: 0L }
             // A chat that works in a subfolder (`server/loro_api/web`) belongs to the project that holds it.
-            val projectOf = { folder: String ->
-                projects.filter { folder == it.path || folder.startsWith(it.path.trimEnd('/') + "/") }
-                    .maxByOrNull { it.path.length }?.path ?: folder
-            }
+            val projectOf = { folder: String -> projectPathOf(folder, projects) }
             top + filteredConversations.filter { bucketOf(it) != ConversationBucket.NEEDS }.groupBy { projectOf(it.workdir) }.entries
                 .sortedByDescending { newest(it.value) }
                 .flatMap { (path, list) ->
@@ -1194,3 +1190,8 @@ internal fun stateWords(state: String): String? = when (state) {
     "failed" -> "Ended with a problem"
     else -> null
 }
+
+/** The project a folder belongs to: the longest known project path that holds it, or the folder itself when none does. */
+internal fun projectPathOf(folder: String, projects: List<ProjectItem>): String =
+    projects.filter { folder == it.path || folder.startsWith(it.path.trimEnd('/') + "/") }
+        .maxByOrNull { it.path.length }?.path ?: folder

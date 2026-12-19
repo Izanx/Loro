@@ -37,7 +37,7 @@ class PrincipalSendsFileTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.file = self.root / "informe.txt"
-        self.file.write_text("hola")
+        self.file.write_text("hola", encoding="utf-8")
         self.store = OrchestrationStore(self.root / "o.sqlite3")
         self.store.initialize()
         self.registry: dict[str, Path] = {}

@@ -143,7 +143,7 @@ class TaskMonitorService : Service() {
                         shownText = line
                         notifier.notify(ONGOING_ID, liveNotification(if (line == thinking) thinking else tr("Working…"), detailOf(line), runStartedMs, pi))
                     }
-                    val waitingFor = pendingNotice(run.pendingKind, run.status)
+                    val waitingFor = pendingNotice(run.pendingKind)
                     // The request id is part of the notice: a second permission must replace the buttons of the first.
                     val noticeKey = waitingFor?.let { it to run.pendingPermissionId }
                     if (notifyApproval && waitingFor != null && noticeKey != lastNotice) {
@@ -224,7 +224,7 @@ class TaskMonitorService : Service() {
 
     /** What the run is doing, in a few words: waiting for the owner, or its last step. */
     private fun runLine(run: dev.sergiomoral.loro.data.ActiveRunInfo): String {
-        pendingNotice(run.pendingKind, run.status)?.let { return it.first }
+        pendingNotice(run.pendingKind)?.let { return it.first }
         val step = run.steps.lastOrNull { it.kind != "thought" } ?: return tr("Thinking…")
         val what = (step.label.ifBlank { step.toolName }).trim()
         val detail = tidyCommand(step.command.ifBlank { step.detail })
@@ -306,7 +306,7 @@ class TaskMonitorService : Service() {
 internal fun stillWorkingInBackground(background: List<String>, conversationId: String): Boolean =
     if (conversationId.isBlank()) background.isNotEmpty() else conversationId in background
 
-internal fun pendingNotice(pendingKind: String, status: String): Pair<String, String>? = when {
+internal fun pendingNotice(pendingKind: String): Pair<String, String>? = when {
     isPermissionWait(pendingKind) -> tr("Loro needs approval") to tr("The agent is waiting for your decision.")
     pendingKind == "question" -> tr("Loro has a question") to tr("The agent is waiting for your answer.")
     else -> null

@@ -60,7 +60,7 @@ class DiffStatTests(unittest.TestCase):
         import tempfile
         from pathlib import Path
         with tempfile.TemporaryDirectory() as folder:
-            (Path(folder) / "new.py").write_text("a\nb\nc")
+            (Path(folder) / "new.py").write_text("a\nb\nc", encoding="utf-8")
             (Path(folder) / "bin.dat").write_bytes(b"\0\1\2")
             files = [{"path": "new.py", "untracked": True}, {"path": "bin.dat", "untracked": True},
                      {"path": "missing.py", "untracked": True}, {"path": "tracked.py"}]

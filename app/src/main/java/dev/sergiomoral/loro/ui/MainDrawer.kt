@@ -79,10 +79,6 @@ internal fun MainDrawer(state: MainUiState, viewModel: MainViewModel, ui: MainSc
             closeDrawer()
             viewModel.openDesktopImport()
         },
-        onOpenFolderBrowser = {
-            closeDrawer()
-            viewModel.openFolderBrowser()
-        },
         onOpenServerAndSettings = {
             closeDrawer()
             viewModel.refreshContext()

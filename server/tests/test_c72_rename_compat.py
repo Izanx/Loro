@@ -14,6 +14,7 @@ from pathlib import Path
 from unittest import mock
 
 from asgi_client import request
+from posix_only import posix_only
 
 from loro_api import (
     autostart,
@@ -60,7 +61,7 @@ class DataFolderTests(unittest.TestCase):
 
     def test_the_old_folder_is_moved_and_a_link_left_in_its_place(self) -> None:
         (self.base / VN).mkdir()
-        (self.base / VN / "config.json").write_text("{}")
+        (self.base / VN / "config.json").write_text("{}", encoding="utf-8")
         self.assertEqual(config.migrate_legacy_data_dir(self.base, "Loro", VN), "moved")
         self.assertTrue((self.base / "Loro" / "config.json").is_file())
         self.assertTrue((self.base / VN).is_symlink())
@@ -71,12 +72,12 @@ class DataFolderTests(unittest.TestCase):
     def test_when_both_exist_nothing_is_touched_and_the_log_says_so(self) -> None:
         for name in (VN, "Loro"):
             (self.base / name).mkdir()
-            (self.base / name / "who").write_text(name)
+            (self.base / name / "who").write_text(name, encoding="utf-8")
         with self.assertLogs("loro_api.config", logging.WARNING) as logs:
             self.assertEqual(config.migrate_legacy_data_dir(self.base, "Loro", VN), "both")
         self.assertIn("no se mueve ninguna", logs.output[0])
-        self.assertEqual((self.base / VN / "who").read_text(), VN)
-        self.assertEqual((self.base / "Loro" / "who").read_text(), "Loro")
+        self.assertEqual((self.base / VN / "who").read_text(encoding="utf-8"), VN)
+        self.assertEqual((self.base / "Loro" / "who").read_text(encoding="utf-8"), "Loro")
         self.assertFalse((self.base / VN).is_symlink())
 
     def test_a_folder_still_open_by_the_old_server_is_not_moved(self) -> None:
@@ -115,12 +116,13 @@ class DataFolderTests(unittest.TestCase):
         certs = self.base / "certs"
         certs.mkdir()
         for suffix in (".crt", ".key", ".san"):
-            (certs / f"{V}-selfsigned{suffix}").write_text(f"viejo{suffix}")
+            (certs / f"{V}-selfsigned{suffix}").write_text(f"viejo{suffix}", encoding="utf-8")
         new = (certs / "loro-selfsigned.crt", certs / "loro-selfsigned.key", certs / "loro-selfsigned.san")
         tls._adopt_legacy_cert(certs, new)
-        self.assertEqual([p.read_text() for p in new], ["viejo.crt", "viejo.key", "viejo.san"])
+        self.assertEqual([p.read_text(encoding="utf-8") for p in new], ["viejo.crt", "viejo.key", "viejo.san"])
         self.assertFalse((certs / f"{V}-selfsigned.crt").exists())
 
+    @posix_only("fcntl")
     def test_an_old_server_on_the_same_folder_still_blocks_a_second_one(self) -> None:
         import fcntl
 
@@ -131,8 +133,8 @@ class DataFolderTests(unittest.TestCase):
         acquire_data_dir_lock(self.base).close()
 
     def test_old_logs_are_still_offered_for_cleaning(self) -> None:
-        (self.base / f"{V}-api.log.1").write_text("x")
-        (self.base / "loro-api.log").write_text("y")
+        (self.base / f"{V}-api.log.1").write_text("x", encoding="utf-8")
+        (self.base / "loro-api.log").write_text("y", encoding="utf-8")
         names = {p.name for p in maintenance._files("logs", self.base, self.base, "loro_api_file_")}
         self.assertEqual(names, {f"{V}-api.log.1", "loro-api.log"})
 
@@ -208,7 +210,7 @@ class AutostartTests(unittest.TestCase):
         self.system("Linux")
         old = autostart._linux_service_path(f"{V}-api.service")
         old.parent.mkdir(parents=True)
-        old.write_text("[Service]\n")
+        old.write_text("[Service]\n", encoding="utf-8")
         self.assertEqual(autostart.migrate_legacy_autostart(), "moved")
         self.assertFalse(old.exists())
         self.assertTrue(autostart._linux_service_path().is_file())
@@ -255,7 +257,7 @@ class MarkTests(unittest.TestCase):
         self.assertIs(legacy_markers.normalize(text), text)
 
     def test_the_web_hides_the_old_blocks_too(self) -> None:
-        source = (WEB / "static" / "chat" / "09-message-format.js").read_text()
+        source = (WEB / "static" / "chat" / "09-message-format.js").read_text(encoding="utf-8")
         self.assertIn(f"(?:LORO|{VU})", source)
 
 
@@ -264,7 +266,7 @@ class ToolNameTests(unittest.TestCase):
 
     def test_disabled_tools_saved_with_the_old_names(self) -> None:
         folder = temp_dir(self)
-        (folder / "config.json").write_text(json.dumps({"mcp_disabled_tools": [f"{V}_git", "loro_send_file"]}))
+        (folder / "config.json").write_text(json.dumps({"mcp_disabled_tools": [f"{V}_git", "loro_send_file"]}), encoding="utf-8")
         self.assertEqual(ConfigManager(folder).config.mcp_disabled_tools, ["loro_git", "loro_send_file"])
 
     def test_old_tool_names_in_saved_conversations_get_their_label(self) -> None:
@@ -280,16 +282,16 @@ class RecipeFileTests(unittest.TestCase):
         self.project = temp_dir(self)
 
     def test_the_old_file_is_read_while_there_is_no_new_one(self) -> None:
-        (self.project / f".{V}.json").write_text(json.dumps({"actions": {"test": "make test"}, "copy": {"shared": ["node_modules"]}}))
+        (self.project / f".{V}.json").write_text(json.dumps({"actions": {"test": "make test"}, "copy": {"shared": ["node_modules"]}}), encoding="utf-8")
         self.assertEqual(mcp_config.read_recipes(self.project), {"test": "make test"})
         self.assertEqual(worktree_include.read_settings(self.project).shared, ["node_modules"])
-        (self.project / ".loro.json").write_text(json.dumps({"actions": {"test": "pytest"}}))
+        (self.project / ".loro.json").write_text(json.dumps({"actions": {"test": "pytest"}}), encoding="utf-8")
         self.assertEqual(mcp_config.read_recipes(self.project), {"test": "pytest"})
 
     def test_saving_writes_the_new_file_and_keeps_what_the_old_one_had(self) -> None:
-        (self.project / f".{V}.json").write_text(json.dumps({"actions": {"test": "make test"}, "copy": {"shared": ["x"]}}))
+        (self.project / f".{V}.json").write_text(json.dumps({"actions": {"test": "make test"}, "copy": {"shared": ["x"]}}), encoding="utf-8")
         mcp_config.write_recipes(self.project, {"lint": "ruff check ."})
-        saved = json.loads((self.project / ".loro.json").read_text())
+        saved = json.loads((self.project / ".loro.json").read_text(encoding="utf-8"))
         self.assertEqual(saved["actions"], {"test": "make test", "lint": "ruff check ."})
         self.assertEqual(saved["copy"], {"shared": ["x"]})
         self.assertTrue((self.project / f".{V}.json").is_file())  # the owner's file is left alone
@@ -309,7 +311,7 @@ class HttpTests(unittest.TestCase):
             self.assertEqual(body["detail"], "Invalid or expired pairing code", header)
 
     def test_only_the_new_error_header_is_sent(self) -> None:
-        source = "\n".join(p.read_text() for p in (REPO / "server" / "loro_api").rglob("*.py"))
+        source = "\n".join(p.read_text(encoding="utf-8") for p in (REPO / "server" / "loro_api").rglob("*.py"))
         self.assertIn('"X-Loro-Error"', source)
         self.assertNotRegex(source, re.compile("X-" + f"{VN}-Error", re.I))
 
@@ -327,7 +329,7 @@ class WebStorageTests(unittest.TestCase):
 
     def test_it_loads_before_every_other_script(self) -> None:
         for page in ("chat.html", "setup.html", "welcome.html"):
-            html = (WEB / page).read_text()
+            html = (WEB / page).read_text(encoding="utf-8")
             first = re.search(r"<script[^>]*>", html)
             self.assertIsNotNone(first, page)
             self.assertIn('src="/static/legacy-storage.js"', first.group(0) if first else "", page)
@@ -381,12 +383,12 @@ class ScriptCacheTests(unittest.TestCase):
     def test_every_script_uses_the_shared_rule(self) -> None:
         for path in ("scripts/loro-check.sh", "scripts/android_emulator.sh", "server/scripts/build_macos.sh",
                      "server/scripts/build_linux.sh"):
-            self.assertIn("cache_dir.sh", (REPO / path).read_text(), path)
+            self.assertIn("cache_dir.sh", (REPO / path).read_text(encoding="utf-8"), path)
         for path in ("scripts/verify_web_cdp.py", "scripts/capturas_anchos.py", "scripts/auditoria_maquetacion.py"):
-            self.assertIn("server_python()", (REPO / path).read_text(), path)
+            self.assertIn("server_python()", (REPO / path).read_text(encoding="utf-8"), path)
 
     def test_android_package_and_apk_path_are_loro(self) -> None:
-        emulator = (REPO / "scripts" / "android_emulator.sh").read_text()
+        emulator = (REPO / "scripts" / "android_emulator.sh").read_text(encoding="utf-8")
         self.assertIn("dev.sergiomoral.loro/.MainActivity", emulator)
         self.assertIn(".gradle/builds/Loro/app/outputs/apk/play/debug/app-play-debug.apk", emulator)
 
@@ -400,10 +402,10 @@ class ConnectorTests(unittest.TestCase):
 
         data = temp_dir(self)
         (data / "connectors").mkdir(mode=0o700)
-        example = (REPO / "docs" / "conectores" / "ejemplo_eco.py").read_text()
+        example = (REPO / "docs" / "conectores" / "ejemplo_eco.py").read_text(encoding="utf-8")
         old = re.sub(r"\b(loro|" + V + r")_api\b", V + "_api", example)
         self.assertIn(f"from {V}_api.adapters.cli import", old)
-        (data / "connectors" / "eco_viejo.py").write_text(old)
+        (data / "connectors" / "eco_viejo.py").write_text(old, encoding="utf-8")
         self.addCleanup(plugins.reset)
         plugins.load(data)
         self.assertIsInstance(plugins._loaded.get("eco"), CliAgentAdapter)
@@ -444,20 +446,20 @@ class StartupTests(unittest.TestCase):
 
 class PackagingTests(unittest.TestCase):
     def test_the_mac_app_is_loro(self) -> None:
-        spec = (REPO / "server" / "loro.spec").read_text()
+        spec = (REPO / "server" / "loro.spec").read_text(encoding="utf-8")
         self.assertIn('name="Loro.app"', spec)
         self.assertIn('bundle_identifier="dev.sergiomoral.loro"', spec)
         self.assertIn('icon="loro.icns"', spec)
         self.assertTrue((REPO / "server" / "loro.icns").is_file())
-        self.assertIn("dist/Loro.app", (REPO / "server" / "scripts" / "build_macos.sh").read_text())
+        self.assertIn("dist/Loro.app", (REPO / "server" / "scripts" / "build_macos.sh").read_text(encoding="utf-8"))
 
     def test_the_brand_font_and_icons_are_served(self) -> None:
-        css = (WEB / "static" / "fonts.css").read_text()
+        css = (WEB / "static" / "fonts.css").read_text(encoding="utf-8")
         self.assertRegex(css, r"font-family: 'lo-geologica'; src: url\('/static/fonts/geologica.ttf'\)[^}]*font-weight: 400 800")
         for name in ("fonts/geologica.ttf", "loro-cabeza.svg", "loro-silueta.svg"):
             self.assertTrue((WEB / "static" / name).is_file(), name)
         for page in ("chat.html", "setup.html"):
-            html = (WEB / page).read_text()
+            html = (WEB / page).read_text(encoding="utf-8")
             self.assertIn('<link rel="icon" type="image/svg+xml" href="/static/loro-cabeza.svg"', html, page)
             self.assertIn('<link rel="mask-icon" href="/static/loro-silueta.svg"', html, page)
             self.assertRegex(html, r'<img src="/static/loro-cabeza.svg"[^>]*>\s*<span class="lo-wordmark[^"]*">Loro</span>', page)

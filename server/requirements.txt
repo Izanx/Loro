@@ -13,3 +13,5 @@ pystray>=0.19.5
 pillow>=10.4.0
 qrcode>=8.0
 cryptography>=44.0.1
+# Windows has no system time-zone database: `zoneinfo` (quota reset times in the user's zone) needs this package there.
+tzdata>=2024.1; sys_platform == "win32"

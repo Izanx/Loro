@@ -44,7 +44,8 @@ jobs:
         run: ./scripts/loro-check.sh test
 
   # The installers on the three systems the README promises. Each one installs Loro from this checkout into a
-  # temporary folder (no autostart, no server), checks that the package imports, and removes it again.
+  # temporary folder (no autostart, no server), checks that the package imports, runs the first-start smoke test (a real server and a
+  # conversation with a fake Claude: scripts/smoke_test.py) and removes it again.
   installers:
     strategy:
       fail-fast: false
@@ -64,6 +65,7 @@ jobs:
         run: |
           sh install.sh --yes --no-start --no-autostart --no-open --source "$GITHUB_WORKSPACE" --home "$RUNNER_TEMP/loro-home"
           "$RUNNER_TEMP/loro-home/venv/bin/python" -c "import loro_api; print('Loro', loro_api.__version__)"
+          "$RUNNER_TEMP/loro-home/venv/bin/python" scripts/smoke_test.py
           sh install.sh --uninstall --home "$RUNNER_TEMP/loro-home"
           test ! -e "$RUNNER_TEMP/loro-home/venv"
 
@@ -75,5 +77,37 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           & "$env:RUNNER_TEMP\loro-home\venv\Scripts\python.exe" -c "import loro_api; print('Loro', loro_api.__version__)"
           if ($LASTEXITCODE -ne 0) { exit 1 }
+          & "$env:RUNNER_TEMP\loro-home\venv\Scripts\python.exe" scripts\smoke_test.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           powershell -ExecutionPolicy Bypass -File install.ps1 --uninstall --home "$env:RUNNER_TEMP\loro-home"
           if (Test-Path "$env:RUNNER_TEMP\loro-home\venv") { exit 1 }
+
+  # The server tests on macOS and Windows too (Linux runs them in `checks`). Windows skips what is listed in
+  # server/tests/windows_known_failures.txt (assumptions of macOS/Linux in the tests, to be fixed one by one).
+  # Not blocking yet: it becomes required once it has been green on three pushes in a row.
+  server-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    continue-on-error: true
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r server/requirements.txt -r server/requirements-dev.txt
+
+      - name: Server tests
+        run: python scripts/windows_tests.py

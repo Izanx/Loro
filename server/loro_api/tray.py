@@ -5,6 +5,7 @@ import logging
 import platform
 import re
 import subprocess
+import sys
 import threading
 import time
 import webbrowser
@@ -126,6 +127,67 @@ def _create_status_icon(running: bool) -> Image.Image:
     dot = (34, 197, 94, 255) if running else (239, 68, 68, 255)
     ImageDraw.Draw(img).ellipse((42, 42, size - 1, size - 1), fill=dot, outline=(14, 15, 20, 255), width=3)
     return img
+
+
+def _tray_executables(executable: str | None = None) -> set[str]:
+    """The program paths Windows may record for the tray icon. In a virtual environment `sys.executable` is a small
+    launcher, but the process that draws the icon is the base interpreter, and that is the path Windows writes; also
+    `python.exe` and `pythonw.exe` are used by turns."""
+    given = [executable] if executable else [sys.executable, getattr(sys, "_base_executable", "")]
+    found: set[str] = set()
+    for path in filter(None, given):
+        low = str(path).lower()
+        found.add(low)
+        for swap in (("\\python.exe", "\\pythonw.exe"), ("\\pythonw.exe", "\\python.exe")):
+            if low.endswith(swap[0]):
+                found.add(low[: -len(swap[0])] + swap[1])
+    return found
+
+
+def pin_tray_icon(executable: str | None = None) -> bool:
+    """Windows 11 keeps a new tray icon in the «^» overflow until the user pins it. Pin Loro's once, so the icon next to
+    the clock is there from the first run. An entry that already has a choice (shown or hidden) is left alone."""
+    if sys.platform != "win32":
+        return False
+    import winreg
+
+    wanted = _tray_executables(executable)
+    base = r"Control Panel\NotifyIconSettings"
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, base) as root:
+            index = 0
+            while True:
+                try:
+                    name = winreg.EnumKey(root, index)
+                except OSError:
+                    return False
+                index += 1
+                with winreg.OpenKey(root, name, 0, winreg.KEY_READ | winreg.KEY_SET_VALUE) as entry:
+                    try:
+                        path = winreg.QueryValueEx(entry, "ExecutablePath")[0]
+                    except OSError:
+                        continue
+                    if str(path).lower() not in wanted:
+                        continue
+                    try:
+                        winreg.QueryValueEx(entry, "IsPromoted")
+                        return False
+                    except OSError:
+                        winreg.SetValueEx(entry, "IsPromoted", 0, winreg.REG_DWORD, 1)
+                        return True
+    except OSError:
+        logger.debug("Could not pin the tray icon", exc_info=True)
+        return False
+
+
+def _setup_icon(icon: pystray.Icon) -> None:
+    """Runs once the icon exists: show it, then give Windows a moment to register it before pinning it."""
+    icon.visible = True
+    if platform.system() == "Windows":
+        for _ in range(10):
+            time.sleep(1)
+            if pin_tray_icon():
+                break
 
 
 def _copy_to_clipboard(text: str) -> bool:
@@ -353,7 +415,7 @@ class TrayController:
         )
         if _MAC:
             self._follow_menu_bar_appearance(self.icon)
-        self.icon.run()
+        self.icon.run(setup=_setup_icon)
 
     @staticmethod
     def _follow_menu_bar_appearance(icon: pystray.Icon) -> None:

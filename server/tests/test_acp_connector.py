@@ -67,7 +67,7 @@ class AcpConnectorTests(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name).resolve()
         script = self.root / "agente.py"
-        script.write_text(FAKE)
+        script.write_text(FAKE, encoding="utf-8")
 
         class Fake(AcpAgentAdapter):
             manifest = EngineManifest("falso", "Falso", default_bin=sys.executable, permissions=("ask", "auto"))

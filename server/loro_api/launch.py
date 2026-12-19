@@ -43,6 +43,16 @@ def ensure_std_streams() -> None:
             setattr(sys, name, open(os.devnull, "w", encoding="utf-8"))  # noqa: SIM115 - lives as long as the process
 
 
+def has_console() -> bool:
+    """Is a console window attached to this process? On Windows `isatty()` is also true for the `NUL` device that `pythonw.exe`
+    (the login entry) gets as its output, so the system is asked; elsewhere a terminal is what `isatty()` says."""
+    if sys.platform == "win32":
+        import ctypes
+
+        return bool(ctypes.windll.kernel32.GetConsoleWindow())  # type: ignore[attr-defined]
+    return bool(sys.stdout is not None and sys.stdout.isatty())
+
+
 def should_detach(*, platform: str, frozen: bool, headless: bool, foreground: bool, console: bool, forced_foreground: bool) -> bool:
     """On Windows `loro` typed in a console runs inside it and ends when the window closes. It should go on in the
     background (with its tray icon) unless it is a service (`--headless`), a packaged app, or `--foreground`."""

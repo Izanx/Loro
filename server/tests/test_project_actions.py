@@ -20,10 +20,10 @@ class ProjectActionsTests(unittest.TestCase):
         from loro_api.project_actions import actions_of_kind
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / "package.json").write_text(json.dumps({"scripts": {"start": "node a.js", "dev": "vite"}}))
+            (root / "package.json").write_text(json.dumps({"scripts": {"start": "node a.js", "dev": "vite"}}), encoding="utf-8")
             found = actions_of_kind(root, None, "run")
             self.assertEqual([a["command"] for a in found], ["npm run dev"])
-            (root / "package.json").write_text(json.dumps({"scripts": {"test": "x"}}))
+            (root / "package.json").write_text(json.dumps({"scripts": {"test": "x"}}), encoding="utf-8")
             self.assertEqual(actions_of_kind(root, None, "run"), [])
 
     def test_a_saved_run_recipe_wins(self) -> None:
@@ -94,7 +94,7 @@ class ProjectActionsTests(unittest.TestCase):
                 {"name": "Deploy", "command": "./d.sh", "confirm": True}, {"name": "Semillas", "command": "./seed.sh"},
             ]}), encoding="utf-8")
             write_recipes(root, {"lint": "ruff check ."})
-            saved = json.loads((root / ".loro.json").read_text())["actions"]
+            saved = json.loads((root / ".loro.json").read_text(encoding="utf-8"))["actions"]
             self.assertEqual(saved, {
                 "deploy": {"command": "./d.sh", "confirm": True}, "Semillas": "./seed.sh", "lint": "ruff check .",
             })
@@ -105,7 +105,7 @@ class ProjectActionsTests(unittest.TestCase):
             (root / "pyproject.toml").write_text("", encoding="utf-8")
             (root / "tests").mkdir()
             (root / ".venv" / "bin").mkdir(parents=True)
-            (root / ".venv" / "bin" / "python").write_text("")
+            (root / ".venv" / "bin" / "python").write_text("", encoding="utf-8")
             commands = [a["command"] for a in detect_project_actions(root)]
             self.assertIn(".venv/bin/python -m unittest discover -s tests -q", commands)
             self.assertFalse([c for c in commands if ".cache" in c])

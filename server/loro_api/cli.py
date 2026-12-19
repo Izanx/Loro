@@ -9,7 +9,7 @@ from typing import Any
 
 import uvicorn
 
-from loro_api import i18n
+from loro_api import app_update, i18n
 from loro_api.autostart import (
     disable_autostart,
     enable_autostart,
@@ -27,6 +27,7 @@ from loro_api.devices import create_local_ticket
 from loro_api.launch import (
     GRACEFUL_SHUTDOWN_SECONDS,
     ensure_std_streams,
+    has_console,
     relaunch_detached,
     should_detach,
 )
@@ -48,7 +49,23 @@ def silence_proactor_resets() -> None:
         try:
             original(self, exc)
         except ConnectionResetError:
-            pass
+            # The reset came from `shutdown()` inside asyncio's own `finally`, so what comes after it never ran: the socket
+            # stayed open and the server kept counting the connection. Finish that here.
+            sock = getattr(self, "_sock", None)
+            if sock is not None:
+                try:
+                    sock.close()
+                except OSError:
+                    pass
+                self._sock = None
+            server = getattr(self, "_server", None)
+            if server is not None:
+                try:
+                    server._detach()
+                except TypeError:  # newer Pythons pass the transport
+                    server._detach(self)
+                self._server = None
+            self._called_connection_lost = True
 
     quiet._loro_quiet = True  # type: ignore[attr-defined]
     transport._call_connection_lost = quiet
@@ -110,15 +127,21 @@ def main(argv: list[str] | None = None) -> int:
         from loro_api.mcp_server import serve
 
         return serve(args_in[1] if len(args_in) > 1 else "")
+    if args_in[:1] == ["doctor"]:
+        # `loro doctor`: a report to paste in an issue, with nothing private in it.
+        from loro_api.doctor import run as run_doctor
+
+        return run_doctor(args_in[1:])
     if args_in[:1] == ["setup"]:
         # `loro setup`: the guided installation the install scripts hand over to.
         from loro_api.setup_wizard import run as run_setup
 
         return run_setup(args_in[1:])
     ensure_std_streams()
+    app_update.schedule_cleanup_previous()  # the old program kept by the last update, once the new one has run a while
     _configure_event_loop()
     args = parse_args(argv)
-    console = bool(sys.stdout is not None and sys.stdout.isatty())
+    console = has_console()
     one_shot = bool(args.install_autostart or args.uninstall_autostart or args.print_token or args.restore_backup)
     if should_detach(platform=sys.platform, frozen=bool(getattr(sys, "frozen", False)), headless=args.headless,
                      foreground=args.foreground or one_shot, console=console, forced_foreground=bool(env_value("LORO_FOREGROUND"))

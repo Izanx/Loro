@@ -55,7 +55,7 @@ class GitEndpointTests(unittest.TestCase):
     def write(self, name: str, content: str = "uno\n") -> Path:
         path = self.repo / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(content)
+        path.write_text(content, encoding="utf-8")
         return path
 
     def test_stage_unstage_and_commit_from_an_empty_repository(self) -> None:
@@ -88,10 +88,10 @@ class GitEndpointTests(unittest.TestCase):
         tracked = self.write("a.txt")
         self.git("add", "a.txt")
         self.git("commit", "-qm", "base")
-        tracked.write_text("cambiado\n")
+        tracked.write_text("cambiado\n", encoding="utf-8")
         extra, keep = self.write("sobra.txt"), self.write("queda.txt")
         self.assertEqual(self.call("POST", "/git/revert", path="a.txt")[0], 200)
-        self.assertEqual(tracked.read_text(), "uno\n")
+        self.assertEqual(tracked.read_text(encoding="utf-8"), "uno\n")
         self.assertEqual(self.call("POST", "/git/revert", path="sobra.txt")[0], 200)
         self.assertEqual((extra.exists(), keep.exists()), (False, True))
 
@@ -103,11 +103,11 @@ class GitEndpointTests(unittest.TestCase):
         tracked = self.write("a.txt")
         self.git("add", "a.txt")
         self.git("commit", "-qm", "base")
-        tracked.write_text("cambiado\n")
+        tracked.write_text("cambiado\n", encoding="utf-8")
         with mock.patch.object(RunSlots, "project_busy", return_value=True):
             self.assertEqual(self.call("POST", "/git/revert", path="a.txt")[0], 409)
             self.assertEqual(self.call("POST", "/turns/restore", conversation_id="c", index=0)[0], 409)
-        self.assertEqual(tracked.read_text(), "cambiado\n")
+        self.assertEqual(tracked.read_text(encoding="utf-8"), "cambiado\n")
 
     def test_revert_refuses_dangerous_paths(self) -> None:
         self.write("dir/a.txt")

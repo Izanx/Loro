@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 from asgi_client import request
+from posix_only import posix_only
 
 from loro_api import skill_discovery
 from loro_api.config import ConfigManager
@@ -79,14 +80,15 @@ class StoreTests(unittest.TestCase):
         with self.assertRaises(ExternalMcpError):
             self.store.install(NPM, {})
 
+    @posix_only("0600 permission bits")
     def test_installed_switched_off_and_keys_apart(self) -> None:
         item = self.store.install(NPM, {"WEATHER_KEY": "sk-secret-123"}, confirmed=True)
         self.assertEqual(item["id"], "ext_weather_mcp")
         self.assertFalse(item["all"])
         self.assertEqual(item["projects"], [])
         self.assertEqual([k["set"] for k in item["keys"]], [True, False])
-        self.assertNotIn("sk-secret-123", (self.dir / "external_mcp.json").read_text())
-        self.assertIn("sk-secret-123", (self.dir / "external_mcp_secrets.json").read_text())
+        self.assertNotIn("sk-secret-123", (self.dir / "external_mcp.json").read_text(encoding="utf-8"))
+        self.assertIn("sk-secret-123", (self.dir / "external_mcp_secrets.json").read_text(encoding="utf-8"))
         self.assertNotIn("sk-secret-123", json.dumps(self.store.listing()))
         self.assertEqual(stat.S_IMODE(os.stat(self.dir / "external_mcp_secrets.json").st_mode), 0o600)
         self.assertEqual(self.store.for_workdir(str(self.project)), [])  # off: no turn gets it
@@ -125,7 +127,7 @@ class StoreTests(unittest.TestCase):
         self.store.install(NPM, {"WEATHER_KEY": "sk-secret-123"}, confirmed=True)
         self.store.remove("ext_weather_mcp")
         self.assertEqual(self.store.listing(), [])
-        self.assertNotIn("sk-secret-123", (self.dir / "external_mcp_secrets.json").read_text())
+        self.assertNotIn("sk-secret-123", (self.dir / "external_mcp_secrets.json").read_text(encoding="utf-8"))
 
 
 class GrantTests(unittest.TestCase):
@@ -147,10 +149,10 @@ class GrantTests(unittest.TestCase):
 
     def test_engines_get_the_servers_and_the_keys_stay_out_of_codex_arguments(self) -> None:
         grant = self.open()
-        claude = json.loads(grant.claude_config_path.read_text())["mcpServers"]
+        claude = json.loads(grant.claude_config_path.read_text(encoding="utf-8"))["mcpServers"]
         self.assertEqual(claude["ext_weather_mcp"]["env"], {"WEATHER_KEY": "sk-secret-123"})
         self.assertEqual(claude["ext_files"], {"type": "http", "url": "https://x.example/mcp", "headers": {"Authorization": "Bearer abc"}})
-        opencode = json.loads(grant.opencode_config_path.read_text())["mcp"]
+        opencode = json.loads(grant.opencode_config_path.read_text(encoding="utf-8"))["mcp"]
         self.assertEqual(opencode["ext_weather_mcp"]["command"], ["npx", "-y", "@acme/weather@1.2.0"])
         args = McpGrants.codex_arguments(grant)
         self.assertNotIn("sk-secret-123", " ".join(args))
@@ -161,7 +163,7 @@ class GrantTests(unittest.TestCase):
     def test_a_turn_that_only_reads_gets_none(self) -> None:
         grant = self.open(read_only=True)
         self.assertEqual(grant.external, [])
-        self.assertEqual(list(json.loads(grant.claude_config_path.read_text())["mcpServers"]), ["loro"])
+        self.assertEqual(list(json.loads(grant.claude_config_path.read_text(encoding="utf-8"))["mcpServers"]), ["loro"])
 
 
 class RouteTests(unittest.TestCase):

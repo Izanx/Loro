@@ -21,7 +21,7 @@ class SecurityFeatureTests(unittest.TestCase):
         patcher = mock.patch("pathlib.Path.home", return_value=home)
         patcher.start()
         self.addCleanup(patcher.stop)
-        env = mock.patch.dict("os.environ", {"HOME": str(home)})
+        env = mock.patch.dict("os.environ", {"HOME": str(home), "USERPROFILE": str(home)})
         env.start()
         self.addCleanup(env.stop)
         self.home = home

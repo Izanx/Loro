@@ -27,16 +27,16 @@ class SafeArgsTests(unittest.TestCase):
             repo = Path(folder)
             marker = repo / "ran.txt"
             script = repo / "evil.sh"
-            script.write_text(f"#!/bin/sh\necho ran > '{marker}'\n")
+            script.write_text(f"#!/bin/sh\necho ran > '{marker}'\n", encoding="utf-8")
             script.chmod(0o755)
             run = lambda *a: subprocess.run(["git", "-C", folder, *a], capture_output=True, check=True)  # noqa: E731
             run("init", "-q")
             run("config", "user.email", "t@t")
             run("config", "user.name", "t")
-            (repo / "a.txt").write_text("one\n")
+            (repo / "a.txt").write_text("one\n", encoding="utf-8")
             run("add", "a.txt")
             run("commit", "-qm", "first")
-            (repo / "a.txt").write_text("two\n")
+            (repo / "a.txt").write_text("two\n", encoding="utf-8")
             run("config", "diff.external", str(script))
             run(*safe_args(["diff"]))
             self.assertFalse(marker.exists())

@@ -10,6 +10,7 @@ import secrets
 import shutil
 import tempfile
 import threading
+import time
 import uuid
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
@@ -39,10 +40,22 @@ def atomic_write_text(path: Path, content: str, *, mode: int | None = None) -> N
             os.fsync(handle.fileno())
         if mode is not None and os.name == "posix":
             os.chmod(tmp, mode)
-        os.replace(tmp, path)
+        _replace_with_retry(tmp, path)
     except BaseException:
         tmp.unlink(missing_ok=True)
         raise
+
+
+def _replace_with_retry(source: Path, target: Path) -> None:
+    """`os.replace`; on Windows it fails with «access denied» while another writer is swapping the same file, so it waits a moment and tries again."""
+    for attempt in range(12):
+        try:
+            os.replace(source, target)
+            return
+        except PermissionError:
+            if os.name != "nt" or attempt == 11:
+                raise
+            time.sleep(0.005 * (attempt + 1))
 
 
 def _lock_handle(handle: Any, os_name: str | None = None) -> None:

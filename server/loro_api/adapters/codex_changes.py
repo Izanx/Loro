@@ -172,7 +172,10 @@ class CodexChanges:
             raise ValueError(i18n.t("That file has no pending changes that can be discarded."))
 
         before = _read_regular_file(path)
-        after = before
+        # A file with only Windows line endings is reverted as if it had Unix ones (the agent's patch has them) and gets them back.
+        # Only when every line has them: in a file with both kinds, converting would change lines nobody asked to revert.
+        windows_endings = before is not None and b"\r\n" in before and b"\n" not in before.replace(b"\r\n", b"")
+        after = before.replace(b"\r\n", b"\n") if windows_endings and before is not None else before
         for patch in reversed(pending):
             content = patch.diff.encode()
             if patch.kind == "update" and after is not None:
@@ -184,6 +187,8 @@ class CodexChanges:
             else:
                 raise ValueError(i18n.t("The file no longer matches the changes recorded by the agent."))
 
+        if windows_endings and after is not None:
+            after = after.replace(b"\n", b"\r\n")
         _replace_file(path, before, after)
         return {patch.key for patch in pending}
 
@@ -207,7 +212,7 @@ def _reverse_update(content: bytes, diff: str) -> bytes:
         copy.write_bytes(content)
         try:
             result = subprocess.run(
-                ["git", "apply", "--reverse", "--whitespace=nowarn", "--include=content"],
+                ["git", "-c", "core.autocrlf=false", "apply", "--reverse", "--whitespace=nowarn", "--include=content"],  # Windows Git would turn LF into CRLF here
                 cwd=directory,
                 input=patch,
                 capture_output=True,

@@ -1124,7 +1124,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
             }
 
-            val allUsageJob = launch {
+            launch {  // not awaited on purpose: usage is informative
                 catchingNonCancellation { api.fetchAllUsage(baseUrl, s.apiToken) }
                     .onSuccess { usage -> _uiState.update { it.copy(engineUsage = usage.engines) } }
             }

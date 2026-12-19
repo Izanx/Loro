@@ -157,6 +157,7 @@ def create(workdir: str | Path, base_dir: Path, name: str, *, branch: str | None
     base_dir.mkdir(parents=True, exist_ok=True)
     root = base_dir / name
     if root.exists():
+        worktree_include.release_links(root)
         shutil.rmtree(root, ignore_errors=True)
     relative = Path(workdir).resolve().relative_to(project_root.resolve())
     if branch and _has_head(project_root):
@@ -591,6 +592,7 @@ def branch_diff(project_root: Path, branch: str) -> bytes:
 
 
 def remove(tree: Worktree) -> None:
+    worktree_include.release_links(tree.root)  # before Git or rmtree walk the copy: a junction is removed, never entered
     _git(tree.project_root, "worktree", "remove", "--force", str(tree.root), check=False)
     shutil.rmtree(tree.root, ignore_errors=True)
     _git(tree.project_root, "worktree", "prune", check=False)
@@ -612,7 +614,13 @@ def discard_orphans(base_dir: Path, keep: Iterable[str | Path] = ()) -> int:
     for folder in sorted(base_dir.iterdir()):
         if folder.resolve() in kept:
             continue
+        if folder.is_symlink() or worktree_include.is_junction(folder):
+            worktree_include._remove(folder)  # only the link: never what it points to
+            removed += 1
+            continue
         project_root, branch = _owner_of(folder) if folder.is_dir() else (None, "")
+        if folder.is_dir():
+            worktree_include.release_links(folder)
         if project_root is not None:
             _git(project_root, "worktree", "remove", "--force", str(folder), check=False)
         if folder.is_dir() and not folder.is_symlink():

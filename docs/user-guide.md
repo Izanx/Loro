@@ -1,110 +1,112 @@
-# Loro: manual de usuario
+# Loro: user guide
 
-Guía completa para instalar y usar Loro, en la web y en la app Android: conversar con los agentes, el orquestador, proyectos y herramientas, memorias, ajustes y ayuda.
+Complete guide to installing and using Loro, on the web and in the Android app: chatting with agents, the orchestrator, projects and tools, memories, settings, and help.
 
-> **Versión 0.8 (anterior a la 1.0).** Aún puede haber fallos pequeños de maquetación y detalles sin pulir en la interfaz y en algunos comportamientos, sobre todo en Windows, Linux y en algunos tamaños de pantalla. Si encuentras uno, abre una incidencia en el repositorio.
+> *Spanish version: [user-guide.es.md](user-guide.es.md).*
 >
-> **Estado:** borrador revisado solo con el código. Las capturas son de macOS, el navegador y Android con datos de demostración, y las marcas «(por confirmar)» son detalles que aún no se han visto en pantalla. Loro está probado en macOS; Windows y Linux son compatibles pero aún sin probar.
+> **Version 0.8 (pre-1.0).** There may still be minor layout glitches and rough edges in the interface and in some behaviors, especially on Windows, Linux, and certain screen sizes. If you run into one, please open an issue in the repository.
+>
+> **Status:** draft reviewed against the code only. The screenshots are from macOS, the browser, and Android using demo data, and “(to be confirmed)” marks details that have not yet been verified on screen. Loro is tested on macOS; Windows and Linux are supported but still untested.
 
-## Contenido
+## Contents
 
-1. [Instalación de Loro](#1-instalación-de-loro)
-2. [Conversar con los agentes](#2-conversar-con-los-agentes)
-3. [El orquestador](#3-el-orquestador)
-4. [Proyectos y herramientas](#4-proyectos-y-herramientas)
-5. [Memorias, ajustes y ayuda](#5-memorias-ajustes-y-ayuda)
+1. [Installing Loro](#1-installing-loro)
+2. [Chatting with agents](#2-chatting-with-agents)
+3. [The orchestrator](#3-the-orchestrator)
+4. [Projects and tools](#4-projects-and-tools)
+5. [Memories, settings, and help](#5-memories-settings-and-help)
 
 ---
 
-# 1. Instalación de Loro
+# 1. Installing Loro
 
-Este capítulo te lleva de cero a tener Loro funcionando: el servidor en tu ordenador, la web en el navegador y la app en el móvil. No hace falta saber programar. Si algo no aparece como aquí, mira al final la sección de problemas habituales (capítulo 1, apartado 11).
+This chapter takes you from zero to having Loro running: the server on your computer, the web client in your browser, and the app on your phone. You do not need to know how to code. If something looks different from what is shown here, check the common troubleshooting section at the end (chapter 1, section 11).
 
-### 1. Qué es Loro y para quién es
+### 1. What Loro is and who it is for
 
-Loro es un puente entre tu móvil (o tu navegador) y los agentes de programación que tienes instalados en tu ordenador. Un agente de programación es un programa que lee tu código, lo cambia y ejecuta comandos para hacer un trabajo: Claude Code, Codex CLI, Antigravity u OpenCode son ejemplos.
+Loro is a bridge between your phone (or your browser) and the coding agents installed on your computer. A coding agent is a program that reads your code, edits it, and runs commands to get work done: Claude Code, Codex CLI, Antigravity, and OpenCode are examples.
 
-Con Loro puedes:
+With Loro you can:
 
-- Pedir trabajo a tu agente desde el móvil, hablando o escribiendo.
-- Seguir sus pasos en directo y revisar los cambios que hace.
-- Cambiar de agente si uno se queda sin cuota a mitad de tarea.
-- Dejar que varios agentes trabajen en equipo bajo la dirección de un orquestador.
+- Ask your agent to do work from your phone, by speaking or typing.
+- Follow its steps live and review the changes it makes.
+- Switch agents if one runs out of quota mid-task.
+- Let several agents work as a team under an orchestrator.
 
-Loro no tiene nube propia. El servidor corre en tu ordenador, con tus proyectos y tus cuentas. Cada agente sigue hablando con su proveedor, como cuando lo usas desde la terminal. Loro no cobra nada y no ve tus datos: es solo el puente.
+Loro does not have a cloud of its own. The server runs on your computer, with your projects and your accounts. Each agent keeps talking directly to its provider, just as when you use it from the terminal. Loro charges nothing and does not see your data: it is only the bridge.
 
-Es para ti si usas agentes de programación y quieres seguir su trabajo desde otro sitio distinto de tu mesa.
+It is for you if you use coding agents and want to follow their work away from your desk.
 
-![La misma conversación en el escritorio y en el móvil](screenshots/01-hero.png)
+![The same conversation on desktop and mobile](screenshots/01-hero.png)
 
-### 2. Qué necesitas antes de empezar
+### 2. What you need before you start
 
-Necesitas cuatro cosas:
+You need four things:
 
-1. **Un ordenador donde se ejecute el servidor.** Hoy el servidor se usa a diario en **macOS**. Windows y Linux son compatibles con el código, pero el autor aún no los ha probado (ver apartado 4).
-2. **Git** (explicado en el apartado 2.1). Es imprescindible para muchas funciones.
-3. **Al menos un agente instalado y con sesión iniciada** (apartado 2.3).
-4. **Un móvil Android** si quieres la app. También puedes usar Loro desde el navegador de cualquier ordenador o tableta.
+1. **A computer to run the server.** Today the server is used daily on **macOS**. Windows and Linux are supported in the code, but the author has not tested them yet (see section 4).
+2. **Git** (explained in section 2.1). It is essential for many features.
+3. **At least one agent installed and signed in** (section 2.3).
+4. **An Android phone** if you want the app. You can also use Loro from the browser on any computer or tablet.
 
-#### 2.1 Git: por qué lo necesitas
+#### 2.1 Git: why you need it
 
-Git es el programa que lleva el historial de los cambios en un proyecto. Loro lo usa para:
+Git is the program that tracks the history of changes in a project. Loro uses it for:
 
-- **Copias de trabajo** (`worktrees`): cuando un agente trabaja en paralelo, cada uno tiene su propia copia del proyecto para no pisar a los demás.
-- **Ver los cambios** (diffs): la lista de líneas modificadas que revisas en el móvil.
-- **Parches**: guardar cambios pendientes de aplicar.
-- **El orquestador**: el modo en el que un agente reparte trabajo entre otros; se apoya en copias de trabajo.
-- **Tareas programadas**: encargos que se lanzan a una hora fija.
+- **Working copies** (`worktrees`): when agents work in parallel, each one gets its own copy of the project so they do not step on each other.
+- **Viewing changes** (diffs): the list of modified lines you review on your phone.
+- **Patches**: saving changes that are pending application.
+- **The orchestrator**: the mode where one agent distributes work among others; it relies on working copies.
+- **Scheduled tasks**: jobs launched at a set time.
 
-**Sin git, muchas de estas funciones no funcionan.** Loro sigue arrancando, y los proyectos que no son repositorios se pueden usar para chatear con el agente, pero no tendrás diffs, copias de trabajo ni orquestador. Si Loro encuentra que falta git, debe avisarte con un mensaje claro en lugar de fallar en silencio. (Por confirmar: el texto exacto de ese aviso queda por probar; está previsto en el sprint 9, tarea 51b.)
+**Without git, many of these features will not work.** Loro still starts, and projects that are not repositories can be used to chat with the agent, but you will not have diffs, working copies, or the orchestrator. If Loro detects that git is missing, it should warn you with a clear message instead of failing silently. (To be confirmed: the exact wording of that warning still needs to be tested; it is planned in sprint 9, task 51b.)
 
-Comprueba si lo tienes abriendo la aplicación Terminal y escribiendo:
+Check whether you have it by opening the Terminal app and running:
 
 ```bash
 git --version
 ```
 
-Si aparece un número de versión, ya lo tienes. Si no, en macOS instálalo con:
+If a version number appears, you already have it. If not, install it on macOS with:
 
 ```bash
 xcode-select --install
 ```
 
-Se abrirá una ventana para instalar las herramientas de línea de comandos de Apple, que incluyen Git. Espera a que termine.
+A window will open to install Apple's command-line tools, which include Git. Wait for it to finish.
 
-#### 2.2 Python y espeak-ng
+#### 2.2 Python and espeak-ng
 
-- **Python:** la versión empaquetada para macOS (Loro.app) **no necesita Python instalado**. Solo si ejecutas el servidor desde el código fuente hace falta Python 3.11 o más reciente.
-- **espeak-ng:** **no hace falta instalarlo a mano.** La voz local (Kokoro) trae dentro de su propio archivo los datos que necesita. Si lo ves citado en otros textos, ignóralo para la instalación normal.
-- **Node.js:** solo si instalas algún agente con npm (ver apartado 2.3).
+- **Python:** the packaged macOS version (Loro.app) **does not require Python to be installed**. You only need Python 3.11 or newer if you run the server from source.
+- **espeak-ng:** **you do not need to install it manually.** The local voice (Kokoro) bundles the data it needs inside its own file. If you see it mentioned in other docs, ignore it for a normal installation.
+- **Node.js:** only if you install an agent via npm (see section 2.3).
 
-#### 2.3 Los agentes (motores)
+#### 2.3 Agents (engines)
 
-Loro usa los programas que tú ya usarías en la terminal. Instala los que quieras; con uno basta para empezar. Para cada uno hay que instalarlo y después iniciar sesión con tu cuenta.
+Loro uses the same programs you would run in the terminal. Install whichever ones you want; one is enough to get started. For each one, you need to install it and then sign in with your account.
 
 **Claude Code**
 
-1. Instálalo en el ordenador donde corre Loro con el instalador oficial. En la Terminal de macOS o Linux:
+1. Install it on the computer where Loro runs using the official installer. In Terminal on macOS or Linux:
 
    ```bash
    curl -fsSL https://claude.ai/install.sh | bash
    ```
 
-   En Windows, en PowerShell: `irm https://claude.ai/install.ps1 | iex`.
+   On Windows, in PowerShell: `irm https://claude.ai/install.ps1 | iex`.
 
-2. Ejecuta `claude` una vez en la Terminal, con la misma cuenta de usuario que usará Loro, y sigue los pasos para iniciar sesión.
+2. Run `claude` once in Terminal, using the same user account that Loro will run under, and follow the steps to sign in.
 
 **Codex CLI**
 
-1. Instálalo con Homebrew (o con npm, que necesita Node.js):
+1. Install it with Homebrew (or with npm, which requires Node.js):
 
    ```bash
    brew install --cask codex
    ```
 
-   En Windows y Linux se instala con npm: `npm install -g @openai/codex`.
+   On Windows and Linux, install it with npm: `npm install -g @openai/codex`.
 
-2. Inicia sesión:
+2. Sign in:
 
    ```bash
    codex login
@@ -112,15 +114,15 @@ Loro usa los programas que tú ya usarías en la terminal. Instala los que quier
 
 **OpenCode**
 
-1. Instálalo con el instalador oficial. En la Terminal de macOS o Linux:
+1. Install it with the official installer. In Terminal on macOS or Linux:
 
    ```bash
    curl -fsSL https://opencode.ai/install | bash
    ```
 
-   En Windows se instala con npm: `npm install -g opencode-ai`.
+   On Windows, install it with npm: `npm install -g opencode-ai`.
 
-2. Inicia sesión:
+2. Sign in:
 
    ```bash
    opencode auth login
@@ -128,2604 +130,2600 @@ Loro usa los programas que tú ya usarías en la terminal. Instala los que quier
 
 **Antigravity (`agy`)**
 
-1. Instala solo la línea de comandos de Antigravity, sin la aplicación. En la Terminal de macOS o Linux:
+1. Install just the Antigravity CLI, without the desktop app. In Terminal on macOS or Linux:
 
    ```bash
    curl -fsSL https://antigravity.google/cli/install.sh | bash
    ```
 
-   En Windows, en PowerShell: `irm https://antigravity.google/cli/install.ps1 | iex`. Si ya tienes la aplicación Antigravity, también trae el comando `agy`; si Loro no lo encuentra, ábrela una vez y ejecuta `agy install` en la Terminal.
+   On Windows, in PowerShell: `irm https://antigravity.google/cli/install.ps1 | iex`. If you already have the Antigravity app, it also includes the `agy` command; if Loro cannot find it, open the app once and run `agy install` in Terminal.
 
-2. Ejecuta `agy` una vez en una terminal e inicia sesión con tu cuenta de Google (también vale iniciar sesión desde la aplicación).
+2. Run `agy` once in a terminal and sign in with your Google account (signing in from the desktop app also works).
 
-Notas:
+Notes:
 
-- Usar un agente exige su propia suscripción o cuenta, igual que en la terminal. Loro no añade ningún coste.
-- Si Loro no encuentra un programa aunque esté instalado, puedes indicar su ruta exacta en Ajustes → Motores, o con las variables `LORO_CLAUDE_BIN`, `LORO_CODEX_BIN` y `LORO_OPENCODE_BIN` si instalas sin pantalla.
-- Los pasos de inicio de sesión son los que muestra cada programa; si cambian, prevalecen sus instrucciones (en macOS y Linux suelen ser `claude`, `codex login`, `agy` y `opencode auth login`).
+- Using an agent requires its own subscription or account, just as in the terminal. Loro adds no cost.
+- If Loro cannot find a program even though it is installed, you can set its exact path in `Settings` → Engines, or with the variables `LORO_CLAUDE_BIN`, `LORO_CODEX_BIN`, and `LORO_OPENCODE_BIN` for headless installs.
+- The sign-in steps are whatever each program shows; if they change, follow its instructions (on macOS and Linux they are usually `claude`, `codex login`, `agy`, and `opencode auth login`).
 
-### 3. Instalación del servidor en macOS (probado)
+### 3. Installing the server on macOS (tested)
 
-El servidor se entrega como una aplicación: **Loro.app**. Es la forma probada por el autor.
+The server is distributed as an application: **Loro.app**. This is the method tested by the author.
 
-1. Descarga Loro.app y ábrela desde la carpeta de descargas. Si prefieres no usar la app, el instalador por comando del apartado 4.1 también funciona en macOS.
-2. Arrastra **Loro** a la carpeta **Aplicaciones** (Applications).
-3. Abre **Loro** desde Aplicaciones. Si macOS muestra un aviso de seguridad la primera vez, Loro.app no está firmada con un certificado de pago de Apple, así que macOS avisa de que no puede comprobarla. Pulsa con el botón derecho sobre Loro y elige **Abrir**, o permítela en Ajustes del Sistema → Privacidad y seguridad.
-4. Loro se queda en la barra de menús, arriba a la derecha, con el icono de un loro. Desde ahí puedes abrir la web, la configuración y el asistente de bienvenida.
+1. Download Loro.app and open it from your Downloads folder. If you prefer not to use the app, the command-line installer in section 4.1 also works on macOS.
+2. Drag **Loro** into the **Applications** folder.
+3. Open **Loro** from Applications. If macOS shows a security warning the first time, it is because Loro.app is not signed with a paid Apple certificate, so macOS warns that it cannot verify it. Right-click Loro and choose **Open**, or allow it in System Settings → Privacy & Security.
+4. Loro stays in the menu bar, at the top right, with a parrot icon. From there you can open the web client, settings, and the welcome wizard.
 
-Al arrancar, Loro crea su carpeta de datos en `~/Library/Application Support/Loro`. Ahí guarda la configuración, las conversaciones y las claves de emparejamiento. No la borres salvo que quieras perder todo (ver apartado 9).
+On startup, Loro creates its data folder at `~/Library/Application Support/Loro`. That is where it stores configuration, conversations, and pairing keys. Do not delete it unless you want to lose everything (see section 9).
 
-#### 3.1 Permisos de macOS
+#### 3.1 macOS permissions
 
-macOS protege algunas carpetas y la red. Sin estos permisos, el agente no puede abrir ciertos proyectos y el móvil no encuentra el ordenador. El asistente de bienvenida te los pide (apartado 5):
+macOS protects certain folders and the local network. Without these permissions, the agent cannot open certain projects and your phone cannot find your computer. The welcome wizard asks you for them (section 5):
 
-- **Acceso completo al disco**: necesario si tus proyectos están en Documentos, Escritorio, iCloud o un disco externo. Pulsa el botón del asistente, busca Loro en la lista y actívalo. Si no aparece, pulsa + y elígelo en Aplicaciones.
-- **Red local**: deja que el móvil encuentre este Mac en tu Wi-Fi. Pulsa el botón del asistente y activa Loro en la lista de Red local.
+- **Full Disk Access**: required if your projects live in Documents, Desktop, iCloud, or an external drive. Click the button in the wizard, find Loro in the list, and enable it. If it does not appear, click + and select it from Applications.
+- **Local Network**: lets your phone find this Mac on your Wi-Fi. Click the button in the wizard and enable Loro in the Local Network list.
 
-### 4. Instalación en Windows y Linux
+### 4. Installing on Windows and Linux
 
-**Estado: compatibles, pero aún sin probar por el autor.** El código y el asistente funcionan en estos sistemas, y el instalador está escrito para ellos, pero no se ha ejecutado aún en un equipo Windows ni Linux reales (sí en macOS). Si los usas, cuenta lo que falle.
+**Status: supported, but still untested by the author.** The code and wizard work on these systems, and the installer is written for them, but it has not yet been run on real Windows or Linux machines (only macOS). If you use them, please report anything that breaks.
 
-#### 4.1 Instalación por comando
+#### 4.1 Command-line installer
 
-Una sola orden instala Loro en macOS, Linux y Windows. Solo necesita Python 3.11 o más reciente. Crea un entorno propio (`~/.loro` en macOS y Linux, `%LOCALAPPDATA%\Loro` en Windows), instala Loro en él, añade el comando `loro` y arranca el servidor. No pide permisos de administrador y no firma nada: en macOS no salta el aviso de «desarrollador no identificado», porque no hay ninguna descarga por el navegador.
+A single command installs Loro on macOS, Linux, and Windows. It only requires Python 3.11 or newer. It creates its own environment (`~/.loro` on macOS and Linux, `%LOCALAPPDATA%\Loro` on Windows), installs Loro into it, adds the `loro` command, and starts the server. It does not ask for administrator privileges and does not sign anything: on macOS there is no “unidentified developer” warning, because nothing is downloaded through the browser.
 
-En macOS y Linux, en la Terminal:
+On macOS and Linux, in Terminal:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Izanx/Loro/main/install.sh | sh
 ```
 
-En Windows, en PowerShell:
+On Windows, in PowerShell:
 
 ```powershell
 irm https://raw.githubusercontent.com/Izanx/Loro/main/install.ps1 | iex
 ```
 
-Si el instalador no encuentra Python 3.11 o más reciente, te dice cómo instalarlo y se detiene; no instala nada del sistema por su cuenta.
+If the installer does not find Python 3.11 or newer, it tells you how to install it and stops; it does not install system software on its own.
 
-**Qué te pregunta.** Tres opciones con las flechas del teclado (↑ ↓ mueven, Espacio marca o desmarca, Intro acepta):
+**What it asks.** Three options controlled with the arrow keys (↑ ↓ move, Space toggles, Enter confirms):
 
-- **Abrir Loro al iniciar sesión** (recomendado): crea el arranque automático de tu sistema.
-- **Mantener este ordenador despierto mientras Loro funciona**: para servidores y portátiles que se dejan solos.
-- **Abrir la página de bienvenida cuando esté lista**.
+- **Start Loro at login** (recommended): sets up automatic startup on your system.
+- **Keep this computer awake while Loro runs**: for servers and laptops left unattended.
+- **Open the welcome page when ready**.
 
-Antes de preguntar te enseña qué hay en tu equipo: Python, `git` (sin él, Loro no puede hacer copias de trabajo, mostrar cambios ni aplicar parches), los agentes que ha encontrado y si el puerto 8765 está libre. Al terminar te da la dirección de la página de bienvenida.
+Before asking, it shows what it found on your machine: Python, `git` (without it, Loro cannot create working copies, show diffs, or apply patches), the agents it detected, and whether port 8765 is free. When it finishes, it prints the URL of the welcome page.
 
-**Opciones.** Se añaden al final de la orden. En macOS y Linux: `curl … | sh -s -- --yes`. En Windows: `$env:LORO_ARGS = '--yes'; irm … | iex`.
+**Options.** Append them to the end of the command. On macOS and Linux: `curl … | sh -s -- --yes`. On Windows: `$env:LORO_ARGS = '--yes'; irm … | iex`.
 
-- `--yes`: no pregunta nada y usa lo recomendado.
-- `--no-autostart`, `--keep-awake`, `--no-open`, `--no-start`: cambian una de las tres respuestas o no arrancan el servidor.
-- `--uninstall`: quita Loro (el arranque automático, el comando y el entorno). Tus datos se quedan; añade `--purge` para borrarlos también (pide confirmación).
-- Ejecutar la orden otra vez **actualiza** Loro sin tocar tus datos.
+- `--yes`: skips prompts and uses the recommended defaults.
+- `--no-autostart`, `--keep-awake`, `--no-open`, `--no-start`: override one of the three answers or skip starting the server.
+- `--uninstall`: removes Loro (autostart, the command, and the environment). Your data stays; add `--purge` to delete it as well (asks for confirmation).
+- Running the command again **updates** Loro without touching your data.
 
-**Pedírselo a un agente.** Si prefieres que lo haga un agente de IA, pégale esto en Claude Code, Codex u OpenCode:
+**Asking an agent to do it.** If you prefer an AI agent to handle it, paste this into Claude Code, Codex, or OpenCode:
 
-> Instala Loro en este ordenador siguiendo INSTALL-AGENT.md del repositorio de Loro.
+> Install Loro on this computer following INSTALL-AGENT.md from the Loro repository.
 
-![El instalador en macOS: el menú con las flechas y la barra espaciadora](screenshots/guia/instalador-menu.png)
+![The installer on macOS: the menu with arrow keys and spacebar](screenshots/guia/instalador-menu.png)
 
-![El instalador al terminar: Loro en marcha y el enlace de bienvenida](screenshots/guia/instalador-listo.png)
+![The installer when finished: Loro running and the welcome link](screenshots/guia/instalador-listo.png)
 
-#### 4.2 Instalación manual (sin probar)
+#### 4.2 Manual installation (untested)
 
-1. Instala Git y, si lo vas a usar, los agentes del apartado 2.3 con sus instrucciones oficiales.
-2. Instala Python 3.11 o más reciente.
-3. Descarga el código de Loro y, en la carpeta del proyecto, instala sus dependencias del servidor (`server/requirements.txt`).
-4. Arranca el servidor con `python server/main.py`. En un servidor sin pantalla, añade `--headless`.
+1. Install Git and, if you plan to use them, the agents from section 2.3 following their official instructions.
+2. Install Python 3.11 or newer.
+3. Download the Loro source code and, in the project folder, install the server dependencies (`server/requirements.txt`).
+4. Start the server with `python server/main.py`. On a headless server, add `--headless`.
 
-### 5. Primer arranque y asistente de configuración
+### 5. First launch and setup wizard
 
-Al arrancar por primera vez, Loro abre el asistente de bienvenida en tu navegador. Si no se abre, usa **Asistente de bienvenida** desde el menú del loro (la dirección es `/welcome`).
+On first launch, Loro opens the welcome wizard in your browser. If it does not open, choose **Welcome wizard** from the parrot menu (the URL is `/welcome`).
 
-El asistente tiene estos pasos, en este orden:
+The wizard has these steps, in this order:
 
-1. **Bienvenida**: pulsa **Empezar**.
-2. **Permisos en Mac**: concede acceso completo al disco y red local (apartado 3.1). Pulsa **Ya lo he hecho, comprobar de nuevo** para revisarlo.
-3. **Agentes**: el asistente comprueba qué tienes instalado y con sesión iniciada. Necesitas al menos uno listo. Si ninguno está listo, puedes continuar y terminarlo después en **Ajustes**.
-4. **Proyectos**: escribe la ruta completa de la carpeta donde guardas tus proyectos y pulsa **Añadir**. Cada subcarpeta aparece como un proyecto. Necesitas al menos una carpeta para continuar. En macOS, arrastrar una carpeta desde Finder a una ventana de Terminal muestra su ruta.
-5. **Conexión**: elige desde dónde vas a usar Loro (apartado 7).
-6. **Seguridad**: se crea tu clave de acceso. Puedes activar la **terminal remota** para abrir una consola en el ordenador desde el móvil; viene desactivada por defecto y es mejor dejarla así si no la necesitas. Cualquiera con tu clave podría ejecutar comandos.
-7. **Emparejar el móvil**: aparece un código QR (apartado 6).
-8. **Listo**: resumen de agentes, carpetas y dirección de conexión. Pulsa **Abrir Loro**.
+1. **Welcome**: click **Get started**.
+2. **Mac permissions**: grant Full Disk Access and Local Network access (section 3.1). Click **I've done it, check again** to re-check.
+3. **Agents**: the wizard checks what you have installed and signed in. You need at least one ready. If none is ready, you can continue and finish later in **Settings**.
+4. **Projects**: enter the full path to the folder where you keep your projects and click **Add**. Each subfolder appears as a project. You need at least one folder to continue. On macOS, dragging a folder from Finder into a Terminal window prints its path.
+5. **Connection**: choose where you will use Loro from (section 7).
+6. **Security**: your access key is created. You can enable the **remote terminal** to open a shell on the computer from your phone; it is off by default and best left off if you do not need it. Anyone with your key could run commands.
+7. **Pair your phone**: a QR code appears (section 6).
+8. **Ready**: summary of agents, folders, and connection address. Click **Open Loro**.
 
-Más tarde puedes cambiar todo esto en **Ajustes** (en la web y en la app Android).
+You can change all of this later in **Settings** (on the web and in the Android app).
 
-![Emparejar el móvil con el código QR](screenshots/11-pairing.png)
+![Pairing your phone with the QR code](screenshots/11-pairing.png)
 
-### 6. Abrir la web
+### 6. Opening the web client
 
-La web es la misma interfaz que la app, en el navegador.
+The web client is the same interface as the app, in your browser.
 
-- **En el mismo ordenador:** abre el menú del loro y elige **Abrir Loro Web**. Por defecto la dirección es `http://127.0.0.1:8765` (puerto 8765).
-- **En otro ordenador o tableta de tu red:** usa la dirección que aparece en el paso «Listo» del asistente (la IP de tu ordenador con el puerto 8765), por ejemplo `http://192.168.1.20:8765`. Introduce tu clave de acceso cuando te la pida.
-- **Ajustes:** desde el menú del loro, **Abrir configuración (/setup)**.
+- **On the same computer:** open the parrot menu and choose **Open Loro Web**. By default the address is `http://127.0.0.1:8765` (port 8765).
+- **On another computer or tablet on your network:** use the address shown in the “Ready” step of the wizard (your computer's IP with port 8765), for example `http://192.168.1.20:8765`. Enter your access key when prompted.
+- **Settings:** from the parrot menu, **Open settings (/setup)**.
 
-#### 6.1 HTTPS y el aviso del navegador
+#### 6.1 HTTPS and the browser warning
 
-Puedes activar HTTPS en **Ajustes → Seguridad** (apartado «Cifrado (HTTPS)»). Así la conexión se cifra y nadie de tu red puede leerla.
+You can enable HTTPS in **Settings → Security** (“Encryption (HTTPS)” section). This encrypts the connection so no one on your network can read it.
 
-- **Certificado autofirmado:** Loro genera uno propio. Como no lo emite una autoridad conocida, **el navegador mostrará un aviso** la primera vez. Pulsa **Avanzado** y luego **Continuar** (los nombres varían según el navegador). Puedes evitar el aviso instalando el certificado en tu sistema. La app Android confía en él automáticamente al escanear el código QR.
-- **Let's Encrypt:** si tienes Tailscale en el ordenador, el asistente de Ajustes puede pedir un certificado de Let's Encrypt. Así el navegador no muestra aviso. (Por confirmar: los requisitos exactos del asistente para este certificado.)
-- **Certificado propio:** también puedes subir tu certificado y tu clave (formato .crt/.pem y .key/.pem).
+- **Self-signed certificate:** Loro generates its own certificate. Because it is not issued by a known authority, **the browser will show a warning** the first time. Click **Advanced** and then **Proceed** (wording varies by browser). You can avoid the warning by installing the certificate on your system. The Android app trusts it automatically when you scan the QR code.
+- **Let's Encrypt:** if you have Tailscale on the computer, the Settings wizard can request a Let's Encrypt certificate. That way the browser does not show a warning. (To be confirmed: the exact requirements of the wizard for this certificate.)
+- **Custom certificate:** you can also upload your own certificate and key (`.crt`/`.pem` and `.key`/`.pem` format).
 
-### 7. Conectar desde el móvil o desde fuera de casa
+### 7. Connecting from your phone or away from home
 
-Elige la opción en el paso «Conexión» del asistente o en **Ajustes → Conexión**:
+Choose the option in the “Connection” step of the wizard or in **Settings → Connection**:
 
-1. **En casa, en la misma Wi-Fi.** La opción más sencilla. Móvil y ordenador deben estar en la misma red y no necesitas nada más.
-2. **En casa y fuera.** Para usarlo desde la calle o el trabajo necesitas un servicio que cree un túnel seguro hasta tu ordenador. La opción recomendada es **Tailscale**:
-   1. Descarga Tailscale desde tailscale.com/download e instálalo en el ordenador.
-   2. Instálalo también en el móvil y entra con la **misma cuenta**.
-   3. La app de Tailscale del ordenador muestra su nombre, algo como `mi-mac.tailnet.ts.net`. Escríbelo en el campo de dirección de Loro.
-   
-   También puedes usar un Cloudflare Tunnel o un dominio propio: escribe su dirección (por ejemplo `https://loro.tudominio.com`).
-3. **Solo en este ordenador.** Nadie más puede conectar. Sirve para probar Loro en el navegador, pero la app del móvil no funcionará.
+1. **At home, on the same Wi-Fi.** The simplest option. Phone and computer must be on the same network and nothing else is needed.
+2. **At home and away.** To use it from outside or at work you need a service that creates a secure tunnel to your computer. The recommended option is **Tailscale**:
+   1. Download Tailscale from tailscale.com/download and install it on the computer.
+   2. Install it on your phone as well and sign in with the **same account**.
+   3. The Tailscale app on your computer shows its hostname, something like `my-mac.tailnet.ts.net`. Enter it in Loro's address field.
 
-Si eliges una dirección de fuera de casa, Loro la incluye en el código QR de emparejamiento, así el móvil también la encuentra desde fuera.
+   You can also use a Cloudflare Tunnel or your own domain: enter its address (for example `https://loro.yourdomain.com`).
+3. **Only on this computer.** No one else can connect. Useful for trying Loro in the browser, but the mobile app will not work.
 
-### 8. Instalar la app Android y emparejarla
+If you choose an external address, Loro includes it in the pairing QR code so your phone can also reach it from outside your network.
 
-#### 8.1 Instalar el APK
+### 8. Installing and pairing the Android app
 
-La app Android se instala como archivo APK. Esta versión no incluye un enlace de descarga del APK. Puedes obtenerla de estas formas:
+#### 8.1 Installing the APK
 
-- **Compilándola** desde el código: `./gradlew assemblePlayDebug` (o `assembleFossDebug` si prefieres la versión sin servicios de Google). El APK queda en la carpeta de salida de Gradle.
-- **Recibiéndola** de quien la haya compilado.
+The Android app is installed as an APK file. This version does not include an APK download link. You can get it in these ways:
 
-Para instalarla en el móvil, copia el archivo APK al teléfono y ábrelo. Android pedirá permiso para instalar desde esa fuente: concédelo solo para ese archivo. Si usas un ordenador con cable, también puedes instalarla por adb.
+- **Building it** from source: `./gradlew assemblePlayDebug` (or `assembleFossDebug` if you prefer the build without Google services). The APK is placed in Gradle's output folder.
+- **Receiving it** from someone who built it.
 
-#### 8.2 Emparejar con el código QR
+To install it on your phone, copy the APK file to the phone and open it. Android will ask for permission to install from that source: grant it only for that file. If you have a computer connected by cable, you can also install it via adb.
 
-1. Abre la app Loro en el móvil.
-2. Añade el servidor. En la app, abre **Ajustes → Nodos y conexión**: el botón **Añadir** crea uno a mano y **QR** lo configura escaneando.
-3. Elige **Scan QR** (en la app: «Escanear QR») y apunta a la pantalla del ordenador donde aparece el código del paso «Emparejar el móvil».
-4. Cuando veas tus proyectos en la app, el emparejamiento está listo.
+#### 8.2 Pairing with the QR code
 
-El código QR contiene la dirección de tu ordenador y un código de emparejamiento de un solo uso (no tu clave de acceso), así que no tienes que escribir nada. Caduca a los 2 minutos; si caduca, genera otro desde **Ajustes → Seguridad → Nuevo código (2 min)**.
+1. Open the Loro app on your phone.
+2. Add the server. In the app, open **Settings → Nodes & connection**: the **Add** button creates one manually and **QR** configures it by scanning.
+3. Choose **Scan QR** and point the camera at the computer screen showing the code from the “Pair your phone” step.
+4. Once you see your projects in the app, pairing is complete.
 
-Puedes revocar un móvil en cualquier momento desde **Ajustes → Seguridad → Dispositivos emparejados**, y crear dispositivos de solo lectura si quieres que alguien solo mire.
+The QR code contains your computer's address and a one-time pairing code (not your access key), so you do not have to type anything. It expires after 2 minutes; if it expires, generate another from **Settings → Security → New code (2 min)**.
 
-#### 8.3 Ver Loro desde el navegador del móvil
+You can revoke a phone at any time from **Settings → Security → Paired devices**, and create read-only devices if you want someone to only observe.
 
-También puedes abrir la dirección de Loro en el navegador del móvil e introducir tu clave de acceso. No hace falta instalar la app.
+#### 8.3 Using Loro in your mobile browser
 
-### 9. Actualizar y desinstalar
+You can also open Loro's address in your phone's browser and enter your access key. Installing the app is not required.
 
-#### 9.1 Actualizar Loro
+### 9. Updating and uninstalling
 
-- **El servidor, si lo instalaste con el comando:** en **Ajustes → Mantenimiento → Actualizaciones** (en la web) Loro avisa cuando hay una versión nueva y ofrece el botón **Actualizar ahora**. Descarga la versión nueva del repositorio del proyecto (GitHub), la instala en su propio entorno y se reinicia solo; tus datos no se tocan. Solo lo puede pedir el dueño y no empieza si hay una tarea en marcha o mensajes en cola. Con la opción **Actualizar sola cuando el servidor esté libre** (apagada por defecto), Loro lo hace él mismo: mira si hay versión nueva unos minutos después de arrancar y luego cada seis horas, y solo actualiza cuando no hay nada en marcha. Si prefieres hacerlo a mano, vuelve a ejecutar la orden de instalación (apartado 4.1): actualiza igual y sin tocar tus datos.
-- **El servidor en macOS con Loro.app, o ejecutado desde el código fuente:** no se actualiza solo. Sustituye Loro.app en Aplicaciones por la nueva y ábrela otra vez, o actualiza el código con Git.
-- **Los agentes:** desde **Ajustes → Mantenimiento** puedes ver la versión instalada y la última de cada agente, y actualizarlo con un botón. Loro no actualiza un agente mientras hay una tarea en marcha: espera a que termine.
-- **La app Android:** instala el APK nuevo encima del anterior, igual que la primera vez; no se actualiza sola.
+#### 9.1 Updating Loro
 
-Tus datos siguen en `~/Library/Application Support/Loro` al actualizar.
+- **The server, if you installed it with the command:** in **Settings → Maintenance → Updates** (on the web), Loro notifies you when a new version is available and offers an **Update now** button. It downloads the new version from the project repository (GitHub), installs it into its own environment, and restarts automatically; your data is untouched. Only the owner can trigger it, and it will not start while a task is running or messages are queued. With **Update automatically when the server is idle** enabled (off by default), Loro handles it on its own: it checks for a new version a few minutes after starting and then every six hours, and only updates when nothing is running. If you prefer to do it manually, run the install command again (section 4.1): it updates the same way without touching your data.
+- **The packaged app (Loro.app on macOS, Loro.exe on Windows, loro-api on Linux):** also has the **Update now** button. It downloads the binary for your system and its checksum from the GitHub release; if the checksum does not match, it does nothing. Then it replaces the binary with the new one (keeping the old one until the new one starts; if anything fails, it rolls back), closes, and reopens itself. It needs write permission to the folder where it is installed; if it cannot write there, it tells you and you must update manually. The first version with this feature must be installed manually; later versions update automatically.
+- **The server run from source:** does not update automatically; update the code with Git.
+- **The agents:** from **Settings → Maintenance** you can see the installed and latest version of each agent, and update it with a button. Loro does not update an agent while a task is running: it waits until it finishes.
+- **The Android app:** install the new APK over the old one, the same way as the first time; it does not update itself.
 
-#### 9.2 Desinstalar
+Your data stays in `~/Library/Application Support/Loro` when updating.
 
-**Si lo instalaste con el comando** (apartado 4.1), el mismo instalador lo quita: el programa, el comando `loro`, el arranque al iniciar sesión y el entorno. Si Loro está abierto, lo cierra él.
+#### 9.2 Uninstalling
 
-En macOS y Linux, en la Terminal:
+**If you installed it with the command** (section 4.1), the same installer removes it: the program, the `loro` command, login autostart, and the environment. If Loro is running, it stops it first.
+
+On macOS and Linux, in Terminal:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Izanx/Loro/main/install.sh | sh -s -- --uninstall
 ```
 
-En Windows, en PowerShell:
+On Windows, in PowerShell:
 
 ```powershell
 $env:LORO_ARGS = '--uninstall'; irm https://raw.githubusercontent.com/Izanx/Loro/main/install.ps1 | iex
 ```
 
-Tus datos se quedan. Para borrarlos también (configuración, conversaciones y claves de emparejamiento), añade `--purge`: `... | sh -s -- --uninstall --purge` en macOS y Linux, o `$env:LORO_ARGS = '--uninstall --purge'` en Windows. Te pide confirmar y **es irreversible**. Los datos están en `~/Library/Application Support/Loro` (macOS), `~/.config/loro` (Linux) o `%APPDATA%\Loro` (Windows).
+Your data stays. To delete it as well (configuration, conversations, and pairing keys), add `--purge`: `... | sh -s -- --uninstall --purge` on macOS and Linux, or `$env:LORO_ARGS = '--uninstall --purge'` on Windows. It asks for confirmation and **is irreversible**. Data is stored in `~/Library/Application Support/Loro` (macOS), `~/.config/loro` (Linux), or `%APPDATA%\Loro` (Windows).
 
-En Windows, **cierra esa ventana de PowerShell antes de volver a instalar**: la variable `LORO_ARGS` se queda guardada en ella y la orden de instalación volvería a desinstalar.
+On Windows, **close that PowerShell window before reinstalling**: the `LORO_ARGS` variable stays set in it, so the install command would uninstall again.
 
-**Si usas Loro.app en macOS:**
+**If you use Loro.app on macOS:**
 
-1. Sal de Loro desde el menú del loro (**Salir**).
-2. Si Loro arranca solo al iniciar sesión, desactiva **Arranque automático** en el menú del loro antes de salir.
-3. Arrastra Loro.app de Aplicaciones a la papelera.
-4. Si quieres borrar también tu configuración, conversaciones y claves, borra la carpeta `~/Library/Application Support/Loro`. **Esto es irreversible.** Haz antes una copia de seguridad si la necesitas.
-5. En el móvil, desinstala la app Loro como cualquier otra. Para que el ordenador deje de aceptarlo, revoca el dispositivo en **Ajustes → Seguridad** antes de desinstalar.
+1. Quit Loro from the parrot menu (**Quit**).
+2. If Loro starts automatically at login, disable **Launch at login** in the parrot menu before quitting.
+3. Drag Loro.app from Applications to the Trash.
+4. If you also want to delete your configuration, conversations, and keys, delete the folder `~/Library/Application Support/Loro`. **This is irreversible.** Make a backup first if you need one.
+5. On your phone, uninstall the Loro app like any other. To make the computer stop accepting it, revoke the device in **Settings → Security** before uninstalling.
 
-Los agentes (Claude Code, Codex, OpenCode, Antigravity) son programas aparte: si quieres quitarlos, hazlo con sus instrucciones.
+The agents (Claude Code, Codex, OpenCode, Antigravity) are separate programs: if you want to remove them, follow their own instructions.
 
-### 10. Comprobar que todo funciona
+### 10. Checking that everything works
 
-Antes de dar por buena la instalación, haz esta prueba:
+Before considering the setup done, run this quick test:
 
-1. Con Loro abierto, abre el menú del loro en la barra de menús: la primera línea debe decir «Estado: En marcha».
-2. Abre la web con **Abrir Loro Web** y comprueba que ves tus proyectos.
-3. Escribe a tu agente una pregunta sencilla como «Explica en una frase qué hace este proyecto» y comprueba que responde.
-4. Si tienes móvil, empareja la app y repite la pregunta desde él.
+1. With Loro open, click the parrot menu in the menu bar: the first line should say “Status: Running”.
+2. Open the web client with **Open Loro Web** and check that you see your projects.
+3. Ask your agent a simple question like “Explain in one sentence what this project does” and verify that it replies.
+4. If you have a phone, pair the app and repeat the question from it.
 
-### 11. Solución de problemas habituales
+### 11. Common troubleshooting
 
-**No conecta el móvil ni otro ordenador**
-- Comprueba que Loro está abierto en el ordenador (icono del loro en la barra de menús).
-- El móvil debe estar en la misma Wi-Fi, o tener activa tu VPN o Tailscale.
-- Comprueba que el firewall de macOS no bloquea Loro (Ajustes del Sistema → Red → Firewall).
-- Si cambiaste la clave, vuelve a emparejar con un código QR nuevo.
+**Phone or another computer cannot connect**
+- Check that Loro is open on the computer (parrot icon in the menu bar).
+- The phone must be on the same Wi-Fi, or have your VPN or Tailscale active.
+- Check that the macOS firewall is not blocking Loro (System Settings → Network → Firewall).
+- If you changed the key, pair again with a new QR code.
 
-**Aviso de certificado en el navegador**
-- Es normal con un certificado autofirmado (apartado 6.1). Continúa, o instala el certificado para que no vuelva a salir.
-- Si el móvil no conecta por HTTPS, comprueba que escaneaste el código QR (el móvil confía en el certificado al escanearlo).
+**Certificate warning in the browser**
+- This is normal with a self-signed certificate (section 6.1). Proceed, or install the certificate to stop it from appearing.
+- If the phone cannot connect over HTTPS, make sure you scanned the QR code (the phone trusts the certificate when scanning it).
 
-**Puerto ocupado**
-- Loro usa el puerto 8765 por defecto. Si otro programa lo tiene ocupado, el servidor no puede usarlo. El instalador lo comprueba antes de empezar («El puerto 8765 está libre») y te avisa si no lo está; para cambiarlo, usa otro puerto en la configuración del servidor.
-- Para averiguar qué lo usa, en la Terminal: `lsof -i :8765`. Si es otra copia de Loro, ciérrala. Si no, cambia el puerto con la variable `LORO_PORT` (o `--port` al arrancar desde el código).
+**Port already in use**
+- Loro uses port 8765 by default. If another program is already using it, the server cannot bind to it. The installer checks this before starting (“Port 8765 is free”) and warns you if it is not; to change it, set another port in the server configuration.
+- To find out what is using it, run in Terminal: `lsof -i :8765`. If it is another copy of Loro, close it. Otherwise, change the port with the `LORO_PORT` variable (or `--port` when running from source).
 
-**Motor no encontrado**
-- Significa que Loro no encuentra el programa del agente. Comprueba que está instalado escribiendo su nombre en la Terminal (`claude`, `codex`, `opencode` o `agy`).
-- Si está instalado en otra ruta, indícala en **Ajustes → Motores** o con su variable `LORO_*_BIN`.
-- Si el agente dice que no tiene sesión iniciada, vuelve al apartado 2.3 y completa el inicio de sesión desde la Terminal.
+**Engine not found**
+- This means Loro cannot find the agent program. Check that it is installed by typing its name in Terminal (`claude`, `codex`, `opencode`, or `agy`).
+- If it is installed at a different path, specify it in **Settings → Engines** or with its `LORO_*_BIN` variable.
+- If the agent says it is not signed in, go back to section 2.3 and finish signing in from Terminal.
 
-**Falta Git**
-- Muchas funciones (diffs, copias de trabajo, orquestador, tareas programadas) no funcionan sin Git. Instálalo (apartado 2.1) y reinicia Loro.
+**Git is missing**
+- Many features (diffs, working copies, orchestrator, scheduled tasks) do not work without Git. Install it (section 2.1) and restart Loro.
 
-**Un proyecto no aparece**
-- Solo aparecen las subcarpetas de las carpetas de proyectos que añadiste. Revísalas en **Ajustes → Proyectos y trabajo**.
-- Si la carpeta está en Documentos, Escritorio o iCloud, comprueba el permiso de acceso completo al disco (apartado 3.1).
+**A project does not appear**
+- Only subfolders of the project folders you added appear. Check them in **Settings → Projects & work**.
+- If the folder is in Documents, Desktop, or iCloud, check the Full Disk Access permission (section 3.1).
 
-**No veo mis cambios de la app**
-- Asegúrate de que la app y el servidor son de la misma versión. Actualiza ambos (apartado 9.1).
+**I do not see my app changes**
+- Make sure the app and the server are on the same version. Update both (section 9.1).
+
+---
+# 2. Chatting with agents
+
+This chapter explains the Loro chat screen: where everything is and what it does. Loro has two chat clients: the **web** (in a desktop or mobile browser) and the **Android app**. They do the same things, but their layouts are not identical. When something differs between them, it is noted under the "On the web" or "On Android" subsections.
+
+Names in quotes are the text you see on screen in Spanish. Where an exact label could not be verified, it is marked "(to be confirmed)".
 
 ---
 
-# 2. Conversar con los agentes
+### 2.1 Quick map
 
-Este capítulo explica la pantalla de chat de Loro: dónde está cada cosa y para qué sirve. Loro tiene dos clientes de chat, la **web** (en el navegador del ordenador o del móvil) y la **app de Android**. Hacen lo mismo, pero no tienen exactamente la misma disposición. Cuando algo cambia de un sitio a otro, se indica en las subsecciones «En la web» o «En Android».
+On the web, the screen has three areas:
 
-Los nombres entre comillas son los textos que ves en pantalla en español. Donde no se ha podido comprobar un texto exacto, se marca «(por confirmar)».
+- **The sidebar** (on the left): projects, conversation list, and the new conversation button.
+- **The chat** (in the center): the header with the conversation title, and the messages.
+- **The bottom bar**: the text box, the agent's model and mode, and the buttons for dictation, Live voice, and send.
 
----
+On the right, on wide screens, the **tools panel** appears (files, diffs, terminal…). On narrow screens, it opens over the chat.
 
-### 2.1 Mapa rápido
-
-En la web, la pantalla tiene tres zonas:
-
-- **El menú lateral** (a la izquierda): proyectos, lista de conversaciones y el botón de nueva conversación.
-- **El chat** (en el centro): la cabecera con el título de la conversación y los mensajes.
-- **La barra inferior**: la caja de texto, el modelo y modo del agente, y los botones de dictar, hablar en Live y enviar.
-
-A la derecha, en pantallas anchas, aparece el **panel de herramientas** (archivos, diffs, terminal…). En pantallas estrechas se abre encima del chat.
-
-En Android, la lista de conversaciones está en un **cajón** que se abre desde el botón de menú de la barra superior. La barra superior, el chat y la barra inferior ocupan la pantalla principal.
+On Android, the conversation list is in a **drawer** that opens from the menu button in the top bar. The top bar, chat, and bottom bar fill the main screen.
 
 ---
 
-### 2.2 La lista de conversaciones
+### 2.2 The conversation list
 
-#### En la web
+#### On the web
 
-El menú lateral tiene, de arriba abajo:
+From top to bottom, the sidebar contains:
 
-- **Nueva conversación** (icono de lápiz). Atajo: `Alt+N`.
-- **Buscar conversaciones o proyectos**. Escribe para filtrar la lista. La búsqueda consulta el servidor, así que no depende solo de lo que se ve en pantalla.
-- El selector de **motor del servidor**: el agente que sirve el chat (Claude, Antigravity, OpenCode, Codex…).
-- La sección **Proyectos**. Cada proyecto es una carpeta de tu ordenador. El botón «Añadir o cambiar carpeta del proyecto» (icono de carpeta nueva) añade otra. Cada proyecto se puede plegar.
-- La sección **Conversaciones**, con los botones **Actualizar conversaciones** y **Ordenar por**.
+- **New conversation** (pencil icon). Shortcut: `Alt+N`.
+- **Search conversations or projects**. Type to filter the list. The search queries the server, so it does not rely only on what is visible on screen.
+- The **server engine** selector: the agent serving the chat (Claude, Antigravity, OpenCode, Codex…).
+- The **Projects** section. Each project is a folder on your computer. The "Add or change project folder" button (new folder icon) adds another one. Each project can be collapsed.
+- The **Conversations** section, with the **Refresh conversations** and **Sort by** buttons.
 
-Dentro de **Conversaciones**, la lista se reparte en grupos que se pliegan y despliegan: **Te esperan** (el agente necesita algo de ti), **Fijadas**, **Recientes** y **Archivadas**. La opción **Agrupar por proyecto** separa la lista por carpeta.
+Inside **Conversations**, the list is split into collapsible groups: **Waiting for you** (the agent needs something from you), **Pinned**, **Recent**, and **Archived**. The **Group by project** option separates the list by folder.
 
-Para trabajar con una conversación:
+To work with a conversation:
 
-- **Abrirla**: pulsa su título. Loro recuerda dónde te quedaste leyendo en cada conversación y vuelve a ese punto al abrirla de nuevo.
-- **Su menú**: se abre con el clic derecho o con una pulsación larga (en el móvil). El menú tiene **Abrir**, **Abrir en una segunda columna** (solo en pantallas anchas y con el mismo motor), **Renombrar**, **Regenerar título**, **Notas…**, **Resumir**, **Fijar** o **Desfijar**, **Copiar título**, **Archivar** o **Desarchivar**, y **Eliminar**.
-- **Renombrar**: cambia el título que ves en la lista. **Regenerar título** pide a Loro uno nuevo.
-- **Fijar**: la conversación sube a **Fijadas**. Sirve para las que usas todos los días.
-- **Archivar**: la quita de la lista principal sin borrarla. La encuentras en **Archivadas** y ahí puedes **Desarchivar**.
-- **Eliminar**: pide confirmación con «¿Eliminar esta conversación?». En Android, el aviso dice que no se puede deshacer. Úsalo solo cuando de verdad no la necesites.
+- **Open it**: click its title. Loro remembers where you stopped reading in each conversation and returns to that spot when you open it again.
+- **Its menu**: open it by right-clicking or long-pressing (on mobile). The menu has **Open**, **Open in a second column** (wide screens only, and same engine), **Rename**, **Regenerate title**, **Notes…**, **Summarize**, **Pin** or **Unpin**, **Copy title**, **Archive** or **Unarchive**, and **Delete**.
+- **Rename**: changes the title shown in the list. **Regenerate title** asks Loro for a new one.
+- **Pin**: moves the conversation up to **Pinned**. Useful for the ones you use every day.
+- **Archive**: removes it from the main list without deleting it. You can find it in **Archived** and **Unarchive** it from there.
+- **Delete**: asks for confirmation with "Delete this conversation?". On Android, the warning says it cannot be undone. Use it only when you truly no longer need it.
 
-Las acciones de renombrar, regenerar título y archivar están disponibles en el menú cuando la conversación no está en un turno activo (por confirmar en todos los casos).
+The rename, regenerate title, and archive actions are available in the menu when the conversation is not in an active turn (to be confirmed in all cases).
 
-#### En Android
+#### On Android
 
-El cajón de conversaciones agrupa las conversaciones por estado. En el código, los grupos son estos, en este orden: primero las que esperan algo de ti o terminaron con problema; después las que están en curso; luego las que tienen cambios para revisar o están terminadas; después **Fijadas**; y por último el resto. Los rótulos exactos de cada grupo se ven en pantalla (por confirmar).
+The conversation drawer groups conversations by status. In the code, the groups are in this order: first those waiting for something from you or that ended with a problem; then those in progress; then those with changes to review or that are finished; then **Pinned**; and finally the rest. The exact labels for each group appear on screen (to be confirmed).
 
-Para gestionar una conversación, mantén pulsada su fila. Se abre el menú **Opciones de la conversación**, con las mismas acciones que en la web. Pulsar la fila la abre.
+To manage a conversation, long-press its row. This opens the **Conversation options** menu with the same actions as on the web. Tapping the row opens it.
 
-<img src="screenshots/guia/cajon.png" width="260" alt="El cajón de Android: motores, proyectos y conversaciones">
+<img src="screenshots/guia/cajon.png" width="260" alt="The Android drawer: engines, projects, and conversations">
 
-#### Proyectos y carpetas
+#### Projects and folders
 
-Cada conversación pertenece a un proyecto: la carpeta donde el agente lee y escribe. En la web, el proyecto activo aparece en el menú lateral y en el diálogo de modelo y modo. En Android, cambiar la carpeta de trabajo está en **Más opciones**, con **Establecer ubicación de trabajo**. El atajo `Alt+P` abre la lista para **abrir otro proyecto**.
+Each conversation belongs to a project: the folder where the agent reads and writes. On the web, the active project appears in the sidebar and in the model and mode dialog. On Android, changing the working folder is under **More options**, with **Set working location**. The `Alt+P` shortcut opens the list to **open another project**.
 
-En la web, las carpetas recuerdan si estaban plegadas y el ancho que les diste. Android también recuerda lo que dejaste plegado o con qué anchura.
+On the web, folders remember whether they were collapsed and the width you gave them. Android also remembers what you left collapsed or at what width.
 
-#### Recientes y «Te esperan»
+#### Recent and "Waiting for you"
 
-- **Recientes**: las conversaciones que usaste por última vez, arriba.
-- **Te esperan**: las que tienen algo pendiente de ti. Es el primer grupo, y en la web también aparece en el buzón **Actividad**, que muestra qué espera tu decisión y qué ha pasado en los últimos turnos. Se abre con el icono de bandeja o con `Alt+I`.
+- **Recent**: the conversations you used most recently, at the top.
+- **Waiting for you**: those with something pending from you. It is the first group, and on the web it also appears in the **Activity** inbox, which shows what is waiting for your decision and what happened in the latest turns. Open it with the tray icon or `Alt+I`.
 
-Si hay algo esperando, el contador de **Te esperan** lo indica.
-
----
-
-### 2.3 La cabecera del chat
-
-#### En la web
-
-La cabecera queda encima de los mensajes. De izquierda a derecha:
-
-- **Mostrar u ocultar el menú** (`Alt+B`).
-- El **título** de la conversación.
-- **Modo seguro** (icono de escudo): cuando está activo, el agente te pide permiso antes de acciones sensibles. El texto de ayuda es «Modo seguro: pedir permiso antes de acciones sensibles». El botón cambia de aspecto cuando está encendido.
-- **Vista dividida** (icono de columnas): abre una segunda conversación al lado, con su propio chat y su propia caja de texto. Solo en pantallas anchas.
-- **Buscar en esta conversación** (lupa): `Ctrl+F` en Windows y Linux, `⌘F` en Mac.
-- **Configurar orquestador** y el aviso de **Sugerencias del orquestador**, cuando el orquestador tiene algo que revisar (ver el capítulo del orquestador).
-- **Conocimiento**: la memoria compartida del agente y sus skills.
-- **Más** (`more_horiz`): **Compactar la conversación** (si el motor lo permite), **Continuar con otro agente**, **Qué se envía al agente**, **Qué se envía por defecto** y **Exportar conversación (.md)**.
-- **Actividad** (bandeja de entrada): lo que espera por ti y lo que ha pasado.
-- **Lectura automática (TTS)** (icono de altavoz): lee las respuestas en voz alta (§2.9).
-- **Cambiar claro o oscuro** (icono de sol o luna).
-- **Más opciones** (tres puntos verticales) y **Ajustes**.
-
-En pantallas estrechas, varias de estas acciones se agrupan en el menú de opciones o en una hoja de acciones.
-
-#### En Android
-
-La barra superior del chat tiene:
-
-- **Menú** (tres rayas): abre el cajón de conversaciones.
-- Un distintivo de conexión, **Conectado** o **Sin conexión**. Sin conexión, los mensajes se guardan en cola y salen al volver la red.
-- **Herramientas del proyecto**: archivos, cambios de Git, terminal y lo demás del proyecto.
-- **Lectura TTS** o **Silenciar voz**: activa o silencia la lectura en voz alta.
-- **Más opciones**: **Establecer ubicación de trabajo**, **Configurar orquestador**, compactar, continuar con otro agente, exportar y el resto de acciones de la conversación.
+If anything is waiting, the **Waiting for you** counter shows it.
 
 ---
 
-### 2.4 Los mensajes
+### 2.3 The chat header
 
-Cada turno tiene dos partes: el mensaje que escribiste y la respuesta del agente.
+#### On the web
 
-#### Tu mensaje
+The header sits above the messages. From left to right:
 
-Tu mensaje aparece en una burbuja con su texto y las imágenes o archivos adjuntos. En la web, una imagen se abre a pantalla completa al pulsarla. Al mantener o pasar el ratón sobre el mensaje aparecen sus acciones:
+- **Show or hide sidebar** (`Alt+B`).
+- The conversation **title**.
+- **Safe mode** (shield icon): when active, the agent asks for your permission before sensitive actions. The tooltip is "Safe mode: ask permission before sensitive actions". The button changes appearance when turned on.
+- **Split view** (columns icon): opens a second conversation side by side, with its own chat and text box. Wide screens only.
+- **Search in this conversation** (magnifying glass): `Ctrl+F` on Windows and Linux, `⌘F` on Mac.
+- **Configure Orchestrator** and the **Orchestrator suggestions** notice, when the Orchestrator has something for you to review (see the Orchestrator chapter).
+- **Knowledge**: the agent's shared memory and skills.
+- **More** (`more_horiz`): **Compact conversation** (if the engine allows it), **Continue with another agent**, **What is sent to the agent**, **What is sent by default**, and **Export conversation (.md)**.
+- **Activity** (inbox tray): what is waiting for you and what has happened.
+- **Auto-read (TTS)** (speaker icon): reads replies aloud (§2.9).
+- **Switch light or dark** (sun or moon icon).
+- **More options** (three vertical dots) and **Settings**.
 
-- **Copiar mensaje**.
-- **Citar**: pone el texto como cita en la caja de texto para responder a esa parte. Se quita con **Quitar la cita**.
-- **Editar y reenviar**: cambia el texto y lo envía como un turno nuevo.
-- **Guardar como prompt**: lo añade a la biblioteca de prompts (§2.8).
-- **Ramificar desde aquí**: crea una conversación nueva que empieza en este mensaje. La original no cambia (§2.5).
+On narrow screens, several of these actions are grouped into the options menu or an action sheet.
 
-#### La respuesta del agente
+#### On Android
 
-La respuesta lleva el icono del loro. Mientras trabaja, el mensaje muestra **Pensando…**, y después el texto llega poco a poco.
+The top chat bar has:
 
-Debajo de cada respuesta hay una fila de acciones:
-
-- La **hora** del mensaje.
-- **Escuchar** (leer en voz alta) y **Copiar**.
-- **Regenerar**: vuelve a generar la respuesta a tu mismo mensaje.
-- **Reintentar con otro modelo**.
-- **Salió bien** y **Salió mal**: valoración de la respuesta.
-- **Guardar como memoria**: guarda un dato de la respuesta en la memoria compartida (§2.3).
-- **Qué significan estos tokens**: explica el consumo de esa respuesta. Un token es, más o menos, tres cuartas partes de una palabra. Se separa lo que el agente leyó por primera vez (lo nuevo) de lo que releyó de la caché.
-
-Si la respuesta incluye código, se muestra con formato. Los bloques de código tienen un botón **Copiar** y, en la web, **Descargar**. Los diagramas Mermaid se dibujan en la conversación; en Android, **Ver diagrama** y **Ampliar diagrama** los muestran a pantalla completa.
-
-#### Pasos y herramientas
-
-Mientras el agente trabaja, cada turno muestra sus **pasos**: las herramientas que usa, los comandos que ejecuta y los archivos que lee o cambia. Cada paso lleva un icono de estado:
-
-- Un **círculo girando** indica un paso en curso.
-- Un **check verde** indica un paso terminado.
-- Una **marca roja** indica un paso fallido.
-
-Pulsa un paso para ver su detalle completo. **Mostrar más** y **Ver todo** despliegan lo que está oculto. En Android, la píldora de pasos resume lo que hizo el turno («N pasos completados») y se despliega al pulsarla.
-
-Las herramientas que corrieron a la vez se agrupan como «N en paralelo».
-
-Si el agente hace una lista de tareas, aparece dentro de la respuesta con lo hecho y lo pendiente.
-
-![Un turno con los pasos en directo y los archivos cambiados](screenshots/03-working.png)
-
-#### Cambios de un turno y diffs
-
-Cuando el agente cambia archivos, la respuesta incluye la lista de **archivos modificados**. Pulsa uno para ver su **diff**: las líneas quitadas y las añadidas. En la web, **Ver diff** abre el visor, y en Android también. Desde el visor puedes aprobar o descartar los cambios, o dejar comentarios de revisión que se envían al agente.
-
-![Archivos modificados y visor de diff](screenshots/04-diff.png)
-
-#### Preguntas del agente
-
-A veces el agente pregunta antes de seguir. La pregunta aparece encima de la caja de texto, con sus opciones como botones.
-
-- Elige una opción, o varias si la pregunta lo permite.
-- Si ninguna sirve, escribe tu respuesta en **Escribe tu respuesta**.
-- Pulsa **Enviar respuestas** para contestar. **Dejar de responder a esta pregunta** lo cancela.
-
-Las respuestas se envían como texto normal dentro de la conversación.
-
-#### Permisos
-
-Cuando el agente necesita permiso para una acción sensible (ejecutar un comando, escribir en un archivo, enviar algo a Git), la barra sobre la caja de texto muestra el permiso con sus botones:
-
-- **Aprobar**: deja seguir al agente.
-- **Rechazar**: no deja hacerlo. En Android, **Rechazar y decirle qué hacer** permite escribir qué quieres en su lugar, y se envía al agente.
-
-Mientras espera, la conversación figura como **Esperando tu permiso** en la lista. Con el modo seguro activo, el agente pide permiso también en acciones que de otro modo haría solo.
-
-En Android, si la app está en segundo plano, el permiso llega como notificación con los botones **Permitir** y **Denegar** (§2.12).
-
-#### Avisos dentro del chat
-
-- **Respuesta parada**: aparece cuando detienes al agente. El texto que llegó se conserva.
-- **Sin cuota**: el motor se ha quedado sin cuota. Loro dice que el turno se reanuda solo cuando el motor vuelva a tener cuota. Puedes elegir otro motor o esperar.
-- **Hay que volver a iniciar sesión**: el motor necesita que entres otra vez en Ajustes → Motores.
-- Los **avisos** flotantes del chat se descartan con **Cerrar aviso** o arrastrándolos hacia un lado.
+- **Menu** (three lines): opens the conversation drawer.
+- A connection badge: **Connected** or **Offline**. When offline, messages are queued and sent when the network returns.
+- **Project tools**: files, Git changes, terminal, and the rest of the project tools.
+- **TTS reading** or **Mute voice**: enables or mutes reading aloud.
+- **More options**: **Set working location**, **Configure Orchestrator**, compact, continue with another agent, export, and the rest of the conversation actions.
 
 ---
 
-### 2.5 Conversación larga, notas y ramas
+### 2.4 Messages
 
-#### «Conversación larga» y compactar
+Each turn has two parts: the message you wrote and the agent's reply.
 
-Cuando la conversación se llena, aparece el aviso **Conversación larga**, con el texto «Esta conversación se está llenando» y el porcentaje que ocupa en la memoria de trabajo del agente. Tienes tres salidas:
+#### Your message
 
-- **Compactar la conversación** («Compactar ahora» en el aviso): el agente resume lo importante y sigue con ese resumen. Cada turno siguiente cuesta menos. En el hilo queda la marca **Contexto compactado aquí**.
-- **Nueva conversación**: si cambias de tema, empezar de cero es más barato.
-- **Continuar con otro agente**: pasa la tarea a otro motor. Está en el menú «Más».
+Your message appears in a bubble with its text and any attached images or files. On the web, clicking an image opens it full screen. Hovering or holding on the message reveals its actions:
 
-El botón **Entendido** cierra el aviso sin hacer nada.
+- **Copy message**.
+- **Quote**: places the text as a quote in the text box so you can reply to that part. Remove it with **Remove quote**.
+- **Edit and resend**: changes the text and sends it as a new turn.
+- **Save as prompt**: adds it to the prompt library (§2.8).
+- **Branch from here**: creates a new conversation starting at this message. The original does not change (§2.5).
 
-Loro no compacta por su cuenta: solo cuando lo pides, con el botón del aviso, desde el menú o con el comando `/compact` (§2.7).
+#### The agent's reply
 
-#### Notas de la conversación
+The reply carries the parrot icon. While working, the message shows **Thinking…**, and then the text streams in bit by bit.
 
-Las **notas** son un texto que acompaña a la conversación, y que el agente recibe en cada turno como recordatorio. Se abren con **Notas…** en el menú de la conversación.
+Below each reply is a row of actions:
 
-- Escribe lo que el agente debe tener siempre presente.
-- La opción **Incluir las notas al comienzo de cada turno** decide si se envían. Las notas ocupan parte de la memoria del agente, así que conviene que sean breves.
-- Las notas no se escriben en los registros del servidor.
+- The message **timestamp**.
+- **Listen** (read aloud) and **Copy**.
+- **Regenerate**: generates the reply to your same message again.
+- **Retry with another model**.
+- **Good response** and **Bad response**: feedback rating for the reply.
+- **Save as memory**: saves a fact from the reply into shared memory (§2.3).
+- **What do these tokens mean**: explains the usage of that reply. A token is roughly three quarters of a word. It separates what the agent read for the first time (new) from what it reread from cache.
 
-**Resumir** (en el menú de la conversación) pide al agente un resumen de la conversación. Usa un pequeño turno de tu cuota, y el texto avisa de ello. El resumen queda guardado en la conversación. Si todavía no hay ninguno, aparece «Esta conversación no tiene resumen todavía» (por confirmar el texto exacto).
+If the reply includes code, it is displayed formatted. Code blocks have a **Copy** button and, on the web, **Download**. Mermaid diagrams are rendered inside the conversation; on Android, **View diagram** and **Zoom diagram** show them full screen.
 
-#### Ramas y copias
+#### Steps and tools
 
-Una **rama** es una conversación nueva que parte de un mensaje anterior. Se crea con **Ramificar desde aquí** y no cambia la conversación original. Sirve para probar otro camino sin perder el que ya tenías.
+While the agent works, each turn shows its **steps**: the tools it uses, the commands it runs, and the files it reads or changes. Each step has a status icon:
 
-Una **copia** es una conversación nueva con el mismo contexto. **Seguir en una copia** la crea cuando la actual no puede continuar: por ejemplo, si el proyecto está en solo lectura, Loro ofrece seguir en una copia. Si se rechaza un mensaje que estaba en cola, también puede enviarse a una copia o devolverse a la caja de texto.
+- A **spinning circle** indicates a step in progress.
+- A **green checkmark** indicates a completed step.
+- A **red mark** indicates a failed step.
 
----
+Click a step to see its full detail. **Show more** and **View all** expand what is hidden. On Android, the steps pill summarizes what the turn did ("N steps completed") and expands when tapped.
 
-### 2.6 La caja de texto y la barra inferior
+Tools that ran at the same time are grouped as "N in parallel".
 
-La caja de texto está en la parte inferior, dentro de una tarjeta. Su texto de ayuda es «Ask Loro…» en la web (y «Pregunta al Loro…» en Android). Tiene, de izquierda a derecha:
+If the agent creates a task list, it appears inside the reply showing what is done and what is pending.
 
-- **+** («Adjuntar archivo, imagen o prompt»): abre el menú de adjuntos y los prompts guardados (§2.6.2).
-- **La caja de texto**: **Enter** envía; **Shift + Enter** hace un salto de línea.
-- **Modelo y modo** (la píldora, por ejemplo «Auto»): pulsarla abre el selector (§2.6.1).
-- **Dictado por voz** (icono de micrófono): convierte tu voz en texto dentro de la caja (§2.9).
-- **Loro Live** (icono de onda): abre el modo de voz continua (§2.10).
-- **Enviar** (icono de enviar). Mientras el agente trabaja, el botón se convierte en **Detener respuesta** (icono de cuadrado).
+![A turn with live steps and changed files](screenshots/03-working.png)
 
-Encima de la caja pueden aparecer, cuando hay algo que mostrar: la **cola** de mensajes (§2.6.3), la barra del **orquestador** (si está activo), y la barra de **permisos y preguntas** (§2.4).
+#### Turn changes and diffs
 
-#### En Android
+When the agent changes files, the reply includes the list of **modified files**. Click one to view its **diff**: removed and added lines. On the web, **View diff** opens the viewer, and on Android too. From the viewer you can approve or discard the changes, or leave review comments that are sent back to the agent.
 
-La barra inferior tiene las mismas piezas en una tarjeta: **Adjuntar**, la caja de texto, la píldora **Elegir modelo y modo**, **Dictar**, **Loro Live** y **Enviar** (que pasa a **Detener** mientras el agente trabaja). Encima aparecen la cola (**En cola**), los adjuntos pendientes y los avisos.
+![Modified files and diff viewer](screenshots/04-diff.png)
 
-La hoja de adjuntos ofrece **Cámara**, **Galería**, **Archivo** y **Carpeta de proyecto**. Las imágenes pasan antes por una pantalla de revisión, donde puedes quitar alguna o editarla.
+#### Agent questions
 
-#### 2.6.1 Modelo, modo y esfuerzo
+Sometimes the agent asks before continuing. The question appears above the text box, with its options as buttons.
 
-Pulsa la píldora de modelo y modo para abrir el diálogo de **modelo y contexto** (en la web, con el título «Agent and context settings» traducido en pantalla; por confirmar el rótulo). Ahí eliges:
+- Choose one option, or several if the question allows it.
+- If none fit, write your answer in **Type your answer**.
+- Click **Send answers** to reply. **Stop answering this question** cancels it.
 
-- **Motor**: el agente que sirve la conversación.
-- **Modelos disponibles**: el modelo concreto.
-- **Esfuerzo de razonamiento**: cuánto piensa el modelo antes de responder. Son cuatro niveles en pestañas, cuyos nombres exactos se ven en pantalla (por confirmar).
-- **Modo de ejecución**. En la web hay tres:
-  - **Auto**: «Ejecuta directo». El agente actúa sin pedir confirmación, salvo lo que exija el modo seguro.
-  - **Plan**: «Solo diseña plan». El agente propone un plan y no cambia nada hasta que lo apruebes.
-  - **Accept Edits**: «Pide OK por archivo». El agente puede escribir, pero cada archivo espera tu aprobación. No aparece con OpenCode.
-- **Límites de uso**: la cuota que queda por modelo, con su botón de actualizar.
-- **Adjuntar al contexto**: archivos o diffs del proyecto que van con el mensaje.
-- **Proyecto activo**: la carpeta en la que trabaja la conversación.
+Answers are sent as normal text inside the conversation.
 
-En Android, la hoja **Elegir modelo y modo** trae agente, modelo y modo de ejecución. Los modos se llaman **Plan** («Diseña plan»), **Cambios** y **Auto** (por confirmar los rótulos exactos).
+#### Permissions
 
-Los modos de plan y de aprobación por archivo sirven para revisar antes de que cambie algo. Úsalos en proyectos delicados.
+When the agent needs permission for a sensitive action (running a command, writing to a file, pushing something to Git), the bar above the text box displays the permission request with its buttons:
 
-#### 2.6.2 Adjuntar archivos, imágenes y prompts
+- **Approve**: lets the agent proceed.
+- **Reject**: prevents it from happening. On Android, **Reject and tell it what to do** lets you write what you want instead, and sends it to the agent.
 
-En la web, el botón **+** muestra:
+While waiting, the conversation is listed as **Waiting for your permission**. With Safe mode enabled, the agent also asks permission for actions it would otherwise perform on its own.
 
-- **Subir archivo o imagen**: elige archivos de tu equipo o del móvil.
-- **Prompts guardados**: abre la biblioteca de prompts (§2.8).
+On Android, if the app is in the background, the permission request arrives as a notification with **Allow** and **Deny** buttons (§2.12).
 
-Antes de enviar, cada adjunto aparece como miniatura o como chip con su nombre. Una imagen se puede editar con **Editar imagen**: el editor de capturas permite recortarla o dibujar sobre ella. El agente recibe la versión editada.
+#### In-chat notices
 
-Si una imagen ya no está en el servidor, aparece «Esta imagen ya no está en el servidor»: hay que volver a adjuntarla.
-
-#### 2.6.3 Cola de mensajes
-
-Si escribes mientras el agente trabaja, el mensaje no se pierde: entra en la **cola**, bajo el título **En cola**. Cada elemento tiene sus botones:
-
-- **Enviar ya**: interrumpe el turno en curso y envía este mensaje cuando el agente confirma que se ha parado. No hay una espera fija.
-- **Editar**: cambia el texto o los adjuntos del mensaje en espera.
-- **Quitar**: lo borra de la cola.
-- **Pausar** y **Reanudar**: detienen o reanudan el envío de la cola. Con la cola en pausa, el aviso dice que no se envía nada hasta que la reanudes.
-- **Vaciar**: borra toda la cola.
-- **Plegar la cola** y **Mostrar la cola**: ocultan o muestran la lista.
-
-Un mensaje en espera por falta de cuota se queda esperando y sale solo cuando el motor vuelve a tener cuota.
-
-Si el mensaje está en otra conversación abierta, aparece como **Pendiente en otro chat**.
-
-Si se pierde la conexión, lo que escribes se guarda en el navegador o en el teléfono y se envía al volver la red. Los mensajes que recuperas tras recargar la página **no salen solos**: esperan a que los revises.
-
-#### 2.6.4 Borradores e historial de envíos
-
-Lo que escribes sin enviar se guarda como **borrador** en cada conversación. Al volver a ella, el texto está donde lo dejaste. No hay botón para esto.
-
-Con la flecha **arriba** en una caja vacía recuperas tus últimos envíos, del más reciente al más antiguo.
-
-#### 2.6.5 Cuota
-
-La barra inferior muestra la **cuota** del modelo activo cuando el motor la informa: cuánto se ha usado y cuándo se renueva. La cuota se cuenta por modelo, no por conversación; por eso cambia según el modelo y el modo que elijas. Si se agota, el aviso **Sin cuota** explica que el turno espera o que puedes elegir otro motor.
+- **Stopped reply**: appears when you stop the agent. The text received so far is kept.
+- **Out of quota**: the engine has run out of quota. Loro states that the turn will resume automatically when the engine has quota again. You can choose another engine or wait.
+- **Sign in again required**: the engine needs you to sign in again under Settings → Engines.
+- Floating chat **notices** can be dismissed with **Close notice** or by swiping them aside.
 
 ---
 
-### 2.7 Comandos con barra (/)
+### 2.5 Long conversations, notes, and branches
 
-Escribe `/` al principio de la caja de texto para abrir el menú de **comandos y prompts**. La paleta de comandos de la web, que se abre con `Ctrl+K` o `⌘K`, es otra cosa: sirve para ir a una conversación, un proyecto o un archivo (§2.13).
+#### "Long conversation" and compacting
 
-Hay tres grupos de comandos.
+When a conversation fills up, the **Long conversation** notice appears, reading "This conversation is getting full" and showing the percentage of the agent's working memory used. You have three options:
 
-#### Comandos de Loro (sin gastar turno)
+- **Compact conversation** ("Compact now" in the notice): the agent summarizes what is important and continues from that summary. Each subsequent turn costs less. The **Context compacted here** marker stays in the thread.
+- **New conversation**: if you are changing topics, starting fresh is cheaper.
+- **Continue with another agent**: hands the task off to another engine. Available in the "More" menu.
 
-Los resuelve Loro en el servidor, sin pedir nada al agente:
+The **Got it** button dismisses the notice without doing anything.
 
-- `/estado`: muestra la rama del proyecto y los cambios de Git.
-- `/tests`: ejecuta las pruebas del proyecto.
-- `/lint`: ejecuta la comprobación de estilo del proyecto.
-- `/run`: ejecuta el proyecto.
-- `/diffs`: abre los cambios pendientes del proyecto.
-- `/prompts`: abre la biblioteca de prompts.
-- `/ayuda`: lista los comandos disponibles para el motor activo.
+Loro does not compact on its own: only when you ask, via the notice button, from the menu, or with the `/compact` command (§2.7).
 
-`/tests`, `/lint` y `/run` usan los comandos que el proyecto tenga definidos (en `.loro.json` o en `package.json`). Si no hay ninguno, Loro lo dice. Un comando nuevo o cambiado se muestra primero y solo se ejecuta cuando lo repites: así el agente no puede cambiar en silencio lo que se ejecuta.
+#### Conversation notes
 
-#### Comandos del motor
+**Notes** are text attached to a conversation that the agent receives on every turn as a reminder. Open them with **Notes…** in the conversation menu.
 
-Son los del propio agente. Solo funcionan si los escribes al principio del mensaje, y cambian según el motor:
+- Write what the agent should always keep in mind.
+- The **Include notes at the start of each turn** option decides whether they are sent. Notes take up part of the agent's memory, so keep them brief.
+- Notes are not written to the server logs.
 
-- **Claude**: `/compact` (compacta el historial), `/context` (qué ocupa el contexto), `/cost` (uso y cuota de la cuenta), `/mcp` (ver y gestionar los servidores MCP), `/review` (revisar cambios o un pull request), `/security-review` (revisar los cambios pendientes por problemas de seguridad) e `/init` (crear el `CLAUDE.md` del proyecto).
-- **Antigravity**: `/plan`, `/compact`, `/grill-me` (entrevista rápida para afinar decisiones), `/boost` (más profundidad y comprobación), `/learn` (guardar una lección para más adelante), `/goal` (modo autónomo hasta cumplir el objetivo), `/teamwork` (coordinar un equipo de agentes) y `/browser` (el navegador integrado de Antigravity).
-- **OpenCode** y **Codex**: `/compact`.
+**Summarize** (in the conversation menu) asks the agent for a summary of the conversation. It uses a small turn of your quota, and the text warns you about it. The summary is saved on the conversation. If there is none yet, it reads "This conversation does not have a summary yet" (exact text to be confirmed).
 
-#### Prompts guardados
+#### Branches and copies
 
-Cada prompt guardado aparece también como comando, con su nombre convertido en barra: un prompt titulado «Revisar tests» se usa como `/revisar-tests`. Si el nombre ya existe, se añade «-prompt».
+A **branch** is a new conversation starting from an earlier message. It is created with **Branch from here** and does not alter the original conversation. It is useful for trying another path without losing the one you already had.
 
-En la web, los comandos se buscan mientras escribes. Elige uno con **Enter** o con un clic.
-
-![Los comandos que salen al escribir /](screenshots/guia/comandos.png)
+A **copy** is a new conversation with the same context. **Continue in a copy** creates one when the current conversation cannot proceed: for example, if the project is read-only, Loro offers to continue in a copy. If a queued message is rejected, it can also be sent to a copy or returned to the text box.
 
 ---
 
-### 2.8 Biblioteca de prompts
+### 2.6 The text box and bottom bar
 
-La **biblioteca de prompts** guarda textos que usas a menudo. Se abre con **Prompts guardados** desde el botón **+**, con el comando `/prompts` o desde el menú de opciones.
+The text box sits at the bottom, inside a card. Its placeholder text is "Ask Loro…" on the web (and "Pregunta al Loro…" on Android). From left to right, it has:
 
-- **Guardar**: desde un mensaje tuyo, con **Guardar como prompt**, o creándolo en la biblioteca.
-- **Usar**: lo insertas en la caja de texto o lo envías como comando.
-- **Plantillas**: algunos prompts tienen variables que se rellenan al usarlos. Las variables automáticas se completan solas.
+- **+** ("Attach file, image, or prompt"): opens the attachments menu and saved prompts (§2.6.2).
+- **The text box**: **Enter** sends; **Shift + Enter** inserts a line break.
+- **Model and mode** (the pill, for example "Auto"): clicking it opens the selector (§2.6.1).
+- **Voice dictation** (microphone icon): converts your speech to text inside the box (§2.9).
+- **Loro Live** (waveform icon): opens continuous Live mode (§2.10).
+- **Send** (send icon). While the agent works, the button turns into **Stop reply** (square icon).
 
-Los prompts son una lista para tu uso. Si una instrucción debe valer para un proyecto concreto, conviene guardarla en la memoria compartida (Conocimiento) del agente, no en la biblioteca (por confirmar el alcance exacto de los prompts).
+Above the box, when there is something to show, you may see: the message **queue** (§2.6.3), the **Orchestrator** bar (if active), and the **permissions and questions** bar (§2.4).
 
----
+#### On Android
 
-### 2.9 Dictado por voz y respuesta hablada
+The bottom bar has the same pieces inside a card: **Attach**, the text box, the **Choose model and mode** pill, **Dictate**, **Loro Live**, and **Send** (which turns into **Stop** while the agent works). Above it appear the queue (**Queued**), pending attachments, and notices.
 
-#### Dictado
+The attachments sheet offers **Camera**, **Gallery**, **File**, and **Project folder**. Images first go through a review screen where you can remove or edit any of them.
 
-El botón de **micrófono** («Dictado por voz») convierte tu voz en texto dentro de la caja. Pulsa para empezar y pulsa otra vez para terminar. El texto aparece en la caja sin enviarse: tú decides cuándo mandarlo. Si está activado el envío automático al terminar de dictar, Loro lo envía tras una cuenta atrás corta (por confirmar el tiempo).
+#### 2.6.1 Model, mode, and effort
 
-En la web, el dictado usa el reconocimiento de voz del navegador cuando lo hay, o el reconocimiento del servidor (Whisper) en otro caso. En Android usa el reconocedor del sistema o el del servidor. Las palabras que el reconocedor suele fallar se corrigen con el diccionario de voz de Ajustes.
+Click the model and mode pill to open the **model and context** dialog (on the web, titled "Agent and context settings" and translated on screen; exact label to be confirmed). There you choose:
 
-Algunas órdenes habladas las resuelve Loro sin gastar turno del agente, como «abre la terminal», «muestra los cambios», «abre los archivos» o «qué me espera». Funcionan en español e inglés.
+- **Engine**: the agent serving the conversation.
+- **Available models**: the specific model.
+- **Reasoning effort**: how hard the model thinks before replying. There are four levels in tabs, whose exact names appear on screen (to be confirmed).
+- **Execution mode**. On the web there are three:
+  - **Auto**: "Runs directly". The agent acts without asking confirmation, except where Safe mode requires it.
+  - **Plan**: "Designs plan only" (Plan mode). The agent proposes a plan and changes nothing until you approve it.
+  - **Accept Edits**: "Asks OK per file". The agent can write files, but each file waits for your approval. Does not appear with OpenCode.
+- **Usage limits**: remaining quota per model, with its refresh button.
+- **Attach to context**: project files or diffs included with the message.
+- **Active project**: the folder the conversation works in.
 
-#### Respuesta hablada
+On Android, the **Choose model and mode** sheet provides agent, model, and execution mode. The modes are called **Plan** ("Designs plan"), **Changes**, and **Auto** (exact labels to be confirmed).
 
-- **Lectura automática (TTS)**: lee cada respuesta cuando termina. En la web se activa en la cabecera; en Android, con **Lectura TTS**.
-- **Escuchar**: lee una respuesta concreta desde su fila de acciones.
-- **Silenciar voz**: para la lectura. En Android, el mismo botón silencia la voz.
+Plan mode and per-file approval are for reviewing before anything changes. Use them in sensitive projects.
 
-La voz y la velocidad se eligen en Ajustes, en la sección de voz. No se leen las partes internas de Loro (memorias, propuestas, marcas de archivo).
+#### 2.6.2 Attaching files, images, and prompts
 
----
+On the web, the **+** button shows:
 
-### 2.10 Modo Live por voz
+- **Upload file or image**: pick files from your computer or phone.
+- **Saved prompts**: opens the prompt library (§2.8).
 
-Live es una conversación de voz continua: hablas, el agente responde en voz alta y puedes seguir hablando sin tocar la pantalla. Se abre con el icono de onda de la barra inferior o con `Alt+V`. El texto de la pantalla de inicio es «Modo Live»; la pantalla se titula **Loro Live**.
+Before sending, each attachment appears as a thumbnail or a chip with its name. An image can be edited with **Edit image**: the screenshot editor lets you crop or draw on it. The agent receives the edited version.
 
-Sus partes son:
+If an image is no longer on the server, "This image is no longer on the server" appears: you must attach it again.
 
-- **Estado**: «Ready to listen» en la web, traducido a «Listo para escuchar» en pantalla, y el consejo «Toca el micrófono para hablar con Loro». El micrófono inicia, interrumpe o pausa.
-- **Transcripción**: lo que dices aparece como **Tú** y la respuesta como **Loro**.
-- **Pausa antes de enviar**: el mensaje se envía cuando hay silencio. Los botones **Pausa más corta** y **Pausa más larga** cambian el tiempo de espera; el rango va de 1 a 8 segundos y el valor por defecto en la web es de 4.
-- **Cuenta atrás**: antes de enviar, Loro cuenta. **Cancelar** lo detiene, y **Editar** cambia el texto antes de mandarlo.
-- **Silenciar el aviso de envío** (sonido de envío) y **Silenciar respuesta**.
-- **Adjuntar foto o cámara**: añade una imagen al mensaje de voz.
-- **Cerrar Loro Live**: sale del modo.
+#### 2.6.3 Message queue
 
-Live mantiene la pantalla encendida mientras está activo. En Android, si la pantalla se bloquea, el micrófono puede cortarse, y Loro dejaría de oírte hasta que desbloquees.
+If you write while the agent is working, your message is not lost: it enters the **Queue**, under the **Queued** heading. Each item has its own buttons:
 
-Con auriculares, Live funciona mejor, porque el micrófono no capta la respuesta de Loro. Sin ellos, puedes interrumpir al agente hablando. En Android, cuando la salida de audio devuelve el sonido al micrófono (Bluetooth del coche, por ejemplo), Loro no interrumpe, para no oírse a sí mismo.
+- **Send now**: interrupts the current turn and sends this message once the agent confirms it has stopped. There is no fixed wait.
+- **Edit**: changes the text or attachments of the waiting message.
+- **Remove**: deletes it from the queue.
+- **Pause** and **Resume**: pause or resume sending from the queue. When the queue is paused, the notice states that nothing is sent until you resume it.
+- **Clear**: empties the entire queue.
+- **Collapse queue** and **Show queue**: hide or show the list.
 
-Mientras el agente tarda, Loro dice frases cortas de progreso, para que no quede en silencio.
+A message waiting due to lack of quota stays queued and is sent automatically once the engine has quota again.
 
----
+If the message is in another open conversation, it appears as **Pending in another chat**.
 
-### 2.11 Estados de la conversación y avisos
+If the connection drops, what you write is saved in the browser or on the phone and sent when the network returns. Messages recovered after reloading the page **do not send automatically**: they wait for you to review them.
 
-Cada conversación muestra un estado con su icono, en la lista y en la cabecera. En la web, los estados se llaman así:
+#### 2.6.4 Drafts and send history
 
-- **Procesando** («Working»): el agente trabaja. Si cierras la app, Loro sigue el turno en segundo plano y te avisa al terminar.
-- **Te esperan** («Waiting for you»): el agente necesita algo de ti (una respuesta, un permiso o una elección). Es el estado que más atención pide, y aparece primero.
-- **Cambios esperando tu aprobación**: el agente ha terminado y hay cambios que todavía no han llegado al proyecto. Revísalos y aprueba o descarta.
-- **Terminó con un problema** («Ended with a problem»): el turno acabó con error. Loro indica qué falló y ofrece reintentar o ver la tarea.
-- **Terminado** («Finished»): el turno acabó bien.
-- **Libre** («Idle»): no hay nada en curso.
+Anything you type without sending is saved as a **draft** per conversation. When you come back to it, the text is right where you left it. There is no button for this.
 
-Cuando el agente termina con cambios sin aprobar, la conversación muestra **Revisar** y **Aprobar**. En Android, el resumen de cambios aparece como **Cambios del borrador**.
+Pressing the **Up** arrow in an empty box recalls your recent sent messages, from newest to oldest.
 
-Los avisos aparecen en la parte superior del chat o encima de la caja de texto. Se descartan con **Cerrar aviso** o arrastrándolos a un lado. Algunos te ofrecen una salida, como **Otro agente**, **Seguir** o **Continuar**.
+#### 2.6.5 Quota
 
-El aviso **Tarea en curso en otra conversación** significa que hay un turno activo en otro chat del mismo proyecto. Puedes ir a él con **Ir a su conversación**.
-
----
-
-### 2.12 Notificaciones y avisos del sistema
-
-#### En la web
-
-Si el navegador tiene permiso para notificaciones, Loro avisa al terminar un turno cuando la página no está a la vista. Un permiso o una pregunta pendientes también pueden avisarte. El aviso se cierra solo al volver a la pestaña. Las notificaciones se activan desde el navegador y desde Ajustes (por confirmar la ruta exacta en Ajustes).
-
-#### En Android
-
-- **Tareas**: avisa cuando una tarea termina, aunque la app esté en segundo plano. Mientras la tarea sigue, aparece una notificación en curso.
-- **Decisiones**: avisa de los permisos y las preguntas pendientes. La notificación de permiso tiene los botones **Permitir** y **Denegar**, para contestar sin abrir la app.
-- Si ya estás viendo esa conversación, no te avisa de lo que ya has visto.
-
-El seguimiento en segundo plano se detiene solo: al volver a la app, al terminar el turno o al cumplirse dos horas. Si el servidor no responde durante unos dos minutos, Loro deja de seguir la tarea.
-
-Si Android ha desactivado los avisos de Loro, la app lo indica. Los canales de avisos se ajustan en los ajustes del sistema.
+The bottom bar displays the active model's **quota** when the engine reports it: how much has been used and when it resets. Quota is counted per model, not per conversation, so it changes depending on the model and mode you select. If it runs out, the **Out of quota** notice explains that the turn waits or that you can choose another engine.
 
 ---
 
-### 2.13 Atajos de teclado y paleta de comandos (web)
+### 2.7 Slash commands (/)
 
-«Mod» es `⌘` (Cmd) en Mac y `Ctrl` en Windows y Linux. Las letras se leen por la tecla física, así que funcionan con cualquier distribución de teclado.
+Type `/` at the start of the text box to open the **commands and prompts** menu. The web command palette, opened with `Ctrl+K` or `⌘K`, is something different: it jumps to a conversation, project, or file (§2.13).
+
+There are three groups of commands.
+
+#### Loro commands (no turn spent)
+
+These are handled by Loro on the server, without asking the agent anything:
+
+- `/estado`: shows the project branch and Git changes.
+- `/tests`: runs the project's tests.
+- `/lint`: runs the project's style check.
+- `/run`: runs the project.
+- `/diffs`: opens the project's pending changes.
+- `/prompts`: opens the prompt library.
+- `/ayuda`: lists the commands available for the active engine.
+
+`/tests`, `/lint`, and `/run` use the commands defined by the project (in `.loro.json` or `package.json`). If none are defined, Loro says so. A new or changed command is shown first and only runs when you repeat it: that way the agent cannot silently change what gets executed.
+
+#### Engine commands
+
+These belong to the agent itself. They only work if typed at the start of the message, and they vary by engine:
+
+- **Claude**: `/compact` (compacts history), `/context` (what occupies the context), `/cost` (account usage and quota), `/mcp` (view and manage MCP servers), `/review` (review changes or a pull request), `/security-review` (review pending changes for security issues), and `/init` (create the project's `CLAUDE.md`).
+- **Antigravity**: `/plan`, `/compact`, `/grill-me` (quick interview to sharpen decisions), `/boost` (more depth and verification), `/learn` (save a lesson for later), `/goal` (autonomous mode until the goal is met), `/teamwork` (coordinate a team of agents), and `/browser` (Antigravity's built-in browser).
+- **OpenCode** and **Codex**: `/compact`.
+
+#### Saved prompts
+
+Every saved prompt also appears as a command, with its name converted to a slash command: a prompt titled "Revisar tests" is used as `/revisar-tests`. If the name already exists, "-prompt" is appended.
+
+On the web, commands are filtered as you type. Choose one with **Enter** or a click.
+
+![Commands shown when typing /](screenshots/guia/comandos.png)
+
+---
+
+### 2.8 Prompt library
+
+The **prompt library** stores texts you use often. Open it with **Saved prompts** from the **+** button, with the `/prompts` command, or from the options menu.
+
+- **Save**: from one of your messages via **Save as prompt**, or by creating one in the library.
+- **Use**: insert it into the text box or send it as a command.
+- **Templates**: some prompts have variables that are filled in when used. Automatic variables are completed on their own.
+
+Prompts are a list for your own use. If an instruction should apply to a specific project, it is better stored in the agent's shared memory (Knowledge / Memories) rather than in the library (exact scope of prompts to be confirmed).
+
+---
+
+### 2.9 Voice dictation and spoken replies
+
+#### Dictation
+
+The **microphone** button ("Voice dictation") converts your speech into text inside the box. Press to start and press again to stop. The text appears in the box without sending: you decide when to send it. If auto-send after dictation is enabled, Loro sends it after a short countdown (duration to be confirmed).
+
+On the web, dictation uses the browser's speech recognition when available, or the server's recognition (Whisper) otherwise. On Android, it uses the system recognizer or the server's. Words the recognizer commonly gets wrong are corrected with the voice dictionary in Settings.
+
+Some spoken commands are handled by Loro without spending an agent turn, such as "open terminal", "show changes", "open files", or "what's waiting for me". They work in Spanish and English.
+
+#### Spoken replies
+
+- **Auto-read (TTS)**: reads each reply aloud when it finishes. On the web, toggle it in the header; on Android, with **TTS reading**.
+- **Listen**: reads a specific reply aloud from its action row.
+- **Mute voice**: stops reading. On Android, the same button mutes the voice.
+
+The voice and speed are chosen in Settings, under the voice section. Loro's internal parts (memories, proposals, file markers) are not read aloud.
+
+---
+
+### 2.10 Live voice mode
+
+Live is a continuous voice conversation: you speak, the agent replies aloud, and you can keep talking without touching the screen. Open it with the waveform icon in the bottom bar or `Alt+V`. The home screen label is "Live mode"; the screen itself is titled **Loro Live**.
+
+Its parts are:
+
+- **Status**: "Ready to listen" on the web, translated on screen, and the hint "Tap the microphone to talk to Loro". The microphone starts, interrupts, or pauses.
+- **Transcript**: what you say appears as **You** and the reply as **Loro**.
+- **Pause before sending**: the message is sent after silence. The **Shorter pause** and **Longer pause** buttons adjust the wait time; the range is 1 to 8 seconds, and the default on the web is 4.
+- **Countdown**: before sending, Loro counts down. **Cancel** stops it, and **Edit** changes the text before sending.
+- **Mute send chime** (send sound) and **Mute reply**.
+- **Attach photo or camera**: adds an image to the voice message.
+- **Close Loro Live**: exits the mode.
+
+Live keeps the screen awake while active. On Android, if the screen locks, the microphone may be cut off and Loro will stop hearing you until you unlock.
+
+Live works best with headphones, because the microphone will not pick up Loro's reply. Without them, you can interrupt the agent by speaking. On Android, when the audio output feeds sound back into the microphone (car Bluetooth, for example), Loro does not interrupt, so it does not hear itself.
+
+While the agent is taking a while, Loro speaks short progress phrases so the line does not stay silent.
+
+---
+
+### 2.11 Conversation states and notices
+
+Each conversation shows a status with an icon, in the list and in the header. On the web, the statuses are:
+
+- **Working**: the agent is working. If you close the app, Loro continues the turn in the background and notifies you when it finishes.
+- **Waiting for you**: the agent needs something from you (an answer, a permission, or a choice). This state requires the most attention and appears first.
+- **Changes waiting for your approval**: the agent has finished and there are changes that have not reached the project yet (Pending patch). Review them and approve or discard.
+- **Ended with a problem**: the turn ended with an error. Loro shows what failed and offers to retry or view the task.
+- **Finished**: the turn ended cleanly.
+- **Idle**: nothing is in progress.
+
+When the agent finishes with unapproved changes, the conversation shows **Review** and **Approve**. On Android, the changes summary appears as **Draft changes**.
+
+Notices appear at the top of the chat or above the text box. Dismiss them with **Close notice** or by swiping them aside. Some offer an action, such as **Another agent**, **Keep going**, or **Continue**.
+
+The **Task running in another conversation** notice means there is an active turn in another chat for the same project. You can jump to it with **Go to its conversation**.
+
+---
+
+### 2.12 System notifications and alerts
+
+#### On the web
+
+If the browser has notification permission, Loro notifies you when a turn finishes while the page is not visible. A pending permission or question can also trigger a notification. The notice closes automatically when you return to the tab. Notifications are enabled from the browser and from Settings (exact path in Settings to be confirmed).
+
+#### On Android
+
+- **Tasks**: notifies when a task finishes, even if the app is in the background. While the task is running, an ongoing notification is displayed.
+- **Decisions**: notifies about pending permissions and questions. The permission notification has **Allow** and **Deny** buttons so you can respond without opening the app.
+- If you are already viewing that conversation, it does not notify you about what you have already seen.
+
+Background tracking stops on its own: when you return to the app, when the turn finishes, or after two hours. If the server does not respond for about two minutes, Loro stops tracking the task.
+
+If Android has disabled notifications for Loro, the app lets you know. Notification channels are adjusted in system settings.
+
+---
+
+### 2.13 Keyboard shortcuts and command palette (web)
+
+"Mod" is `⌘` (Cmd) on Mac and `Ctrl` on Windows and Linux. Letters are read by physical key, so they work with any keyboard layout.
 
 Chat:
 
-- `Alt+N`: nueva conversación.
-- `Alt+]` y `Alt+[`: siguiente y anterior conversación abierta.
-- `Mod+F`: buscar en esta conversación.
-- `Alt+S`: detener al agente.
-- `Alt+M`: cambiar modelo y esfuerzo.
-- `Alt+V`: abrir Loro Live.
+- `Alt+N`: new conversation.
+- `Alt+]` and `Alt+[`: next and previous open conversation.
+- `Mod+F`: search in this conversation.
+- `Alt+S`: stop the agent.
+- `Alt+M`: change model and effort.
+- `Alt+V`: open Loro Live.
 
-Navegación:
+Navigation:
 
-- `Mod+K`: ir a una conversación, proyecto o archivo.
-- `Alt+P`: abrir otro proyecto.
-- `Alt+I`: abrir la actividad.
-- `Alt+,`: ajustes.
+- `Mod+K`: go to a conversation, project, or file.
+- `Alt+P`: open another project.
+- `Alt+I`: open Activity.
+- `Alt+,`: Settings.
 
-Diseño:
+Layout:
 
-- `Alt+B`: mostrar u ocultar el menú.
-- `Alt+T`: mostrar u ocultar el panel de herramientas.
-- `Alt+Z`: modo foco (sin menú ni herramientas).
-- `Alt+Shift+D`: densidad compacta o normal.
-- `Alt+Shift+L`: claro u oscuro.
+- `Alt+B`: show or hide the sidebar.
+- `Alt+T`: show or hide the tools panel.
+- `Alt+Z`: focus mode (no sidebar or tools).
+- `Alt+Shift+D`: compact or normal density.
+- `Alt+Shift+L`: light or dark.
 
-Herramientas:
+Tools:
 
-- `Alt+E`: archivos.
+- `Alt+E`: files.
 - `Alt+G`: diffs.
 - `Alt+R`: terminal.
-- `Alt+W`: vista previa.
-- `Alt+Shift+T`: expandir las herramientas.
+- `Alt+W`: preview.
+- `Alt+Shift+T`: expand tools.
 
-Ayuda:
+Help:
 
-- `?`: lista de todos los atajos.
+- `?`: list of all shortcuts.
 
-Los atajos se cambian en Ajustes, en la sección de chat. Si dos acciones usan la misma combinación, Loro lo indica.
+Shortcuts can be changed in Settings, in the chat section. If two actions use the same combination, Loro flags it.
 
-En la caja de texto: **Enter** envía, **Shift+Enter** salta de línea y `/` abre los comandos.
+In the text box: **Enter** sends, **Shift+Enter** inserts a line break, and `/` opens commands.
 
-#### Paleta de comandos
+#### Command palette
 
-Pulsa `Mod+K` (o el botón de búsqueda del menú). La paleta busca por nombre entre:
+Press `Mod+K` (or the search button in the sidebar). The palette searches by name across:
 
-- **Acciones**: nueva conversación, ajustes, cambiar de tema, etc.
-- **Conversaciones**: abiertas o recientes.
-- **Proyectos**, con la etiqueta «Proyecto».
-- **Archivos** del proyecto, con la etiqueta «Archivo».
+- **Actions**: new conversation, Settings, switch theme, etc.
+- **Conversations**: open or recent.
+- **Projects**, tagged "Project".
+- **Files** in the project, tagged "File".
 
-Escribe unas letras y pulsa **Enter**. Las flechas mueven la selección.
-
----
-
-### 2.14 Diferencias entre web y Android
-
-- **Lista de conversaciones**: en la web, una columna lateral que se pliega y se ensancha. En Android, un cajón que se abre desde el menú.
-- **Menú de una conversación**: en la web, clic derecho o pulsación larga. En Android, pulsación larga en la fila.
-- **Vista dividida**: solo en la web, en pantallas anchas.
-- **Atajos de teclado y paleta** (`Mod+K`): solo en la web.
-- **Modo seguro**: en la web es un botón de la cabecera. En Android, el permiso llega en cada acción, y el ajuste de modo seguro está en Ajustes (por confirmar la ruta).
-- **Diffs y terminal**: en la web, en el panel de herramientas de la derecha. En Android, a pantalla completa desde **Herramientas del proyecto**.
-- **Notificaciones**: en la web, las del navegador. En Android, las del sistema, con botones de permiso.
-- **Modos de ejecución**: en la web, Auto, Plan y Accept Edits. En Android, Plan, Cambios y Auto. Los nombres cambian, pero la idea es la misma.
-- **Modelo y modo**: en la web, un diálogo grande. En Android, una hoja con agente, modelo y modo.
+Type a few letters and press **Enter**. The arrow keys move the selection.
 
 ---
 
-### 2.15 Si algo no aparece
+### 2.14 Differences between web and Android
 
-- Si no ves la lectura automática ni Live, revisa que el navegador o la app tengan permiso de micrófono y de audio, y la sección de voz en Ajustes.
-- Si la lista no se actualiza, pulsa **Actualizar conversaciones**. Si la conexión cae, el icono de conexión se vuelve ámbar y el aviso ofrece **Reintentar**.
-- Si un comando de barra no funciona, comprueba que lo escribiste al principio del mensaje.
-- Si el agente no responde, mira el estado: **Te esperan** significa que tiene una pregunta o un permiso pendiente.
-
-Pendiente de verificar en esta revisión: los nombres exactos de los cuatro niveles de esfuerzo, el tiempo de la cuenta atrás del dictado y de Live, los rótulos de los grupos del cajón de Android y la ruta de los ajustes de notificaciones y de modo seguro.
-
----
-
-# 3. El orquestador
-
-Este capítulo explica el orquestador de Loro: qué es, cuándo conviene usarlo, cómo se monta un equipo de agentes, cómo se sigue su trabajo y qué hacer cuando algo se atasca. Los nombres de botones, pestañas y textos son los que ves en pantalla. Cuando la web y la app Android se comportan distinto, se indica con **En la web** y **En Android**.
-
-Si ya usas el chat normal, te resultará familiar: el orquestador usa las mismas burbujas, los mismos pasos y la misma cola de mensajes.
+- **Conversation list**: on the web, a sidebar column that collapses and resizes. On Android, a drawer opened from the menu.
+- **Conversation menu**: on the web, right-click or long press. On Android, long-press on the row.
+- **Split view**: web only, on wide screens.
+- **Keyboard shortcuts and palette** (`Mod+K`): web only.
+- **Safe mode**: on the web it is a button in the header. On Android, permission requests arrive per action, and the Safe mode toggle is in Settings (exact path to be confirmed).
+- **Diffs and terminal**: on the web, in the tools panel on the right. On Android, full screen from **Project tools**.
+- **Notifications**: on the web, browser notifications. On Android, system notifications with permission buttons.
+- **Execution modes**: on the web, Auto, Plan, and Accept Edits. On Android, Plan, Changes, and Auto. The names differ, but the idea is the same.
+- **Model and mode**: on the web, a large dialog. On Android, a sheet with agent, model, and mode.
 
 ---
 
-### 3.1 Qué es el orquestador
+### 2.15 If something does not appear
 
-Un chat normal habla con un solo agente. Ese agente lee, escribe y ejecuta todo por sí mismo.
+- If you do not see auto-read or Live, check that the browser or app has microphone and audio permissions, and check the voice section in Settings.
+- If the list does not update, click **Refresh conversations**. If the connection drops, the connection icon turns amber and the notice offers **Retry**.
+- If a slash command does not work, make sure you typed it at the very start of the message.
+- If the agent does not respond, check the status: **Waiting for you** means it has a pending question or permission request.
 
-El **orquestador** reparte el trabajo entre varios agentes. Funciona así:
+Pending verification in this revision: the exact names of the four reasoning effort levels, the countdown duration for dictation and Live, the exact labels for the Android drawer groups, and the Settings path for notifications and Safe mode.
 
-- Hay un **agente principal**. Es con quien hablas. Entiende tu petición, decide qué partes hacer, reparte encargos y, al final, te resume el resultado.
-- Hay uno o más **ejecutores**. Son agentes de un equipo que el principal puede usar. Cada ejecutor recibe un **encargo** concreto (una tarea con sus instrucciones), trabaja en el proyecto y devuelve un **informe**.
-- Opcionalmente, hay un **revisor final**: un agente de solo lectura que lee el cambio antes de que te llegue la respuesta final. Si puede, es de otro motor distinto al que escribió.
+---
+# 3. The Orchestrator
 
-Loro se encarga de lo que hay entre medias: elige qué ejecutor hace cada encargo según sus aptitudes, su coste y su cuota; lo lanza; recoge el informe; comprueba la tarea si lo pediste; y avisa cuando algo necesita tu decisión.
+This chapter explains Loro's orchestrator: what it is, when it makes sense to use it, how to set up a team of agents, how to follow their work, and what to do when something gets stuck. The names of buttons, tabs, and texts match what you see on screen. When the web and the Android app behave differently, this is indicated with **On the web** and **On Android**.
 
-Desde fuera, una orquestación es **una conversación más**. En la lista de conversaciones aparece igual que cualquier otra, con el chip **Orquestador** en el selector de motor (En la web) o como motor dentro del selector de modelo y modo (En Android; por confirmar el recorrido exacto en la app). Lo que cambia es lo que ves dentro: encargos, estados de cada ejecutor y tarjetas de decisión.
-
-![El orquestador con dos ejecutores](screenshots/08-orchestrator.png)
-
-#### Diferencia con los subagentes
-
-Algunos motores pueden lanzar subagentes dentro de un mismo chat. El orquestador es distinto: los ejecutores son **agentes del equipo que tú configuras**, con su propio motor, modelo, aptitudes y cuota, y cada encargo queda registrado, con su informe, sus archivos y su coste. Si solo quieres que un agente haga una cosa rápida, el chat normal basta.
+If you already use regular chat, it will feel familiar: the orchestrator uses the same bubbles, the same steps, and the same message queue.
 
 ---
 
-### 3.2 Cuándo usarlo y cuándo no
+### 3.1 What the Orchestrator Is
 
-**Úsalo cuando:**
+A regular chat talks to a single agent. That agent reads, writes, and executes everything on its own.
 
-- La tarea tiene **partes independientes** que pueden hacerse a la vez (por ejemplo, tres pantallas que no se tocan entre sí). Con «Trabajar en paralelo», cada parte corre en su propia copia de Git y Loro las une al final.
-- Quieres una **segunda opinión** sobre un diseño o un cambio antes de tocar nada. Es el modo **Segunda opinión**.
-- Quieres **comparar** dos o tres enfoques distintos y elegir uno. Es el modo **Varias versiones**.
-- Quieres que un **motor distinto revise** lo que escribió otro. Para eso sirven la **Revisión final**, que se activa en los ajustes, y el **Comité**, que pide la opinión de dos ejecutores a la vez.
-- Una tarea larga no debe bloquear el chat: con **En segundo plano** el principal te responde enseguida y avisa cuando los ejecutores terminan.
-- Un motor se queda sin cuota a mitad de trabajo y quieres que otro continúe con el estado real.
+The **orchestrator** splits the work across several agents. It works like this:
 
-**No lo uses cuando:**
+- There is a **lead agent**. That is who you talk to. It understands your request, decides which parts to do, hands out assignments, and summarizes the result for you at the end.
+- There are one or more **workers**. These are agents on a team that the lead can use. Each worker receives a specific **assignment** (a task with its instructions), works on the project, and returns a **report**.
+- Optionally, there is a **final reviewer**: a read-only agent that reads the change before the final response reaches you. Whenever possible, it uses a different engine from the one that wrote the code.
 
-- La pregunta es corta o el cambio es de una línea. Un orquestador gasta más: cada encargo es un turno completo de otro agente, y el principal relee su conversación en cada respuesta. En un chat normal, el coste es mucho menor.
-- La tarea es secuencial y depende de un único archivo. Varios ejecutores sobre el mismo archivo se estorban; el orquestador lo evita con ámbitos (ver 3.8), pero el resultado es más lento y más caro que un agente solo.
-- No tienes Git en el proyecto. El trabajo en paralelo y en segundo plano necesita Git.
+Loro handles everything in between: it chooses which worker does each assignment based on its skills, cost, and quota; launches it; collects the report; runs the check if you asked for one; and notifies you when something needs your decision.
 
-> Regla práctica: si al principio de la conversación puedes decir «esto son tres cosas que no se pisan», el orquestador compensa. Si no, usa un chat normal.
+From the outside, an orchestration is just **another conversation**. In the conversation list it appears like any other, with the **Orchestrator** chip in the engine selector (On the web) or as an engine inside the model and mode selector (On Android; exact path in the app to be confirmed). What changes is what you see inside: assignments, status of each worker, and decision cards.
 
----
+![The orchestrator with two workers](screenshots/08-orchestrator.png)
 
-### 3.3 Antes de empezar
+#### Difference from subagents
 
-Necesitas:
-
-1. **Al menos un motor instalado y con sesión iniciada** (Claude Code, Codex CLI, Antigravity u OpenCode). Con uno basta para el principal, pero para repartir trabajo entre motores distintos hacen falta dos o más.
-2. **Un proyecto con carpeta de trabajo.** Las copias de trabajo se crean desde ella.
-3. **Git en el proyecto** si quieres trabajo en paralelo, en segundo plano o varias versiones. Sin Git, el orquestador funciona en serie: un encargo cada vez.
-
-Si falta algo, el propio orquestador lo dice. Por ejemplo, «Varias versiones» necesita ejecutores de dos motores distintos disponibles ahora, y si no los hay, el botón te lo indica sin lanzar nada.
+Some engines can launch subagents within a single chat. The orchestrator is different: workers are **agents on the team that you configure**, with their own engine, model, skills, and quota, and each assignment is recorded with its report, its files, and its cost. If you only want an agent to do one quick thing, a regular chat is enough.
 
 ---
 
-### 3.4 Crear una orquestación
+### 3.2 When to Use It and When Not To
 
-Hay dos pasos: **configurar** el equipo una vez, y **empezar** una conversación con él.
+**Use it when:**
 
-#### Paso 1: configurar el equipo
+- The task has **independent parts** that can be done at the same time (for example, three screens that do not touch each other). With "Work in parallel", each part runs in its own Git working copy and Loro merges them at the end.
+- You want a **second opinion** on a design or a change before touching anything. That is **Second opinion** mode.
+- You want to **compare** two or three different approaches and pick one. That is **Multiple versions** mode.
+- You want a **different engine to review** what another one wrote. That is what **Final review**, enabled in settings, and **Committee**, which asks two workers for their opinion at the same time, are for.
+- A long task should not block the chat: with **In background**, the lead replies right away and notifies you when the workers finish.
+- One engine runs out of quota mid-task and you want another to continue from the actual state.
 
-**En la web:**
+**Do not use it when:**
 
-1. En la barra de la conversación, pulsa **Configurar orquestador** (con el icono de loro; en pantallas estrechas solo se ve el icono). Si el orquestador tiene sugerencias pendientes, aparece además un icono de sugerencias del orquestador junto a él.
-2. Se abre la pantalla de **Ajustes del orquestador**. Tiene estas secciones, de arriba abajo: **Perfil**, **Agente principal**, **Equipo**, **Cómo trabaja** y **Avanzado**.
+- The question is short or the change is a single line. An orchestrator costs more: each assignment is a full turn of another agent, and the lead rereads its conversation on every reply. In a regular chat, the cost is much lower.
+- The task is sequential and depends on a single file. Multiple workers on the same file get in each other's way; the orchestrator prevents this with scopes (see 3.8), but the result is slower and more expensive than a single agent.
+- You do not have Git in the project. Working in parallel and in the background requires Git.
 
-**En Android:**
+> Rule of thumb: if at the start of the conversation you can say "this is three things that don't step on each other," the orchestrator pays off. If not, use a regular chat.
 
-1. Abre **Configurar orquestador** desde la barra del orquestador (por confirmar la ruta exacta en tu versión de la app).
-2. Verás las mismas secciones, con el título **Ajustes del orquestador**.
+---
 
-Lo más rápido es **Empezar con una plantilla**. Una plantilla rellena todo el perfil de una vez. Las que aparecen dependen de los motores que tengas instalados:
+### 3.3 Before You Start
 
-| Plantilla | Para qué sirve |
+You need:
+
+1. **At least one installed and signed-in engine** (Claude Code, Codex CLI, Antigravity, or OpenCode). One is enough for the lead, but to split work across different engines you need two or more.
+2. **A project with a working folder.** Working copies are created from it.
+3. **Git in the project** if you want parallel work, background work, or multiple versions. Without Git, the orchestrator runs serially: one assignment at a time.
+
+If something is missing, the orchestrator itself tells you. For example, "Multiple versions" requires workers from two different engines available right now, and if they are not, the button tells you without launching anything.
+
+---
+
+### 3.4 Creating an Orchestration
+
+There are two steps: **configure** the team once, and **start** a conversation with it.
+
+#### Step 1: configure the team
+
+**On the web:**
+
+1. In the conversation bar, click **Configure orchestrator** (with the parrot icon; on narrow screens only the icon is shown). If the orchestrator has pending suggestions, an orchestrator suggestions icon also appears next to it.
+2. The **Orchestrator settings** screen opens. It has these sections, from top to bottom: **Profile**, **Lead agent**, **Team**, **How it works**, and **Advanced**.
+
+**On Android:**
+
+1. Open **Configure orchestrator** from the orchestrator bar (exact path in your app version to be confirmed).
+2. You will see the same sections, under the title **Orchestrator settings**.
+
+The fastest way is **Start with a template**. A template fills in the entire profile at once. The ones that appear depend on the engines you have installed:
+
+| Template | What it is for |
 |---|---|
-| **Rápido y barato** | Tareas sencillas. Ejecutores ligeros y coste bajo. |
-| **Solo Claude** | Solo si tienes Claude Code instalado. Todo el equipo es de Claude. |
-| **Mezcla de motores** | Reparte entre motores distintos según aptitud y cuota. |
-| **Máxima calidad** | Ejecutores más capaces y revisión final activada. |
-| **Libre** | El principal elige quién hace cada encargo. Sin aptitudes ni comprobación de permisos. |
+| **Fast and cheap** | Simple tasks. Lightweight workers and low cost. |
+| **Claude only** | Only if you have Claude Code installed. The entire team is Claude. |
+| **Mixed engines** | Splits work across different engines by skill and quota. |
+| **Maximum quality** | More capable workers and final review enabled. |
+| **Free** | The lead chooses who does each assignment. No skill scoring or permission checks. |
 
-Una plantilla **sustituye lo que hay en pantalla**. No se guarda nada hasta que pulsas **Guardar**. Si ya tenías un perfil, pulsa antes **Duplicar** para no perderlo.
+A template **replaces what is on screen**. Nothing is saved until you press **Save**. If you already had a profile, press **Duplicate** first so you do not lose it.
 
-![Ajustes del orquestador: perfil y plantillas](screenshots/guia/orquestador-ajustes.png)
+![Orchestrator settings: profile and templates](screenshots/guia/orquestador-ajustes.png)
 
-#### Paso 2: elegir el principal
+#### Step 2: choose the lead
 
-El **agente principal** es el que habla contigo. En la sección **Agente principal** eliges:
+The **lead agent** is the one that talks to you. In the **Lead agent** section you choose:
 
-- El **motor** (por ejemplo Claude Code o Codex CLI), en tarjetas.
-- El **modelo**. Si lo dejas en «Predeterminado del motor», se usa el que el motor tenga por defecto.
-- El **esfuerzo**, si el motor lo admite.
+- The **engine** (for example Claude Code or Codex CLI), on cards.
+- The **model**. If you leave it on "Engine default", the engine's default model is used.
+- The **effort**, if the engine supports it.
 
-Por defecto, el principal es el primer motor instalado en este orden: Claude Code, Codex CLI, Antigravity y OpenCode.
+By default, the lead is the first installed engine in this order: Claude Code, Codex CLI, Antigravity, and OpenCode.
 
-Debajo aparece la cuota del principal (ver 3.13). Si su cuota conocida está por debajo de la reserva, Loro intenta cambiar de motor (si lo tienes configurado) o te avisa antes de arrancar el turno.
+Below that appears the lead's quota (see 3.13). If its known quota is below the reserve, Loro tries to switch engines (if you have that configured) or warns you before starting the turn.
 
-#### Paso 3: empezar la conversación
+#### Step 3: start the conversation
 
-1. Abre una conversación nueva.
-2. **En la web**, elige **Orquestador** en el selector de motor. **En Android**, elígelo en el selector de modelo y modo.
-3. Escribe tu petición en la caja de texto y envíala. Puedes dictarla, como en cualquier chat.
+1. Open a new conversation.
+2. **On the web**, choose **Orchestrator** in the engine selector. **On Android**, choose it in the model and mode selector.
+3. Type your request in the text box and send it. You can dictate it, just like in any chat.
 
-Desde ese momento, la conversación es una orquestación. El principal lee tu petición, decide si delega y, si lo hace, las tarjetas de encargo empiezan a aparecer.
+From that moment on, the conversation is an orchestration. The lead reads your request, decides whether to delegate, and if it does, assignment cards start to appear.
 
-> Una orquestación **no congela su perfil**. Si cambias el equipo, el cambio vale desde el siguiente turno. Si cambias el motor del principal, Loro te pide confirmación antes de seguir, porque la conversación continuaría con otro agente y se resume lo que ha pasado.
-
----
-
-### 3.5 El equipo
-
-La sección **Equipo** de los ajustes lista a los ejecutores. Puedes tener **hasta seis**. Cada uno es una tarjeta con sus datos.
-
-#### Qué hay en cada ejecutor
-
-- **Motor y modelo.** Como en el principal, con esfuerzo si el motor lo admite.
-- **Papel.** Elige uno de tres, que rellena una tabla de aptitudes de partida:
-  - **Para lo sencillo**: coste bajo; bueno en código sencillo, comandos y documentación.
-  - **Para todo**: coste normal; igual de bueno en todas las áreas.
-  - **Para lo complejo**: coste alto; bueno en código complejo, revisión y refactorización.
-- **Aptitudes.** Un número del 1 al 5 por área. El 1 es poca experiencia, el 3 es normal y el 5 es especialidad. Las áreas son: código sencillo, código complejo, comandos, pruebas, documentación, investigación y refactorización, además de las de interfaz y revisión (por confirmar los nombres exactos que muestra la web para estas dos).
-- **Coste.** Barato, Normal o Caro. Entra en la puntuación con la que Loro elige ejecutor: a igual aptitud, pesa más el ejecutor más barato (según la prioridad que elijas, ver 3.6).
-- **Capacidades.** Lo que el ejecutor puede hacer en el proyecto: **Ejecutar comandos**, **Compilar y probar**, **Usar herramientas locales**, **Usar navegador**, **Acceso a red**, **Instalar y desplegar** y **Publicar cambios**. Cada una puede estar en **Sí**, **No** o **No se sabe**.
-- **Etiquetas y notas.** Las etiquetas se escriben separadas por comas, y las notas son texto libre (por ejemplo, «muy bueno en interfaces Android»). El principal lee las notas al repartir.
-- **Predeterminado.** Solo puede haber uno. Es el ejecutor que se usa cuando el principal no pide uno concreto.
-- **Reserva de cuota propia.** «No delegar por debajo de (%)». Si el ejecutor baja de ese porcentaje, no recibe encargos.
-
-Para añadir uno, pulsa **Añadir ejecutor** (el equipo admite seis como máximo). Para quitarlo, **Quitar**. Qué pasa con los encargos que ese ejecutor tenga en marcha en el momento de quitarlo: (por confirmar).
-
-#### Aptitudes y sugerencias
-
-Las aptitudes no se cambian solas. Loro mira cómo han salido los encargos de cada ejecutor y, cuando hay suficientes valoraciones (al menos cinco), puede **sugerir** subir o bajar una aptitud. Aparece una sugerencia en la pantalla con el icono de sugerencias del orquestador («Sugerencias del orquestador»), y tú decides si la aplicas o la descartas. Si la descartas, no vuelve a salir hasta que haya más datos.
-
-Las valoraciones las das tú con el pulgar arriba o abajo en cada encargo. El principal también valora los informes que lee, con **bien**, **regular** o **mal**. Las tuyas cuentan el doble.
-
-#### Capacidades que se deducen
-
-Algunas capacidades no las sabe Loro hasta que las prueba. Si un ejecutor está en **modo solo lectura**, Loro deduce que no puede construir, instalar ni publicar. Lo que no se sabe se **prueba antes del primer encargo que lo necesite**. Así no tienes que marcar todo a mano.
+> An orchestration **does not freeze its profile**. If you change the team, the change takes effect on the next turn. If you change the lead's engine, Loro asks for your confirmation before continuing, because the conversation will continue with another agent and what happened so far will be summarized.
 
 ---
 
-### 3.6 Perfil y ajustes
+### 3.5 The Team
 
-#### El perfil
+The **Team** section of settings lists the workers. You can have **up to six**. Each one is a card with its details.
 
-Un **perfil** es un conjunto completo de ajustes con nombre (principal, equipo y opciones). Puedes tener varios y cambiar entre ellos.
+#### What is in each worker
 
-- **Nuevo**: crea un perfil desde cero.
-- **Duplicar**: copia el perfil activo. Útil para probar un cambio sin perder el anterior.
-- **Renombrar**: cambia el nombre (hasta 60 caracteres).
-- **Borrar perfil**: quita el perfil. Debe quedar al menos uno.
-- **Guardar como perfil nuevo**: aparece cuando un agente propone un perfil. Acepta o descarta la propuesta.
+- **Engine and model.** Same as the lead, with effort if the engine supports it.
+- **Role.** Choose one of three, which fills in a starting skills table:
+  - **For simple work**: low cost; good at simple code, commands, and documentation.
+  - **For everything**: normal cost; equally good across all areas.
+  - **For complex work**: high cost; good at complex code, review, and refactoring.
+- **Skills.** A number from 1 to 5 per area. 1 is little experience, 3 is normal, and 5 is a specialty. The areas are: simple code, complex code, commands, tests, documentation, research, and refactoring, plus interface and review (exact names shown on the web for these two to be confirmed).
+- **Cost.** Cheap, Normal, or Expensive. It factors into the score Loro uses to pick a worker: at equal skill, the cheaper worker weighs more (depending on the priority you choose, see 3.6).
+- **Capabilities.** What the worker can do in the project: **Run commands**, **Build and test**, **Use local tools**, **Use browser**, **Network access**, **Install and deploy**, and **Publish changes**. Each one can be set to **Yes**, **No**, or **Unknown**.
+- **Tags and notes.** Tags are entered comma-separated, and notes are free text (for example, "very good at Android UI"). The lead reads the notes when delegating.
+- **Default.** There can only be one. This is the worker used when the lead does not ask for a specific one.
+- **Own quota reserve.** "Do not delegate below (%)". If the worker drops below that percentage, it does not receive assignments.
 
-Loro guarda las **últimas versiones** del perfil (hasta diez). Puedes **restaurar** una versión anterior, y la restauración también queda registrada como una versión nueva. Así nunca pierdes el estado anterior.
+To add one, press **Add worker** (the team supports up to six). To remove it, press **Remove**. What happens to assignments that worker has in progress when removed: (to be confirmed).
 
-Si editas el archivo del perfil a mano, fuera de Loro, Loro lo detecta y te avisa de que **el perfil se modificó fuera de Loro**. Lo sigue usando hasta que confirmes el cambio.
+#### Skills and suggestions
 
-#### Cómo trabaja: los interruptores
+Skills do not change on their own. Loro looks at how each worker's assignments turned out and, when there are enough ratings (at least five), it can **suggest** raising or lowering a skill. A suggestion appears on screen with the orchestrator suggestions icon ("Orchestrator suggestions"), and you decide whether to apply or dismiss it. If you dismiss it, it will not appear again until there is more data.
 
-En la sección **Cómo trabaja** hay seis interruptores. Solo aparecen cuando el perfil tiene ejecutores.
+You give ratings with the thumbs up or thumbs down on each assignment. The lead also rates the reports it reads as **good**, **fair**, or **bad**. Your ratings count double.
 
-| Interruptor | Qué hace | Efecto si está activado |
+#### Inferred capabilities
+
+Some capabilities Loro does not know until it tries them. If a worker is in **read-only mode**, Loro infers that it cannot build, install, or publish. Anything marked unknown is **tested before the first assignment that needs it**. That way you do not have to mark everything by hand.
+
+---
+
+### 3.6 Profile and Settings
+
+#### The profile
+
+A **profile** is a complete named set of settings (lead, team, and options). You can have several and switch between them.
+
+- **New**: creates a profile from scratch.
+- **Duplicate**: copies the active profile. Useful for testing a change without losing the previous one.
+- **Rename**: changes the name (up to 60 characters).
+- **Delete profile**: removes the profile. At least one must remain.
+- **Save as new profile**: appears when an agent proposes a profile. Accept or discard the proposal.
+
+Loro keeps the **latest versions** of the profile (up to ten). You can **restore** a previous version, and the restore is also recorded as a new version. That way you never lose the previous state.
+
+If you edit the profile file by hand outside Loro, Loro detects it and warns you that **the profile was modified outside Loro**. It keeps using it until you confirm the change.
+
+#### How it works: the toggles
+
+In the **How it works** section there are six toggles. They only appear when the profile has workers.
+
+| Toggle | What it does | Effect when enabled |
 |---|---|---|
-| **Trabajar en paralelo** | Permite encargos a la vez, cada uno en su copia de Git. | Pone «Encargos a la vez» en 2. Puedes subir hasta 5. |
-| **Revisión al final** | Un revisor de solo lectura lee el cambio antes de la respuesta final. | Cuesta una ronda más. Usa otro motor si el equipo lo tiene. |
-| **En segundo plano** | El principal entrega el trabajo y te responde enseguida. | Avisa cuando los ejecutores terminan. Necesita Git. |
-| **Mostrar el plan antes de delegar** | El principal enseña el plan y espera tu «Adelante». | Nada se delega hasta que lo apruebes. Cuesta un turno más. |
-| **Elegir por aptitudes** | Loro puntúa a cada ejecutor por aptitud, coste y cuota. | Puede dar el encargo a otro distinto del que pidió el principal. |
-| **Comprobar permisos** | Loro descarta ejecutores sin las capacidades que la tarea necesita. | Apagado: el ejecutor lo intenta sin comprobarlo antes. |
+| **Work in parallel** | Allows assignments at the same time, each in its own Git working copy. | Sets "Concurrent assignments" to 2. You can raise it up to 5. |
+| **Final review** | A read-only reviewer reads the change before the final response. | Costs one more round. Uses another engine if the team has one. |
+| **In background** | The lead hands off the work and replies to you right away. | Notifies you when the workers finish. Requires Git. |
+| **Show plan before delegating** | The lead shows the plan and waits for your "Go ahead". | Nothing is delegated until you approve it. Costs one more turn. |
+| **Choose by skills** | Loro scores each worker by skill, cost, and quota. | May give the assignment to a different worker than the one the lead asked for. |
+| **Check permissions** | Loro skips workers without the capabilities the task needs. | Off: the worker tries it without checking first. |
 
-Dos cosas que no cambian aunque apagues un interruptor: **Instalar y desplegar** y **Publicar cambios** siguen protegidas, y solo se permiten si las confirmas tú expresamente; y los permisos que pida el propio motor siguen llegando a ti.
+Two things do not change even if you turn a toggle off: **Install and deploy** and **Publish changes** remain protected and are only allowed if you explicitly confirm them; and permissions requested by the engine itself still come to you.
 
-#### El modo «Libre»
+#### "Free" mode
 
-**Libre** es una plantilla con dos interruptores apagados: **Elegir por aptitudes** y **Comprobar permisos**. Con ella:
+**Free** is a template with two toggles turned off: **Choose by skills** and **Check permissions**. With it:
 
-- El principal decide quién hace cada encargo. Loro solo comprueba que el ejecutor esté disponible y tenga cuota.
-- No hay puntuación ni filtro por aptitud.
-- Lo que sigue protegido: **desplegar** y **publicar**, que siempre requieren un «sí» tuyo.
+- The lead decides who does each assignment. Loro only checks that the worker is available and has quota.
+- There is no scoring or filtering by skill.
+- What remains protected: **deploying** and **publishing**, which always require your "yes".
 
-Úsalo cuando confías en el principal y quieres que decida todo él.
+Use it when you trust the lead and want it to decide everything.
 
-#### Prioridad
+#### Priority
 
-Tres opciones que indican cómo pesa Loro la aptitud frente al coste:
+Three options that tell Loro how to weigh skill against cost:
 
-- **Calidad**: ignora el coste. Manda la aptitud.
-- **Equilibrio**: pesa aptitud, coste y cuota. Es la opción por defecto.
-- **Ahorro**: prefiere los modelos ligeros.
+- **Quality**: ignores cost. Skill rules.
+- **Balance**: weighs skill, cost, and quota. This is the default option.
+- **Savings**: prefers lightweight models.
 
-#### Guardar cuota para mí
+#### Save quota for me
 
-Reserva un porcentaje de la cuota de cada motor, para que el orquestador no lo gaste entero:
+Reserves a percentage of each engine's quota so the orchestrator does not spend it all:
 
-- **Nada**: sin reserva (0 %).
-- **Un poco**: 15 %.
-- **Bastante**: 30 %.
+- **None**: no reserve (0%).
+- **A little**: 15%.
+- **Quite a bit**: 30%.
 
-Un motor por debajo de la reserva no recibe encargos. Si Loro no conoce la cuota de un motor, la reserva **nunca bloquea**. Esta opción sustituye a las reservas por ejecutor.
+An engine below the reserve does not receive assignments. If Loro does not know an engine's quota, the reserve **never blocks**. This option overrides per-worker reserves.
 
-#### Permiso máximo del equipo
+#### Maximum team permission
 
-Limita lo que pueden hacer los ejecutores:
+Limits what workers can do:
 
-- **Solo lectura**: ningún ejecutor edita.
-- **Como el principal**: ningún ejecutor puede más que el principal.
-- **Cada ejecutor**: cada uno con su permiso.
+- **Read-only**: no worker edits.
+- **Same as lead**: no worker has more permission than the lead.
+- **Each worker**: each one with its own permission.
 
-Si el principal es de solo lectura pero dejas **Cada ejecutor**, la pantalla te avisa: «El principal es de solo lectura, pero sus ejecutores pueden editar». Elige **Como el principal** para impedirlo.
+If the lead is read-only but you leave **Each worker**, the screen warns you: "The lead is read-only, but its workers can edit." Choose **Same as lead** to prevent it.
 
-#### Rondas máximas por petición
+#### Maximum rounds per request
 
-De 1 a 6. Es cuántas veces puede volver el principal a delegar dentro de un mismo turno tuyo. Con más rondas, el principal puede corregir lo que sale mal, pero también gasta más.
+From 1 to 6. This is how many times the lead can delegate again within a single turn from you. With more rounds, the lead can fix what goes wrong, but it also spends more.
 
-#### Encargos a la vez
+#### Concurrent assignments
 
-Aparece solo si **Trabajar en paralelo** está activo. De 2 a 5. Son los encargos que pueden correr a la vez.
+Appears only if **Work in parallel** is enabled. From 2 to 5. This is how many assignments can run at the same time.
 
-#### Si un agente se queda sin cuota
+#### If an agent runs out of quota
 
-Dos opciones:
+Two options:
 
-- **Avisarme**: Loro te dice que el motor se ha quedado sin cuota y tú decides si cambias de agente.
-- **Usar motores de respaldo**: el siguiente agente continúa el encargo y revisa primero el estado real del proyecto. Puedes dejar los respaldos en **Automático** (los instalados con cuota, del más barato al más caro) o **Elegidos por mí**.
+- **Notify me**: Loro tells you that the engine has run out of quota and you decide whether to switch agents.
+- **Use backup engines**: the next agent continues the assignment and checks the actual state of the project first. You can leave backups on **Automatic** (installed engines with quota, from cheapest to most expensive) or **Chosen by me**.
 
-Con **Usar motores de respaldo**, el cambio de agente se hace solo. Con **Avisarme**, nunca se hace sin ti.
+With **Use backup engines**, switching agents happens automatically. With **Notify me**, it never happens without you.
 
-#### Topes de cuota
+#### Quota caps
 
-En **Avanzado** hay dos límites, en porcentaje de la cuota (0 = sin tope):
+In **Advanced** there are two limits, as a percentage of quota (0 = no cap):
 
-- **Tope por encargo (% de cuota)**: si un encargo gasta ese porcentaje de la ventana de su motor, Loro lo para. El principal recibe el fallo con su causa, y no se cambia de agente por eso.
-- **Tope por orquestación (% de cuota)**: cuando una conversación gasta esa parte de un motor, no se le dan más encargos a ese motor.
+- **Cap per assignment (% of quota)**: if an assignment spends that percentage of its engine's window, Loro stops it. The lead receives the failure with its cause, and the agent is not switched for this.
+- **Cap per orchestration (% of quota)**: when a conversation spends that share of an engine, no more assignments are given to that engine.
 
-Los dos vienen apagados.
+Both are turned off by default.
 
-#### Qué recibe cada agente
+#### What each agent receives
 
-En **Avanzado** también decides qué información recibe cada agente de la orquestación. Son tres ajustes:
+In **Advanced** you also decide what information each agent in the orchestration receives. There are three settings:
 
-- **Memorias y skills**: **Todas**, **Solo memorias**, **Solo títulos** o **Nada**. Son el conocimiento que Loro comparte entre todos los motores.
-- **Herramientas de Loro**: **Todas**, **Solo las que leen** o **Ninguna**. Son las herramientas `loro_*` que el agente puede llamar, por ejemplo para preguntar o dejar una nota en el tablón.
-- **Detalle del equipo**: **Detalle del equipo activado** o **desactivado**. Cuando está activado, el principal lee las aptitudes y notas de cada ejecutor al repartir. Es lo que le permite elegir bien. Desactivado, reparte con menos información.
+- **Memories and skills**: **All**, **Memories only**, **Titles only**, or **None**. This is the knowledge Loro shares across all engines.
+- **Loro tools**: **All**, **Read-only**, or **None**. These are the `loro_*` tools the agent can call, for example to ask a question or leave a note on the board.
+- **Team details**: **Team details enabled** or **disabled**. When enabled, the lead reads each worker's skills and notes when delegating. That is what lets it choose well. When disabled, it delegates with less information.
 
-Estos ajustes se pueden fijar por perfil o por conversación, como el resto de la configuración de Loro.
+These settings can be set per profile or per conversation, just like the rest of Loro's configuration.
 
 ---
 
-### 3.7 Cómo delega el principal y qué ves tú
+### 3.7 How the Lead Delegates and What You See
 
-Cuando el principal decide delegar, no lo hace por arte de magia: escribe encargos concretos, y Loro los valida contra el perfil antes de lanzar nada. Solo entonces empieza el trabajo de un ejecutor. Lo que ves depende de si el encargo es normal, en paralelo o en segundo plano.
+When the lead decides to delegate, it does not do it by magic: it writes concrete assignments, and Loro validates them against the profile before launching anything. Only then does a worker's job begin. What you see depends on whether the assignment is regular, parallel, or in the background.
 
-#### Las tarjetas de encargo
+#### Assignment cards
 
-Cada encargo aparece como una **tarjeta** con:
+Each assignment appears as a **card** with:
 
-- El **ejecutor** que lo hace, con su motor y su modelo.
-- El **área** y la **dificultad** (baja, media o alta).
-- Si el encargo **escribe** en el proyecto o solo lee.
-- Su **ámbito**: los archivos que el encargo puede tocar.
-- El **motivo** de la elección. Si el principal pidió un ejecutor concreto y Loro cambió por otro, el motivo lo dice.
-- El **estado**.
+- The **worker** doing it, with its engine and model.
+- The **area** and **difficulty** (low, medium, or high).
+- Whether the assignment **writes** to the project or is read-only.
+- Its **scope**: the files the assignment is allowed to touch.
+- The **reason** for the choice. If the lead asked for a specific worker and Loro switched to another, the reason says so.
+- The **status**.
 
-Pulsa la tarjeta para ver el **encargo completo** («Encargo completo»), con su instrucción, su comprobación y sus restricciones.
+Click the card to see the **full assignment** ("Full assignment"), with its instruction, check, and restrictions.
 
-#### Los estados
+#### The statuses
 
-Estos son los textos que ves, en orden aproximado de vida de un encargo:
+These are the labels you see, in approximate order of an assignment's lifecycle:
 
-| Estado (lo que ves) | Qué significa |
+| Status (what you see) | What it means |
 |---|---|
-| **Planificados** | El plan lo tiene, pero aún no ha arrancado (con «Mostrar el plan»). |
-| **En cola** | Espera a que la carpeta del proyecto quede libre. |
-| **Encargo no iniciado** | Otro encargo del que depende terminó mal, así que este no arranca. |
-| **En marcha** | El ejecutor está trabajando. |
-| **Esperando tu respuesta** | El ejecutor te ha hecho una pregunta. |
-| **Esperando tu permiso** | El ejecutor pide permiso para una acción. |
-| **Esperando cuota** | El motor no tiene cuota ahora mismo. |
-| **Hecho** | Terminó y el informe dice que está hecho. |
-| **Hecho con problemas** / **Con problemas** | Terminó, pero la comprobación no pasó o el informe lo indica. |
-| **Sin terminar** | El ejecutor no pudo completar el encargo. |
-| **Falló** | Hubo un error que no se pudo recuperar. |
-| **Detenido** / **Detenido por ti** | Lo paraste tú (ver 3.12). |
+| **Planned** | The plan includes it, but it has not started yet (with "Show plan"). |
+| **Queued** | Waiting for the project folder to become free. |
+| **Assignment not started** | Another assignment it depends on finished badly, so this one does not start. |
+| **Running** | The worker is working. |
+| **Waiting for your answer** | The worker has asked you a question. |
+| **Waiting for your permission** | The worker is requesting permission for an action. |
+| **Waiting for quota** | The engine has no quota right now. |
+| **Done** | Finished and the report says it is done. |
+| **Done with issues** / **With issues** | Finished, but the check did not pass or the report says so. |
+| **Unfinished** | The worker could not complete the assignment. |
+| **Failed** | An unrecoverable error occurred. |
+| **Stopped** / **Stopped by you** | You stopped it (see 3.12). |
 
-La lista anterior son los textos que ves en la web. En Android se usan los mismos estados, con textos parecidos (por confirmar la lista completa de Android).
+The list above shows the labels you see on the web. Android uses the same statuses, with similar labels (full Android list to be confirmed).
 
-#### El informe
+#### The report
 
-Al terminar, el ejecutor escribe un **informe** con estas partes:
+When finished, the worker writes a **report** with these sections:
 
-- **Cambios**: qué cambió y dónde.
-- **Comandos**: los comandos que ejecutó y su resultado.
-- **Pendiente**: lo que no hizo.
-- **Riesgos**: lo que puede fallar.
-- **Estado**: hecho, hecho con problemas o sin terminar.
+- **Changes**: what changed and where.
+- **Commands**: the commands it ran and their output.
+- **Pending**: what it did not do.
+- **Risks**: what might fail.
+- **Status**: done, done with issues, or unfinished.
 
-El principal lee el informe, y tú lo puedes leer entero en la vista del encargo («Informe completo»). Si el informe es muy largo, lo que ve el principal se recorta, pero el texto completo queda guardado.
+The lead reads the report, and you can read all of it in the assignment view ("Full report"). If the report is very long, what the lead sees is truncated, but the full text is saved.
 
-Loro también ve los **archivos que cambió** el ejecutor, y revisa si caen fuera del ámbito que el encargo declaraba. Si un archivo está fuera del ámbito, aparece el aviso **Archivos fuera del ámbito**.
+Loro also sees the **files the worker changed**, and checks whether they fall outside the scope the assignment declared. If a file is out of scope, the **Files out of scope** warning appears.
 
-#### La comprobación
+#### The check
 
-Un encargo puede llevar una **comprobación**: el comando que hay que correr para verificar el trabajo. Por ejemplo, `npm test`.
+An assignment can include a **check**: the command that should be run to verify the work. For example, `npm test`.
 
-Hay dos cosas que conviene saber:
+There are two things worth knowing:
 
-1. **El ejecutor debe pegar la salida real** del comando en su informe. Si no lo hace, su estado baja a «Hecho con problemas».
-2. **Loro vuelve a ejecutar la comprobación por su cuenta** tras el informe. Solo acepta `test`, `lint` o `build`, con el comando que Loro detecta en tu proyecto. No ejecuta un texto libre. Si la comprobación no encaja, Loro lo dice con «No se ejecutó».
+1. **The worker must paste the real output** of the command into its report. If it does not, its status drops to "Done with issues".
+2. **Loro re-runs the check on its own** after the report. It only accepts `test`, `lint`, or `build`, using the command Loro detects in your project. It does not execute arbitrary text. If the check does not match, Loro tells you with "Not executed".
 
-El resultado aparece en la tarjeta como **Comprobación**, o como **Sin comprobar** si no se pidió. Confía en la comprobación de Loro más que en el texto del informe.
+The result appears on the card as **Check**, or as **Unchecked** if none was requested. Trust Loro's check more than the report's text.
 
-#### Tandas
+#### Runs
 
-Una **tanda** es todo lo que provoca un mensaje tuyo: el turno del principal, sus encargos y sus informes. Están en el botón **Tandas** de la barra (con el número entre paréntesis: «Tandas (3)»). En la web, la lista abre con **la tanda más reciente arriba**.
+A **run** is everything triggered by one message from you: the lead's turn, its assignments, and their reports. They are in the **Runs** button on the bar (with the count in parentheses: "Runs (3)"). On the web, the list opens with **the most recent run at the top**.
 
-Cada tanda muestra:
+Each run shows:
 
-- Su duración.
-- Cuántos agentes trabajaron a la vez.
-- Los tokens y la cuota que gastó.
-- Cómo quedaron sus cambios: **solos** (Loro los aplicó al proyecto) o **a mano** (quedaron en un parche que hay que aplicar tú).
+- Its duration.
+- How many agents worked at the same time.
+- The tokens and quota it spent.
+- How its changes landed: **automatically** (Loro applied them to the project) or **manually** (they stayed in a patch you need to apply).
 
-Es la forma más rápida de ver si el equipo compensó, comparado con un chat normal.
+It is the fastest way to see whether the team paid off compared to a regular chat.
 
-#### Qué ves en Android
+#### What you see on Android
 
-En Android la vista es parecida, pero más compacta:
+On Android the view is similar, but more compact:
 
-- La barra del orquestador muestra una **línea de estado** y, debajo, los **encargos en segundo plano** («Ejecutores en segundo plano») con su tiempo.
-- Un encargo que espera tu permiso aparece como **Esperando tu permiso**, con el botón de respuesta.
-- Un encargo en marcha tiene **Ver encargo** y **Detener** (ver 3.12).
-- En la caja de escritura, la píldora del modelo muestra solo el motor y el modelo del **principal**, para que no se corten. Tocarla abre la **cuota** del equipo (ver 3.13).
+- The orchestrator bar shows a **status line** and, below it, the **background assignments** ("Background workers") with their elapsed time.
+- An assignment waiting for your permission appears as **Waiting for your permission**, with the reply button.
+- A running assignment has **View assignment** and **Stop** (see 3.12).
+- In the composer box, the model pill shows only the **lead's** engine and model so they do not get cut off. Tapping it opens the team's **quota** (see 3.13).
 
-<img src="screenshots/guia/orquestador-movil.png" width="260" alt="El orquestador en Android: encargos y botones de la barra">
-
----
-
-### 3.8 Copias de trabajo y parches pendientes
-
-Cuando dos o más encargos corren a la vez, no pueden tocar el mismo sitio del proyecto a la vez. Por eso cada encargo en paralelo trabaja en su **copia de trabajo**: una carpeta aparte, creada con Git, que parte del estado actual de tu proyecto (lo confirmado y también lo que aún no has confirmado).
-
-#### Cómo se crea una copia
-
-- La copia se crea desde tu proyecto en ese momento. Si tienes cambios sin confirmar, la copia los incluye.
-- Los archivos que la copia necesita para compilar (por ejemplo `.env` o `node_modules`) se copian si el proyecto los declara en su archivo `.worktreeinclude`. Si no están declarados, la copia puede no compilar al principio. Es un detalle que conviene revisar en proyectos con archivos ignorados.
-- Si la rama del proyecto está abierta en otra carpeta, la copia **no puede confirmar** en esa rama. En ese caso deja los cambios sin confirmar, y el informe lo dice.
-
-#### Cómo se unen los cambios
-
-Al terminar, Loro une cada copia al proyecto, **una cada vez**:
-
-1. Lo que cae dentro del **ámbito** del encargo entra si se aplica limpio.
-2. Lo que cae **fuera** del ámbito entra solo si no choca con otro encargo que sigue en marcha ni con cambios tuyos sin confirmar.
-3. Los commits del ejecutor llegan a la rama si no hay choques. Si los hay, sus cambios llegan como cambios sin confirmar, y el informe explica por qué.
-4. Si un archivo choca, Loro intenta una **fusión a tres bandas** de ese archivo. Lo que sigue chocando **no se fuerza**.
-5. Si un encargo falló o lo paraste, **no se aplica nada**: todo queda guardado como parche.
-
-Loro **nunca sube** nada al remoto (no hace `push`).
-
-#### El ámbito
-
-Cada encargo declara los **archivos o carpetas** que puede tocar: su **ámbito**. Sirve para tres cosas:
-
-- Dos encargos solo corren a la vez si sus ámbitos **no se solapan**. Si se solapan (por ejemplo, `web` y `web/static`), el segundo espera o se hace en serie. El aviso lo verás en la tarjeta.
-- Si un encargo cambia archivos fuera de su ámbito, aparece el aviso **Archivos fuera del ámbito**.
-- Un encargo **sin ámbito** no corre a la vez que otro que sí lo declara.
-
-Los ámbitos amplios que abarcan carpetas enteras también generan un aviso, porque son fáciles de solapar sin querer.
-
-#### Parches pendientes
-
-Un **parche pendiente** son cambios de un encargo que **no entraron** en el proyecto. Se guardan en un archivo, en la carpeta de la orquestación, y el proyecto **no los tiene** hasta que alguien los aplique.
-
-Cuando pasa, el informe del encargo dice:
-
-- Qué archivos entraron.
-- Qué archivos quedaron en el parche.
-- La orden exacta para aplicarlo a mano, si hace falta.
-
-En la web, el encargo muestra **Cambios guardados en un parche** («Changes kept in a patch.») y la ruta del parche (**Parche guardado en {}**). Los botones que tienes son **Aplicar** y **Descartar**. Aplicar mete el parche en el proyecto; Descartar lo borra. En Android, lo mismo aparece como **Cambios esperando tu aprobación**, con **Aprobar** o **Descartar cambios**.
-
-Cuando el parche solo contiene **conflictos** (y nada más falta), el encargo cuenta como terminado, pero sus cambios en conflicto esperan en el parche. Ese estado sí desbloquea a los encargos que dependen de él, pero el parche sigue sin aplicar hasta que lo apliques tú. (Por confirmar el texto exacto de este estado en pantalla.)
-
-Los conflictos no se resuelven solos. Quedan guardados en una carpeta con tres versiones de cada archivo: la base, la del ejecutor y la actual del proyecto. Puedes resolverlos a mano o volver a encargar la tarea.
-
-> Trampa: un parche pendiente no está aplicado. El resto del proyecto no tiene ese cambio, aunque la tarea salga como terminada. Antes de dar algo por hecho, mira si hay parches pendientes en la tanda.
-
-#### Diff recortado
-
-Cuando el cambio es muy grande, la vista del diff se recorta. El diff completo sigue en la copia de trabajo hasta que lo abras o elijas qué hacer. Puedes **Ver diferencia** y **Ver a pantalla completa**.
+<img src="screenshots/guia/orquestador-movil.png" width="260" alt="The orchestrator on Android: assignments and bar buttons">
 
 ---
 
-### 3.9 Preguntas y permisos
+### 3.8 Working Copies and Pending Patches
 
-Durante un encargo puede aparecer algo que necesita una decisión tuya. Hay tres tipos.
+When two or more assignments run at the same time, they cannot touch the same spot in the project at once. That is why each parallel assignment works in its **working copy**: a separate folder, created with Git, starting from your project's current state (both committed and uncommitted changes).
 
-#### Preguntas del equipo
+#### How a copy is created
 
-Un ejecutor **no te pregunta directamente** salvo en casos muy concretos. Primero consulta al principal, que es quien puede decidir la mayoría de las cosas. Si el principal tampoco puede decidir (por ejemplo, porque la decisión es irreversible, o cambia de producto), crea una **tarjeta para ti**.
+- The copy is created from your project at that moment. If you have uncommitted changes, the copy includes them.
+- Files the copy needs to build (for example `.env` or `node_modules`) are copied if the project declares them in its `.worktreeinclude` file. If they are not declared, the copy may fail to build at first. That is worth checking in projects with ignored files.
+- If the project's branch is open in another folder, the copy **cannot commit** to that branch. In that case it leaves the changes uncommitted, and the report says so.
 
-La tarjeta aparece en la conversación con el texto **Pregunta para ti** o **El equipo te pregunta**, y en la barra aparece **Esperando tu respuesta**. Tienes estas opciones:
+#### How changes are merged
 
-- **Responder**: eliges una de las opciones que propuso el ejecutor (hasta cuatro).
-- **Escribir mi respuesta**: escribes la tuya.
-- **Ignorar**: descartas la pregunta. La parte afectada queda sin hacer y el informe lo dice.
+When finished, Loro merges each copy into the project, **one at a time**:
 
-Si no contestas, el ejecutor espera hasta **diez minutos**. Pasado ese tiempo, esa parte queda sin hacer, y el ejecutor decide lo que pueda con la opción más prudente. Lo registra como decisión para revisar (ver «Decisiones sin respuesta», más abajo).
+1. Whatever falls inside the assignment's **scope** goes in if it applies cleanly.
+2. Whatever falls **outside** the scope goes in only if it does not conflict with another assignment still running or with your uncommitted changes.
+3. The worker's commits land on the branch if there are no conflicts. If there are, its changes land as uncommitted changes, and the report explains why.
+4. If a file conflicts, Loro tries a **three-way merge** on that file. Anything still conflicting is **not forced**.
+5. If an assignment failed or you stopped it, **nothing is applied**: everything is kept as a patch.
 
-Mientras tanto, el ejecutor sigue con otras partes del encargo, así que no todo se para.
+Loro **never pushes** anything to the remote (no `push`).
 
-#### Permisos de los ejecutores
+#### Scope
 
-Si el ejecutor quiere hacer algo que requiere permiso (por ejemplo, ejecutar un comando que no está pre-aprobado), la petición **llega a ti**, no al principal. Aparece como tarjeta con **Esperando tu permiso**, y puedes **Aprobar** o **Rechazar**.
+Each assignment declares the **files or folders** it is allowed to touch: its **scope**. It serves three purposes:
 
-- Si nadie contesta en **tres minutos**, Loro **deniega** la petición. El ejecutor recibe el motivo y sigue sin esa acción, en lugar de quedarse colgado.
-- Algunas acciones piden un diálogo **Confirmar acción** antes de seguir (por confirmar cuáles son).
-- Con la voz, aprobar un permiso exige una palabra explícita. Un «sí» suelto no basta.
+- Two assignments only run at the same time if their scopes **do not overlap**. If they overlap (for example, `web` and `web/static`), the second waits or runs serially. You will see the notice on the card.
+- If an assignment changes files outside its scope, the **Files out of scope** warning appears.
+- An assignment **without a scope** does not run at the same time as another one that does declare a scope.
 
-Un permiso del **principal** en segundo plano funciona distinto: si nadie lo contesta en tres minutos, el trabajo se cancela y queda en **Esperando tu permiso** para que lo retomes.
+Broad scopes covering entire folders also trigger a warning, because they are easy to overlap accidentally.
 
-#### El tablón del equipo
+#### Pending patches
 
-Los ejecutores pueden dejarse **notas** entre ellos, por ejemplo «cambié esta firma, no toques ese archivo». Es el **tablón del equipo**. Lo ves como **Notas del tablón** y, en la web, en la pestaña **Equipo** del panel derecho (la **Conversación del equipo**). Tú no contestas al tablón: solo lo lees.
+A **pending patch** is changes from an assignment that **did not make it** into the project. They are saved in a file inside the orchestration folder, and the project **does not have them** until someone applies them.
 
-#### Decisiones sin respuesta
+When that happens, the assignment report says:
 
-Cuando un ejecutor decide algo sin que nadie le conteste, deja constancia de la decisión. Esa decisión aparece como **Pendiente de revisar** hasta que el principal la revisa contra el código y la cierra (entonces pasa a **Decisión revisada**). Es normal que un informe empiece con una lista de decisiones que el principal debe revisar.
+- Which files went in.
+- Which files stayed in the patch.
+- The exact command to apply it manually, if needed.
 
----
+On the web, the assignment shows **Changes kept in a patch.** and the patch path (**Patch saved at {}**). The buttons you have are **Apply** and **Discard**. Apply puts the patch into the project; Discard deletes it. On Android, the same thing appears as **Changes waiting for your approval**, with **Approve** or **Discard changes**.
 
-### 3.10 Planes
+When the patch only contains **conflicts** (and nothing else is missing), the assignment counts as finished, but its conflicting changes wait in the patch. That status does unblock assignments that depend on it, but the patch remains unapplied until you apply it. (Exact text of this status on screen to be confirmed.)
 
-Si activas **Mostrar el plan antes de delegar**, el principal no ejecuta nada en cuanto recibe tu petición. Primero lee el proyecto, sin cambiar nada, y te enseña un **plan**.
+Conflicts are not resolved automatically. They are saved in a folder with three versions of each file: the base, the worker's, and the current project version. You can resolve them by hand or assign the task again.
 
-El plan muestra, para cada encargo:
+> Pitfall: a pending patch is not applied. The rest of the project does not have that change, even though the task shows as finished. Before assuming something is done, check whether there are pending patches in the run.
 
-- Qué hace y en qué **paso** va.
-- Qué ejecutor lo haría ahora, y su motor.
-- Si hay encargos que esperan a otros (`after`), que van en un paso posterior.
-- Las **rondas** estimadas.
+#### Truncated diff
 
-Los encargos de un mismo paso van a la vez si pueden (ámbitos que no se solapan y paralelo activado). Los del paso siguiente arrancan cuando termina el anterior.
-
-#### Responder al plan
-
-- **Adelante**: aprueba el plan tal cual. El principal lo ejecuta sin añadir ni quitar encargos.
-- **Cambiar el plan**: escribes un mensaje normal, con los cambios. El principal rehace el plan y te lo vuelve a enseñar.
-- **Cancelar**: anula el plan. No se ejecuta nada.
-
-Un plan aprobado dos veces se ejecuta **una sola vez**. Los estados que ves son **Plan aprobado**, **Plan cambiado** y **Plan cancelado**.
-
-El plan cuesta un turno más del principal, así que úsalo cuando la tarea tenga muchas partes o cuando quieras ver el reparto antes de que se gaste cuota.
+When a change is very large, the diff view is truncated. The full diff remains in the working copy until you open it or choose what to do. You can **View diff** and **View full screen**.
 
 ---
 
-### 3.11 Modos rápidos: Segunda opinión, Comité y Varias versiones
+### 3.9 Questions and Permissions
 
-Estos tres modos están en la barra del orquestador como botones con icono. No necesitas escribir una petición especial: pulsas el botón, escribes la pregunta o la tarea, y Loro prepara el turno.
+During an assignment, something may come up that needs your decision. There are three types.
 
-En la web, los tres botones son **Segunda opinión**, **Comité** y **Varias versiones**. En Android están en la misma barra del orquestador, con los mismos nombres. (Por confirmar la forma exacta de cada uno en Android: si el botón abre un panel o un diálogo.)
+#### Team questions
 
-#### Segunda opinión
+A worker **does not ask you directly** except in very specific cases. It first checks with the lead, who can decide most things. If the lead cannot decide either (for example, because the decision is irreversible or changes product behavior), it creates a **card for you**.
 
-Un agente de **otro motor distinto** del principal responde a tu pregunta. Es de **solo lectura**: nadie edita nada.
+The card appears in the conversation with the text **Question for you** or **The team is asking you**, and the bar shows **Waiting for your answer**. You have these options:
 
-- Necesitas al menos un ejecutor de un motor distinto al del principal.
-- El principal delega **una sola vez**.
-- Úsalo cuando quieras que alguien revise un diseño, una decisión o una explicación antes de tocar el código.
+- **Answer**: choose one of the options the worker proposed (up to four).
+- **Write my answer**: type your own.
+- **Ignore**: dismiss the question. The affected part is left undone and the report says so.
 
-#### Comité
+If you do not reply, the worker waits up to **ten minutes**. After that time, that part is left undone, and the worker decides whatever it can with the safest option. It records this as a decision to review (see "Unanswered decisions" below).
 
-Dos ejecutores de **motores distintos** responden a la **misma pregunta**, cada uno sin ver la respuesta del otro. Luego el principal resume las dos opiniones.
+Meanwhile, the worker continues with other parts of the assignment, so not everything stops.
 
-- Necesitas ejecutores de al menos dos motores distintos.
-- También es de solo lectura.
-- Úsalo cuando quieras contrastar una decisión con dos criterios independientes.
+#### Worker permissions
 
-#### Varias versiones
+If the worker wants to do something that requires permission (for example, running a command that is not pre-approved), the request **comes to you**, not to the lead. It appears as a card with **Waiting for your permission**, and you can **Approve** or **Reject**.
 
-Varias versiones pide **la misma tarea** a dos o tres ejecutores de **motores distintos**. Cada uno la hace en su propia copia de trabajo, con su propia rama. Para elegir:
+- If nobody replies within **three minutes**, Loro **denies** the request. The worker receives the reason and continues without that action, instead of hanging.
+- Some actions bring up a **Confirm action** dialog before continuing (which ones to be confirmed).
+- By voice, approving a permission requires an explicit word. A bare "yes" is not enough.
 
-1. Pulsa **Varias versiones**. Eliges **Cuántas versiones** (2 o 3).
-2. Escribes la tarea que tiene que hacer cada versión. Ese texto es el que reciben todas.
-3. Antes de lanzar nada, ves **quién haría cada versión ahora** y cuánta cuota le queda a cada motor.
-4. Al terminar, un revisor de solo lectura compara los cambios y **recomienda** una. Si no recomienda ninguna, lo dice: «El revisor no recomendó ninguna. Decides tú.»
-5. Tú decides:
-   - **Comparar versiones** para mirarlas en paralelo.
-   - **Aplicar esta** para quedarte con una. Esa entra en el proyecto como un encargo normal, y las otras pasan a parches.
-   - **Descartar todas** para no quedarte con ninguna. Todas quedan como parches y se borran sus copias.
+A **lead** permission in the background works differently: if nobody answers within three minutes, the work is canceled and stays in **Waiting for your permission** for you to resume.
 
-Las versiones **nunca se fusionan solas**. Hasta que elijas, siguen pendientes, y la decisión queda registrada, así que si la aplicación se corta a mitad, no pierdes el trabajo.
+#### The team board
 
-> Trampa: «Varias versiones» no es un atajo para hacer una tarea más rápido. Gasta cuota de dos o tres motores. Úsalo cuando la elección entre enfoques importe más que el coste.
+Workers can leave **notes** for each other, for example "I changed this signature, don't touch that file". That is the **team board**. You see it as **Board notes** and, on the web, in the **Team** tab of the right panel (**Team conversation**). You do not reply to the board: you only read it.
+
+#### Unanswered decisions
+
+When a worker decides something without anyone answering it, it logs the decision. That decision appears as **Pending review** until the lead reviews it against the code and closes it (then it becomes **Decision reviewed**). It is normal for a report to start with a list of decisions the lead must review.
 
 ---
 
-### 3.12 Parar un encargo
+### 3.10 Plans
 
-Puedes parar **un solo encargo** sin parar el resto de la orquestación.
+If you enable **Show plan before delegating**, the lead does not run anything as soon as it receives your request. First it reads the project without changing anything, and shows you a **plan**.
 
-**En la web:** en la tarjeta del encargo, pulsa **Detener este encargo**. Se abre **¿Detener este encargo?** con un campo opcional **Motivo (opcional)**. Confirma con **Detener**.
+The plan shows, for each assignment:
 
-**En Android:** en la lista de encargos en marcha, pulsa **Detener** en el encargo. Aparece el mismo diálogo, **¿Detener este encargo?**.
+- What it does and which **step** it is in.
+- Which worker would do it right now, and its engine.
+- Whether any assignments wait on others (`after`), which go in a later step.
+- The estimated **rounds**.
 
-Qué pasa después:
+Assignments in the same step run at the same time if they can (non-overlapping scopes and parallel enabled). The next step starts when the previous one finishes.
 
-- El proceso del ejecutor se termina y el encargo queda como **Detenido por ti**.
-- El principal recibe tu motivo, para no volver a lanzar lo mismo sin más. Decide qué hacer a continuación.
-- Si el encargo era paralelo, sus cambios **no se aplican**: quedan en un parche para que los mires.
-- Parar **no cambia de agente**: no hay relevo, porque la parada fue decisión tuya y no un fallo del motor.
+#### Responding to the plan
 
-Hay un punto de no retorno. Cuando Loro ya empezó a **unir** los cambios de ese encargo al proyecto, ya no se puede parar. Si el encargo ya tiene informe o ya no está en marcha, la app te lo dice con **Este encargo ya había terminado.**
+- **Go ahead**: approves the plan as is. The lead runs it without adding or removing assignments.
+- **Change the plan**: write a regular message with the changes. The lead redoes the plan and shows it to you again.
+- **Cancel**: cancels the plan. Nothing is executed.
 
-Si la parada falla, verás **No se pudo detener el encargo. Inténtalo de nuevo.**
+A plan approved twice executes **only once**. The statuses you see are **Plan approved**, **Plan changed**, and **Plan canceled**.
 
-> Para parar **toda** la orquestación, no un encargo, usa el botón de parar de la caja de escritura mientras el principal trabaja. Si hay encargos en segundo plano, Loro te avisa de que también se detendrán (en Android: «También se detienen los otros N encargo(s) que trabajan en segundo plano»).
-
----
-
-### 3.13 Cuotas, relevos y la conversación larga
-
-#### Ver la cuota
-
-Cada agente de la orquestación tiene una cuota: qué porcentaje le queda en la ventana de uso que aplica su motor, y cuándo se renueva.
-
-**En la web:** toca la **píldora del modelo** en la barra de la conversación. Se abre el panel **Cuota** con el principal y cada ejecutor. Si dos participantes comparten la misma cuota, solo aparecen una vez. Un ⚠ junto al nombre indica que está **por debajo de su reserva**.
-
-**En Android:** toca la píldora del modelo en la caja de escritura. Se abre el diálogo de cuota con las mismas filas.
-
-Si Loro no tiene datos de cuota de un agente, lo dice (**Sin datos de cuota**). Con datos desconocidos, la reserva **nunca bloquea**: Loro no puede saber si queda cuota, así que no frena a nadie por eso.
-
-#### Qué pasa cuando un agente se queda sin cuota
-
-Depende de la opción **Si un agente se queda sin cuota** (ver 3.6):
-
-- **Avisarme**: Loro te avisa y no cambia el encargo de agente sin preguntarte. Tú decides si esperas, si lo lanzas con otro agente o si lo haces tú.
-- **Usar motores de respaldo**: Loro busca el siguiente ejecutor del equipo, o un motor de respaldo, y lanza el encargo otra vez. Si el fallo había tocado archivos, la nueva tarea recibe la instrucción de **revisar el estado real** del proyecto antes de repetir nada. Así no se duplica trabajo que ya estaba hecho.
-
-En los dos casos, el intento nuevo es un encargo que sigue al anterior. El número de intento sube cada vez que cambia de agente (por confirmar cómo se muestra ese número en la tarjeta).
-
-Un **tope de cuota** es distinto: si un encargo gasta más de lo que le has permitido, Loro lo para con el motivo **Parado por el presupuesto de cuota**. Eso **no** cambia de agente. El principal recibe el fallo y decide.
-
-#### Cuando se queda sin cuota el principal
-
-Si el principal se queda sin cuota o su sesión caduca en mitad de un turno, Loro intenta un **relevo**: otro motor de respaldo continúa la conversación. El nuevo principal recibe un resumen de lo que ha pasado, y la primera instrucción es **comprobar el estado real de la carpeta** antes de afirmar nada.
-
-Si no hay ningún motor de respaldo disponible, el turno se para con un aviso. Tú decides qué hacer.
-
-> Si cambias el principal del perfil a otro motor, la conversación seguiría con él, con un resumen. Loro te pide confirmación antes (**¿Cambiar el principal?**).
-
-#### Continuar con otro agente
-
-Si quieres pasar el trabajo de una conversación a otro motor **a mano**, usa **Continuar con otro agente**. Antes de enviar nada, Loro prepara un **paquete** con la conversación de origen, y lo muestra para que lo revises. Los datos sensibles (claves, tokens, rutas personales) salen **redactados**. Si el paquete tiene algo sensible sin redactar, Loro no arranca la orquestación y te pide una vista previa nueva.
-
-Tienes dos decisiones distintas: **Decido yo si continuar con otro agente** (lo que hace la opción de avisar) y **Usar motores de respaldo** (lo que hace el cambio automático).
-
-![Continuar con otro agente, con el resumen para revisar](screenshots/06-handoff.png)
-
-#### La conversación larga del principal
-
-Cada turno, el principal relee toda su conversación. Cuando se hace larga, cada turno cuesta más. Loro lo avisa con **Conversación larga** («El principal ya lleva X tokens y los relee en cada turno»). Tienes dos salidas:
-
-- **Compactar**: pide al motor que resuma su propia conversación. Solo funciona en los motores que lo soportan.
-- **Seguir en una conversación nueva**: empieza una conversación nueva del principal, con un resumen y la lista de encargos recientes.
-
-Ninguna de las dos se hace **con encargos en marcha** sin que lo sepas. Si los hay, Loro te pregunta **¿Compactar con encargos en marcha?** o **¿Conversación nueva con encargos en marcha?**, y explica que el informe de esos encargos llegará a la conversación ya compactada o nueva.
-
-Hay una opción para que Loro lo haga solo: **Compactar solo al acabar cada tanda**. Cuando el principal acaba un turno sin encargos en segundo plano y su conversación es larga, el siguiente turno empieza con resumen. Si lo dejas apagado, solo te avisa.
+The plan costs one extra turn of the lead, so use it when the task has many parts or when you want to see the breakdown before quota is spent.
 
 ---
 
-### 3.14 Cola de mensajes compartida (móvil y web)
+### 3.11 Quick Modes: Second opinion, Committee, and Multiple versions
 
-La cola de mensajes es **la misma** en la web y en Android. Si envías algo desde el móvil mientras la web tiene una orquestación en marcha, el mensaje entra en la misma cola y lo ves en las dos.
+These three modes are on the orchestrator bar as icon buttons. You do not need to write a special prompt: press the button, type the question or task, and Loro prepares the turn.
 
-#### Qué pasa al enviar
+On the web, the three buttons are **Second opinion**, **Committee**, and **Multiple versions**. On Android they are on the same orchestrator bar, with the same names. (Exact shape of each on Android to be confirmed: whether the button opens a panel or a dialog.)
 
-- Si la carpeta del proyecto está libre, el mensaje sale **al momento**.
-- Si está ocupada, el mensaje queda **En cola**: «En cola: saldrá cuando el proyecto quede libre.» Sale solo en cuanto quede libre.
-- Un mensaje para una orquestación que no existe **no se encola**: arranca una orquestación nueva con su primer turno.
+#### Second opinion
 
-#### Cuando hay una orquestación trabajando
+An agent from a **different engine** than the lead answers your question. It is **read-only**: nobody edits anything.
 
-Si mandas un mensaje mientras el orquestador trabaja, Loro te da opciones, porque el mensaje podría parar el trabajo:
+- You need at least one worker from a different engine than the lead.
+- The lead delegates **only once**.
+- Use it when you want someone to review a design, a decision, or an explanation before touching the code.
 
-- **Esperar** (el mensaje espera a que la carpeta quede libre).
-- **Seguir en una copia** (el mensaje se atiende en una copia aparte, al lado del trabajo en curso, sin parar nada. Dentro de esa copia, la respuesta solo puede leer; no cambia archivos del proyecto).
-- **Enviar ya** (para la orquestación y envía tu mensaje). Pide confirmación, porque para el trabajo en curso.
+#### Committee
 
-Los textos exactos de estos tres botones no están verificados en la app (por confirmar); las opciones sí.
+Two workers from **different engines** answer the **same question**, each without seeing the other's answer. Then the lead summarizes both opinions.
 
-Tras **Detener** o tras un error, lo que espera en esa carpeta espera a tu decisión. Si la cola se detuvo por **cuota**, se reanuda sola cuando vuelve a haber cuota.
+- You need workers from at least two different engines.
+- It is also read-only.
+- Use it when you want to contrast a decision with two independent judgments.
 
----
+#### Multiple versions
 
-### 3.15 Segundo plano, seguir y reenganchar
+Multiple versions asks two or three workers from **different engines** for the **same task**. Each one does it in its own working copy, on its own branch. To choose:
 
-#### Trabajo en segundo plano
+1. Press **Multiple versions**. Choose **How many versions** (2 or 3).
+2. Type the task each version has to do. All of them receive that same text.
+3. Before launching anything, you see **who would do each version right now** and how much quota each engine has left.
+4. When finished, a read-only reviewer compares the changes and **recommends** one. If it does not recommend any, it says: "The reviewer did not recommend any. You decide."
+5. You decide:
+   - **Compare versions** to view them side by side.
+   - **Apply this one** to keep one. That one goes into the project like a normal assignment, and the others become patches.
+   - **Discard all** to keep none of them. All of them become patches and their working copies are deleted.
 
-Activa **En segundo plano** para que el principal te responda **enseguida**. El principal entrega el trabajo, y tú puedes seguir escribiéndole cosas mientras los ejecutores terminan.
+Versions are **never merged automatically**. Until you choose, they stay pending, and the decision is recorded, so if the app disconnects halfway through, you do not lose the work.
 
-- Lo que está en curso aparece como **Trabajando en segundo plano** (web) o **Ejecutores en segundo plano** (Android), con el tiempo de cada uno.
-- Cuando todos terminan, el informe **vuelve solo** al principal, que lo resume en una respuesta nueva.
-- Si el proyecto está ocupado en ese momento, Loro reintenta durante **30 minutos**. Si el principal no arranca, lo intenta tres veces.
-- Si nada de eso funciona, el informe queda en **Te esperan** con el motivo. Pulsa **Entregar ahora** para intentarlo a mano. Cuando se entrega, aparece **Entregó**.
-
-Necesitas Git para el trabajo en segundo plano.
-
-> Trampa: si el servidor se reinicia, los encargos que **estaban en marcha no se reanudan**. Los informes ya terminados sí sobreviven y aparecen en **Te esperan**. Un encargo a medias hay que volver a pedirlo.
-
-#### Seguir una orquestación
-
-Puedes cerrar la app o bloquear el móvil. Los agentes **siguen trabajando en el ordenador** mientras tanto.
-
-Al volver:
-
-- **En la web**: si se cortó la conexión, verás **Se cortó la conexión. Abre la conversación para volver a engancharte.** Abre la conversación y la vista vuelve a mostrar lo que pasó, desde donde se quedó.
-- **En Android**: la app muestra **Reconectando…** y, si no se recupera sola, el botón **Reconectar**. Al reconectar se recupera el estado de la orquestación: el principal, los encargos y el informe.
-
-Si el trabajo ya terminó mientras no mirabas, lo verás en la conversación con su informe completo.
+> Pitfall: "Multiple versions" is not a shortcut to finish a task faster. It spends quota from two or three engines. Use it when choosing between approaches matters more than the cost.
 
 ---
 
-### 3.16 Costes, informes y exportar
+### 3.12 Stopping an Assignment
 
-#### Costes
+You can stop **a single assignment** without stopping the rest of the orchestration.
 
-Cada tanda y cada orquestación tienen un **coste**: tokens (lo que se procesó) y cuota (cuánto de la ventana de cada motor consumió). Lo verás en:
+**On the web:** on the assignment card, press **Stop this assignment**. **Stop this assignment?** opens with an optional **Reason (optional)** field. Confirm with **Stop**.
 
-- El panel de **Tandas**, con tokens y cuota por tanda (ver 3.7).
-- La vista de la orquestación, con el **Coste**: total, por principal, por ejecutor y por encargo.
-- Las **consultas al equipo** del principal aparte, y la **revisión final** aparte de los encargos.
+**On Android:** in the list of running assignments, press **Stop** on the assignment. The same dialog appears, **Stop this assignment?**.
 
-La cuota es **aproximada**. Se mide como la caída de porcentaje entre dos lecturas de la misma ventana. Si las lecturas no son comparables (por ejemplo, la cuota era desconocida), esa parte no cuenta.
+What happens next:
 
-Las orquestaciones antiguas no tienen todos los datos de cuota. En ese caso verás tokens, pero no siempre cuota.
+- The worker's process is terminated and the assignment is marked **Stopped by you**.
+- The lead receives your reason, so it does not just launch the same thing again. It decides what to do next.
+- If the assignment was parallel, its changes are **not applied**: they remain in a patch for you to inspect.
+- Stopping **does not switch agents**: there is no handoff, because stopping was your decision and not an engine failure.
 
-#### Línea de tiempo y diagrama
+There is a point of no return. Once Loro has already started **merging** that assignment's changes into the project, it can no longer be stopped. If the assignment already has a report or is no longer running, the app tells you with **This assignment had already finished.**
 
-La vista de la orquestación incluye una **Línea de tiempo** (cada evento en orden) y un **Diagrama** de ejecución, con una fila por evento y los encargos numerados en orden de delegación (#1, #2…). Si un encargo espera a otro, el diagrama lo dice («espera a #2»).
+If stopping fails, you will see **Could not stop the assignment. Try again.**
 
-#### Exportar
-
-**En la web:**
-
-- **Exportar informe**: genera un informe HTML que puedes **imprimir a PDF** desde el navegador. Incluye el coste, la línea de tiempo, las decisiones sin respuesta y el diagrama, con el texto completo de cada encargo y de cada informe.
-- **Descargar diagrama (SVG)**: solo el diagrama, como imagen.
-
-**En Android:** la vista en directo permite exportar el informe en los mismos dos formatos (HTML y SVG). (Por confirmar el texto exacto del botón de exportar en la app.)
-
-Antes de exportar, Loro oculta los secretos, el token de la API y la carpeta personal en todos los textos.
-
-> No confundas este informe con **Exportar .md**, que exporta una conversación normal a Markdown.
+> To stop the **entire** orchestration, not just one assignment, use the stop button in the composer box while the lead is working. If there are background assignments, Loro warns you that they will also be stopped (on Android: "The other N assignment(s) running in the background will also be stopped").
 
 ---
 
-### 3.17 Tres ejemplos paso a paso
+### 3.13 Quotas, Handoffs, and Long Conversations
 
-#### Ejemplo 1: una tarea con tres partes independientes (En Android)
+#### Viewing quota
 
-Quieres añadir tres cosas que no se tocan entre sí: una pantalla de ajustes, la documentación de un endpoint y las pruebas de otro módulo.
+Every agent in the orchestration has a quota: what percentage remains in the usage window its engine applies, and when it resets.
 
-1. **Prepara el equipo.** Abre **Configurar orquestador** y pulsa **Empezar con una plantilla** → **Mezcla de motores**. Activa **Trabajar en paralelo**. El campo **Encargos a la vez** queda en 2; súbelo a 3 para que las tres partes vayan a la vez.
-2. **Revisa el equipo.** En **Equipo**, comprueba que hay ejecutores de al menos dos motores y que el predeterminado es el que quieres. Pulsa **Guardar**.
-3. **Empieza la conversación.** Elige **Orquestador** en el selector de modelo y modo. Escribe la petición en tres partes, una por línea, y envíala.
-4. **Sigue el progreso.** El principal reparte tres encargos. En la barra aparecen los tres como **En marcha**, cada uno con su ejecutor. Pulsa **Ver encargo** para ver lo que hace.
-5. **Revisa los informes.** Cuando terminan, el principal te responde con un resumen. Cada encargo tiene su **Estado** y su **Comprobación**. Si alguno dice **Con problemas**, léelo antes de dar nada por hecho.
-6. **Mira los parches.** Si una tarjeta dice **Cambios guardados en un parche**, esos cambios no están en el proyecto. Pulsa **Aprobar** o **Descartar cambios** según corresponda.
-7. **Comprueba en el proyecto.** Compila y prueba tú, o pide la comprobación. Mira la **Tanda** para ver cuánto ha costado.
+**On the web:** click the **model pill** in the conversation bar. The **Quota** panel opens with the lead and each worker. If two participants share the same quota, they only appear once. A ⚠ next to the name indicates that it is **below its reserve**.
 
-#### Ejemplo 2: una segunda opinión antes de tocar nada (En la web)
+**On Android:** tap the model pill in the composer box. The quota dialog opens with the same rows.
 
-Dudas entre guardar una caché en el servidor o en el cliente, y quieres una opinión antes de cambiar código.
+If Loro has no quota data for an agent, it says so (**No quota data**). With unknown data, the reserve **never blocks**: Loro cannot know whether quota remains, so it does not hold anyone back for that reason.
 
-1. Abre la conversación de orquestación.
-2. Pulsa **Segunda opinión** en la barra del orquestador.
-3. Escribe la pregunta: «¿Conviene guardar esta caché en el servidor o en el cliente, con estos requisitos?». Envía.
-4. Un ejecutor de **otro motor** distinto al del principal responde. Es de **solo lectura**: no toca archivos.
-5. El principal te resume la respuesta. Si la opinión te convence, escribe la petición de cambio en la misma conversación o en un chat normal.
+#### What happens when an agent runs out of quota
 
-Nada del proyecto cambia en este flujo. Si al final pides el cambio, ese sí es un encargo nuevo.
+It depends on the **If an agent runs out of quota** option (see 3.6):
 
-#### Ejemplo 3: un motor se queda sin cuota a mitad de un encargo (En la web)
+- **Notify me**: Loro notifies you and does not move the assignment to another agent without asking. You decide whether to wait, run it with another agent, or do it yourself.
+- **Use backup engines**: Loro looks for the next worker on the team, or a backup engine, and launches the assignment again. If the failed attempt had touched files, the new task receives instructions to **check the actual state** of the project before repeating anything. That way already-completed work is not duplicated.
 
-Pediste un refactor grande. A mitad, el ejecutor de Codex CLI se queda sin cuota.
+In both cases, the new attempt is an assignment that follows the previous one. The attempt number increases each time it switches agents (how that number is shown on the card to be confirmed).
 
-1. **Antes**, en **Ajustes del orquestador** → **Avanzado**, dejaste **Si un agente se queda sin cuota** en **Usar motores de respaldo**, con **Automático**.
-2. **Lo que ves**: la tarjeta del encargo pasa a **Esperando cuota** y después aparece un intento nuevo. Loro lo lanza con otro ejecutor o motor de respaldo, y le dice que **revise el estado real** antes de repetir cambios.
-3. **Qué compruebas**: lee el informe del intento nuevo. Mira en **Archivos** qué cambió y si hay un **parche pendiente**.
-4. **Si prefieres decidir tú** (opción **Avisarme**): cuando Loro te avisa, puedes esperar a que vuelva la cuota, o usar **Continuar con otro agente**. Revisa el paquete que te enseña (con los secretos redactados) y confirma.
+A **quota cap** is different: if an assignment spends more than you allowed, Loro stops it with the reason **Stopped by quota budget**. That does **not** switch agents. The lead receives the failure and decides.
+
+#### When the lead runs out of quota
+
+If the lead runs out of quota or its session expires in the middle of a turn, Loro attempts a **handoff**: another backup engine continues the conversation. The new lead receives a summary of what happened, and its first instruction is to **check the actual state of the folder** before claiming anything.
+
+If no backup engine is available, the turn stops with a notice. You decide what to do.
+
+> If you change the profile's lead to another engine, the conversation would continue with it using a summary. Loro asks for confirmation first (**Switch the lead?**).
+
+#### Continue with another agent
+
+If you want to hand a conversation's work over to another engine **manually**, use **Continue with another agent**. Before sending anything, Loro prepares a **package** from the source conversation and shows it to you to review. Sensitive data (keys, tokens, personal paths) appears **redacted**. If the package contains unredacted sensitive data, Loro does not start the orchestration and asks you for a fresh preview.
+
+You have two distinct choices: **I decide whether to continue with another agent** (what the notify option does) and **Use backup engines** (what automatic switching does).
+
+![Continue with another agent, with the summary to review](screenshots/06-handoff.png)
+
+#### The lead's long conversation
+
+Every turn, the lead rereads its entire conversation. As it gets long, each turn costs more. Loro warns you with **Long conversation** ("The lead is already at X tokens and rereads them on every turn"). You have two ways out:
+
+- **Compact**: asks the engine to summarize its own conversation. Only works on engines that support it.
+- **Continue in a new conversation**: starts a new lead conversation with a summary and the list of recent assignments.
+
+Neither runs **while assignments are in progress** without you knowing. If there are any, Loro asks **Compact with assignments running?** or **New conversation with assignments running?**, and explains that the reports from those assignments will arrive in the compacted or new conversation.
+
+There is an option for Loro to do this automatically: **Auto-compact after each run**. When the lead finishes a turn with no background assignments and its conversation is long, the next turn starts with a summary. If you leave it off, it only warns you.
 
 ---
 
-### 3.18 Lo que el orquestador no hace
+### 3.14 Shared Message Queue (Mobile and Web)
 
-- **No sube nada al remoto.** No hace `push`; los cambios quedan en tu copia del proyecto.
-- **No aplica parches solo.** Un parche pendiente espera a que lo apliques tú.
-- **No reanuda encargos tras un reinicio.** Los que estaban en marcha hay que volver a pedirlos.
-- **No ejecuta comprobaciones libres.** Solo `test`, `lint` o `build`, con el comando que Loro detecta en tu proyecto.
-- **No congela el perfil.** Un cambio en la configuración vale desde el siguiente turno.
-- **No decide por ti lo sensible.** **Instalar y desplegar** y **Publicar cambios** siempre necesitan tu confirmación, también en modo **Libre**.
-- **No cuenta la cuota con exactitud.** El coste y la cuota son aproximados.
+The message queue is **the same** on the web and on Android. If you send something from your phone while the web has an orchestration running, the message enters the same queue and you see it on both.
+
+#### What happens when you send
+
+- If the project folder is free, the message goes out **immediately**.
+- If it is busy, the message stays **Queued**: "Queued: it will be sent when the project is free." It sends automatically as soon as it is free.
+- A message to an orchestration that does not exist **is not queued**: it starts a new orchestration with its first turn.
+
+#### When an orchestration is working
+
+If you send a message while the orchestrator is working, Loro gives you options, because the message could stop the work:
+
+- **Wait** (the message waits until the folder is free).
+- **Continue in a copy** (the message is handled in a separate copy alongside the work in progress, without stopping anything. Inside that copy, the reply can only read; it does not modify project files).
+- **Send now** (stops the orchestration and sends your message). It asks for confirmation because it stops the work in progress.
+
+The exact labels for these three buttons are not verified in the app (to be confirmed); the options themselves are.
+
+After **Stop** or after an error, anything waiting on that folder waits for your decision. If the queue stopped because of **quota**, it resumes automatically when quota is available again.
+
+---
+
+### 3.15 Background, Following, and Reconnecting
+
+#### Background work
+
+Enable **In background** so the lead replies to you **right away**. The lead hands off the work, and you can keep writing to it while the workers finish.
+
+- Work in progress appears as **Working in background** (web) or **Background workers** (Android), with each one's elapsed time.
+- When all of them finish, the report **comes back automatically** to the lead, which summarizes it in a new reply.
+- If the project is busy at that moment, Loro retries for **30 minutes**. If the lead does not start, it tries three times.
+- If none of that works, the report stays in **Waiting for you** with the reason. Press **Deliver now** to try manually. Once delivered, **Delivered** appears.
+
+You need Git for background work.
+
+> Pitfall: if the server restarts, assignments that **were in progress are not resumed**. Already-finished reports do survive and appear in **Waiting for you**. A half-finished assignment has to be requested again.
+
+#### Following an orchestration
+
+You can close the app or lock your phone. The agents **keep working on your computer** in the meantime.
+
+When you come back:
+
+- **On the web**: if the connection dropped, you will see **Connection lost. Open the conversation to reconnect.** Open the conversation and the view shows what happened, starting from where it left off.
+- **On Android**: the app shows **Reconnecting…** and, if it does not recover on its own, the **Reconnect** button. Reconnecting restores the orchestration's state: the lead, the assignments, and the report.
+
+If the work already finished while you were away, you will see it in the conversation with its full report.
+
+---
+
+### 3.16 Costs, Reports, and Exporting
+
+#### Costs
+
+Every run and every orchestration has a **cost**: tokens (what was processed) and quota (how much of each engine's window it used). You will see it in:
+
+- The **Runs** panel, with tokens and quota per run (see 3.7).
+- The orchestration view, with **Cost**: total, by lead, by worker, and by assignment.
+- The lead's **team queries** separately, and the **final review** separately from the assignments.
+
+Quota is **approximate**. It is measured as the percentage drop between two readings of the same window. If the readings are not comparable (for example, the quota was unknown), that part is not counted.
+
+Older orchestrations do not have all quota data. In that case you will see tokens, but not always quota.
+
+#### Timeline and diagram
+
+The orchestration view includes a **Timeline** (every event in order) and an execution **Diagram**, with one row per event and assignments numbered in delegation order (#1, #2…). If an assignment waits for another, the diagram says so ("waits for #2").
+
+#### Exporting
+
+**On the web:**
+
+- **Export report**: generates an HTML report that you can **print to PDF** from the browser. It includes the cost, timeline, unanswered decisions, and diagram, along with the full text of every assignment and report.
+- **Download diagram (SVG)**: just the diagram, as an image.
+
+**On Android:** the live view lets you export the report in the same two formats (HTML and SVG). (Exact text of the export button in the app to be confirmed.)
+
+Before exporting, Loro redacts secrets, the API token, and the home folder from all texts.
+
+> Do not confuse this report with **Export .md**, which exports a regular conversation to Markdown.
+
+---
+
+### 3.17 Three Step-by-Step Examples
+
+#### Example 1: a task with three independent parts (On Android)
+
+You want to add three things that do not touch each other: a settings screen, documentation for an endpoint, and tests for another module.
+
+1. **Set up the team.** Open **Configure orchestrator** and press **Start with a template** → **Mixed engines**. Enable **Work in parallel**. **Concurrent assignments** defaults to 2; raise it to 3 so all three parts run at the same time.
+2. **Review the team.** In **Team**, verify that there are workers from at least two engines and that the default is the one you want. Press **Save**.
+3. **Start the conversation.** Choose **Orchestrator** in the model and mode selector. Write the request in three parts, one per line, and send it.
+4. **Follow progress.** The lead hands out three assignments. On the bar, all three appear as **Running**, each with its worker. Press **View assignment** to see what it is doing.
+5. **Review the reports.** When they finish, the lead replies with a summary. Each assignment has its **Status** and its **Check**. If any says **With issues**, read it before assuming anything.
+6. **Check patches.** If a card says **Changes kept in a patch**, those changes are not in the project. Press **Approve** or **Discard changes** as appropriate.
+7. **Check the project.** Build and test yourself, or ask for the check. Look at **Runs** to see how much it cost.
+
+#### Example 2: a second opinion before touching anything (On the web)
+
+You are unsure whether to store a cache on the server or on the client, and you want an opinion before changing code.
+
+1. Open the orchestration conversation.
+2. Press **Second opinion** on the orchestrator bar.
+3. Type the question: "Should we store this cache on the server or on the client, given these requirements?" Send it.
+4. A worker from a **different engine** than the lead replies. It is **read-only**: it does not touch files.
+5. The lead summarizes the answer for you. If the opinion convinces you, write the change request in the same conversation or in a regular chat.
+
+Nothing in the project changes in this flow. If you ask for the change afterward, that is a new assignment.
+
+#### Example 3: an engine runs out of quota mid-assignment (On the web)
+
+You requested a large refactor. Halfway through, the Codex CLI worker runs out of quota.
+
+1. **Beforehand**, in **Orchestrator settings** → **Advanced**, you left **If an agent runs out of quota** on **Use backup engines**, with **Automatic**.
+2. **What you see**: the assignment card changes to **Waiting for quota**, and then a new attempt appears. Loro launches it with another worker or backup engine, and tells it to **check the actual state** before repeating changes.
+3. **What you check**: read the report from the new attempt. Check in **Files** what changed and whether there is a **pending patch**.
+4. **If you prefer to decide yourself** (**Notify me** option): when Loro notifies you, you can wait for quota to return, or use **Continue with another agent**. Review the package it shows you (with secrets redacted) and confirm.
+
+---
+
+### 3.18 What the Orchestrator Does Not Do
+
+- **It does not push anything to the remote.** It does not run `push`; changes stay in your copy of the project.
+- **It does not apply patches on its own.** A pending patch waits for you to apply it.
+- **It does not resume assignments after a restart.** Those that were in progress must be requested again.
+- **It does not run free-form checks.** Only `test`, `lint`, or `build`, with the command Loro detects in your project.
+- **It does not freeze the profile.** A configuration change takes effect on the next turn.
+- **It does not decide sensitive actions for you.** **Install and deploy** and **Publish changes** always need your confirmation, even in **Free** mode.
+- **It does not count quota with exact precision.** Cost and quota are approximate.
 
 ---
 
 ---
+# 4. Projects and tools
 
-# 4. Proyectos y herramientas
+A **project** is the folder on the computer where the agent works: normally your code, with its Git history. Loro does not keep a copy of your projects; the agent works directly inside the folder you opened.
 
-Un **proyecto** es la carpeta del ordenador donde trabaja el agente: normalmente tu código, con su historial de Git. Loro no tiene una copia de tus proyectos; el agente trabaja directamente sobre la carpeta que has abierto.
+Around each project you have a set of tools: the file explorer, change review, Git, the terminal, preview, artifacts, scheduled tasks, activity, and notifications. This chapter explains them one by one.
 
-Alrededor de cada proyecto tienes un conjunto de herramientas: el explorador de archivos, la revisión de cambios, Git, la terminal, la vista previa, los artefactos, las tareas programadas, la actividad y los avisos. Este capítulo las explica una a una.
+Names in quotes are the ones you see on screen. When a name or behavior could not be verified on screen, I mark it with "(to be confirmed)". Almost everything described here works the same on the web and on Android; when it does not, I say so.
 
-Los nombres que aparecen entre comillas son los que ves en pantalla. Cuando un nombre o un comportamiento no se ha podido comprobar en la pantalla, lo indico con «(por confirmar)». Casi todo lo que describo aquí funciona igual en la web y en Android; cuando no es así, lo digo.
+### 4.1 Projects
 
-### 4.1 Proyectos
+#### Opening a project
 
-#### Abrir un proyecto
+- **On the web:** in the sidebar, click "Add project folder". You can type the full path or choose the folder in the browser. If you switch projects later, the active project selector lets you pick another one.
+- **On Android:** the active project is changed from the "Switch project" option (exact navigation path on the conversation screen to be confirmed). Only projects known to the server appear.
+- Loro remembers the last folders you used (up to 12), so you can return to them without searching.
+- The following cannot be opened as a project: the root of the disk, your home folder (your user folder), or the protected folders listed below. If you try, Loro rejects it.
 
-- **En la web:** en la barra lateral, pulsa «Añadir carpeta de proyecto». Puedes escribir la ruta completa o elegir la carpeta en el explorador. Si cambias de proyecto más tarde, el selector del proyecto activo te deja elegir otro.
-- **En Android:** el proyecto activo se cambia desde la opción «Cambiar proyecto» (por confirmar el recorrido exacto en la pantalla de conversación). Solo aparecen los proyectos que el servidor conoce.
-- Loro recuerda las últimas carpetas que has usado (hasta 12), para volver a ellas sin buscarlas.
-- No se pueden abrir como proyecto: la raíz del disco, tu carpeta personal (la de tu usuario) ni las carpetas protegidas de la lista de abajo. Si lo intentas, Loro lo rechaza.
+#### Which folders Loro sees
 
-#### Qué carpetas ve Loro
+Loro does not show your entire disk. It sees these folders:
 
-Loro no muestra todo tu disco. Ve estas carpetas:
+- **Project folders.** In Settings, under the "Projects and workspace" section, there is the "Project folders" area. Each subfolder of those folders appears as a project in the list. If you have not configured any, Loro uses the standard Mac folders that exist (`~/proyectos`, `~/Projects`, `~/Developer`) or, if none exist, your home folder, but only as a starting point and never as a project.
+- **Shared folders.** These are folders where multiple projects can work at the same time (how to edit them from the screen to be confirmed).
+- **Projects you open manually**, even if they are not inside those folders.
+- **Where the agent starts if you do not choose a project.** In the same section there is a line that says "Where the agent starts working if you do not choose any project".
 
-- **Carpetas de proyectos.** En Ajustes, en la sección «Proyectos y trabajo», está el apartado «Carpetas de proyectos». Cada subcarpeta de esas carpetas aparece como un proyecto en la lista. Si no has configurado ninguna, Loro usa las carpetas habituales del Mac que existan (`~/proyectos`, `~/Projects`, `~/Developer`) o, si no hay ninguna, tu carpeta personal, pero solo como sitio de partida y nunca como proyecto.
-- **Carpetas compartidas.** Son carpetas donde varios proyectos pueden trabajar a la vez (por confirmar cómo se editan desde la pantalla).
-- **Los proyectos que abres a mano**, aunque no estén en esas carpetas.
-- **El sitio donde empieza el agente si no eliges proyecto.** En la misma sección hay una línea que dice «Dónde empieza a trabajar el agente si no eliges ningún proyecto».
+If you rename or move a project folder, conversations that were open in it can no longer find their folder, and every message fails with a notice saying the working folder does not exist. Add the project again at its new folder and continue.
 
-Si renombras o mueves la carpeta de un proyecto, las conversaciones que estaban abiertas en ella no encuentran su carpeta, y cada mensaje falla con un aviso de que la carpeta de trabajo no existe. Vuelve a añadir el proyecto en su carpeta nueva y sigue.
+#### What Loro does not see, and why
 
-#### Qué no ve Loro, y por qué
+- **Hidden files and folders** (those starting with a dot). The explorer does not show them unless you turn on "Show hidden files".
+- **Links that point outside the project.** Loro does not show or follow them.
+- **Protected paths.** These are locations that Loro never shows or hands over to the chat, even if the agent asks for them: SSH keys, credentials for AWS, Azure, Google Cloud, GitHub CLI, npm, and PyPI, `.env` files, tokens for each engine, Git credentials, shell startup files (such as `.zshrc`), and the Mac keychain, messages, and cookies. They do not appear in the explorer either.
+- **Loro's data folder**, except for the folders where agents work (working copies and worktrees).
+- **macOS folders without permission.** If the project is in Documents, Desktop, iCloud, or an external drive, macOS may prevent Loro from reading it. In that case, in Settings, under the "Security" section, you must grant "Full Disk Access" to Loro (exact setting label to be confirmed).
 
-- **Archivos y carpetas ocultos** (los que empiezan por punto). El explorador no los muestra, salvo que actives «Mostrar archivos ocultos».
-- **Enlaces que apuntan fuera del proyecto.** Loro no los muestra ni los sigue.
-- **Rutas protegidas.** Son lugares que Loro nunca enseña ni entrega al chat, aunque el agente los pida: las claves SSH, las credenciales de AWS, Azure, Google Cloud, GitHub CLI, npm y PyPI, los archivos `.env`, los tokens de cada motor, las credenciales de Git, los archivos de inicio de la shell (como `.zshrc`) y el llavero, los mensajes y las cookies del Mac. Tampoco se ven en el explorador.
-- **La carpeta de datos de Loro**, salvo las carpetas donde los agentes trabajan (copias y worktrees).
-- **Carpetas de macOS sin permiso.** Si el proyecto está en Documentos, Escritorio, iCloud o un disco externo, macOS puede impedir que Loro lo lea. En ese caso, en Ajustes, sección «Seguridad», hay que dar «Acceso total al disco» a Loro (por confirmar el texto exacto del ajuste).
+#### Per-project permissions
 
-#### Permisos por proyecto
+Loro does not have a per-project permission table where you check what the agent can do in each one (to be confirmed). What does depend on the project is the following:
 
-Loro no tiene una tabla de permisos por proyecto donde marques qué puede hacer el agente en cada uno (por confirmar). Lo que sí depende del proyecto es esto:
+- **Which folders the agent can touch.** Only the ones you have opened in Loro. The rest of the disk stays off-limits.
+- **Project secrets** (next subsection).
+- **The Orchestrator profile for that project.** Each project's option says "Only affects this project; General uses the setting above".
+- **Saved project commands** and its actions file, `.loro.json`.
+- **The message Queue**, which can be paused per project.
 
-- **Qué carpetas puede tocar el agente.** Solo las que has abierto en Loro. El resto del disco queda fuera.
-- **Los secretos del proyecto** (apartado siguiente).
-- **El perfil del orquestador de ese proyecto.** La opción de cada proyecto dice «Solo afectan a este proyecto; General usa el ajuste de arriba».
-- **Los comandos guardados del proyecto** y su archivo de acciones, `.loro.json`.
-- **La cola de mensajes**, que se puede pausar por proyecto.
+Safe mode and the mode of each chat (Plan, Auto, and Accept changes) are not chosen per project. They are covered in section 4.13.
 
-El modo seguro y el modo de cada chat (Plan, Auto y Aceptar cambios) no se eligen por proyecto. Están en la sección 4.11.
+#### Project secrets
 
-#### Secretos por proyecto
+A secret is a value the agent needs to work, such as an API key or a service password, that you do not want to type in the chat. It is stored in Loro and the agent receives it as an environment variable when working in that folder.
 
-Un secreto es un valor que el agente necesita para trabajar, como una clave de una API o la contraseña de un servicio, pero que no quieres escribir en el chat. Se guarda en Loro y el agente lo recibe como variable de entorno cuando trabaja en esa carpeta.
+- **Where:** on the web, in Settings, on the "Project secrets" card. Choose the project, enter the name and value, and save. On Android there is no screen for secrets (to be confirmed): they are managed on the web or on the computer.
+- **The name:** must start with an uppercase letter and continue with uppercase letters, numbers, or underscores, between 2 and 64 characters (for example `API_KEY`). Names that change how programs run are not accepted, such as those starting with `PATH`, `HOME`, `SHELL`, `LD_`, `DYLD_`, `PYTHON`, `NODE_OPTIONS`, `LORO_`, or `VOXNODE_`.
+- **The value:** at least 6 characters. If you save an empty value, the secret is deleted.
+- **What happens next:** the value is never shown on screen again. If the agent prints it in a reply, Loro replaces it with the name in quotes, for example "API_KEY". Redaction only works if the text matches exactly: if the agent encodes it (in base64, for example) or splits it with a line break, it is not hidden.
+- **Working copies** of that project also receive its secrets.
+- **Important warning:** the file where they are stored (`project_secrets.json` in Loro's data folder) is not encrypted. Your macOS user can read it, and the agent can also read its project's secrets. Store only what the agent needs.
+- **The diagnostic report does not hide these secrets.** If a log contains them, they will appear as-is. I also explain this in the backups and maintenance section.
 
-- **Dónde:** en la web, en Ajustes, tarjeta «Secretos por proyecto». Eliges el proyecto, escribes el nombre y el valor, y guardas. En Android no hay pantalla para los secretos (por confirmar): se gestionan en la web o en el ordenador.
-- **El nombre:** debe empezar por una letra mayúscula y seguir con mayúsculas, números o guion bajo, entre 2 y 64 caracteres (por ejemplo `API_KEY`). No se aceptan nombres que cambian cómo funcionan los programas, como los que empiezan por `PATH`, `HOME`, `SHELL`, `LD_`, `DYLD_`, `PYTHON`, `NODE_OPTIONS`, `LORO_` o `VOXNODE_`.
-- **El valor:** al menos 6 caracteres. Si guardas un valor vacío, el secreto se borra.
-- **Qué pasa después:** el valor no vuelve a verse en la pantalla. Si el agente lo imprime en una respuesta, Loro lo sustituye por el nombre entre comillas, por ejemplo «API_KEY». La ocultación solo funciona si el texto coincide exactamente: si el agente lo codifica (en base64, por ejemplo) o lo parte con un salto de línea, no se oculta.
-- **Las copias de trabajo** de ese proyecto reciben también sus secretos.
-- **Aviso importante:** el archivo donde se guardan (`project_secrets.json` en la carpeta de datos de Loro) no está cifrado. Tu usuario de macOS lo puede leer, y el agente también puede leer los secretos de su proyecto. Guarda solo lo que el agente necesita.
-- **El informe de diagnóstico no oculta estos secretos.** Si un registro los contiene, saldrán tal cual. Lo explico también en la sección de copias y mantenimiento.
+### 4.2 File explorer
 
-### 4.2 Explorador de archivos
+The explorer lets you view and edit project files from your phone or browser without opening the computer.
 
-El explorador te deja ver y cambiar los archivos del proyecto desde el móvil o desde el navegador, sin abrir el ordenador.
+#### Where it is
 
-#### Dónde está
+- **On the web:** in the "Project tools" panel (the button labeled "Files, Git, and terminal"), on the "Files" tab.
+- **On Android:** in the project tools sheet, under "Project files", or on the "Files" tab of the change viewer.
 
-- **En la web:** en el panel «Herramientas del proyecto» (el botón que dice «Archivos, Git y terminal»), en la pestaña «Archivos».
-- **En Android:** en la hoja de herramientas del proyecto, con la opción «Archivos del proyecto», o en la pestaña «Archivos» del visor de cambios.
+#### Navigating
 
-#### Navegar
+- Folders come first. You can sort by name, date, or size with the "Sort" button.
+- Large folders load in batches; "Load more" fetches the rest.
+- New and modified files carry a Git badge, and folders containing changes do as well. That way you can see at a glance what the agent has touched.
+- "↑ Parent folder" (on the web) and "Parent folder" (on Android) move you up one level.
 
-- Las carpetas van primero. Puedes ordenar por nombre, por fecha o por tamaño, con el botón «Orden».
-- Las carpetas grandes se cargan por tandas; «Cargar más» trae el resto.
-- Los archivos nuevos y los modificados llevan una marca de Git, y las carpetas que contienen cambios también. Así ves de un vistazo qué ha tocado el agente.
-- «↑ Carpeta superior» (en la web) y «Carpeta superior» (en Android) te suben un nivel.
+<img src="screenshots/guia/archivos.png" width="380" alt="The project file explorer">
 
-<img src="screenshots/guia/archivos.png" width="380" alt="El explorador de archivos del proyecto">
+#### Creating, uploading, downloading, and moving
 
-#### Crear, subir, descargar y mover
+- **New file** and **New folder** create empty items in the current folder. When creating a folder from Loro's folder browser, you can ask to initialize it as a Git repository (exact checkbox label to be confirmed).
+- **Upload files** and **Upload folder** send items from your phone or browser into the project. If a file with that name already exists, Loro asks: you can keep both ("Keep both") or replace the existing one ("Replace"). Each file can be up to 100 MB.
+- **Download** downloads a single file. **Download ZIP** downloads several at once in a single compressed file, with a limit of 1 GB and 20,000 items.
+- **Rename**, **Move**, and **Duplicate**. Duplicate creates a copy next to the original with an available name, for example "file copy.txt".
+- **Delete** sends the file to the Mac Trash, where it can be recovered. If the system does not have a trash, deletion is permanent, but only for files or empty folders (rare on macOS).
+- **Copy path** and **Copy full path** copy the path to the clipboard.
+- **Attach to chat** sends the file to the message you are composing. Only images, PDFs, text, and code are supported.
 
-- **Nuevo archivo** y **Nueva carpeta** crean elementos vacíos en la carpeta donde estás. Al crear una carpeta desde el explorador de carpetas de Loro se puede pedir que se inicialice como repositorio de Git (por confirmar el texto de la casilla).
-- **Subir archivos** y **Subir una carpeta** llevan elementos de tu móvil o de tu navegador al proyecto. Si ya existe un archivo con ese nombre, Loro te pregunta: puedes guardar los dos («Guardar las dos») o sustituir el existente («Sustituir»). Cada archivo puede pesar hasta 100 MB.
-- **Descargar** baja un archivo. **Descargar ZIP** baja varios a la vez en un único archivo comprimido, con un límite de 1 GB y 20 000 elementos.
-- **Renombrar**, **Mover** y **Duplicar**. Duplicar crea una copia junto al original con un nombre libre, por ejemplo «archivo copia.txt».
-- **Eliminar** manda el archivo a la Papelera del Mac, desde donde se puede recuperar. Si el sistema no tiene papelera, el borrado es definitivo, pero solo para archivos o carpetas vacías (es un caso poco frecuente en macOS).
-- **Copiar ruta** y **Copiar ruta completa** copian la ruta al portapapeles.
-- **Adjuntar al chat** envía el archivo al mensaje que estás escribiendo. Solo se admiten imágenes, PDF, texto y código.
+#### Opening on the computer
 
-#### Abrir en el ordenador
+- **Open on computer** (on the web) reveals the selected file in Finder. On Android there are two options, "Open on computer" and "Show in folder" (what each one does on Android to be confirmed).
+- **Open as text** opens the file in a text editor on the computer.
 
-- **Abrir en el ordenador** (en la web) muestra el archivo seleccionado en el Finder. En Android hay dos opciones, «Abrir en el ordenador» y «Mostrar en su carpeta» (por confirmar qué hace cada una en Android).
-- **Abrir como texto** muestra el archivo en un editor de texto del ordenador.
+Loro never executes a file you ask it to open. A script stays as text.
 
-Loro nunca ejecuta un archivo que le pidas abrir. Un script se queda como texto.
+#### Searching
 
-#### Buscar
+The "Search" button opens project search. You choose where to search:
 
-El botón «Buscar» abre la búsqueda del proyecto. Eliges dónde buscar:
+- **Names in the project:** searches by file name.
+- **Text in the project:** searches inside file contents.
 
-- **Nombres en el proyecto:** busca por el nombre de los archivos.
-- **Texto en el proyecto:** busca dentro del contenido de los archivos.
+You must type at least two characters. Up to 100 results are shown; if there are more, Loro asks you to narrow the search.
 
-Hay que escribir al menos dos letras. Se muestran hasta 100 resultados; si hay más, Loro te pide que acotes la búsqueda.
+#### Limits
 
-#### Límites
+- Only text files up to 2 MB can be edited. A binary file or a file with another encoding does not open in the editor; you can download it or open it on the computer.
+- Files that Loro does not expose (those on the protected paths list) do not appear in the explorer.
 
-- Solo se editan archivos de texto de hasta 2 MB. Un binario o un archivo de otra codificación no se abre en el editor; puedes descargarlo o abrirlo en el ordenador.
-- Los archivos que Loro no entrega (los de la lista de rutas protegidas) no aparecen en el explorador.
-
-### 4.3 Editor de código y visores
+### 4.3 Code editor and viewers
 
 #### Editor
 
-- **En la web**, al tocar un archivo de texto se abre en el editor, en su pestaña. Tiene «Guardar», «Deshacer», «Rehacer», «Ir a la línea», «Buscar y reemplazar» (dentro del archivo abierto; por confirmar el alcance) y «Opciones del editor».
-- **En Android**, el archivo se abre a pantalla completa, con «Guardar», «Deshacer», «Rehacer», «Ir a la línea» y «Buscar y reemplazar». Si intentas cerrar con cambios sin guardar, Loro pregunta «¿Cerrar sin guardar?» con la opción «Seguir editando».
-- **Cambios de otro en medio:** si un agente cambia el archivo mientras lo editas, Loro no lo sobrescribe en silencio. Te avisa de que el archivo cambió en el disco y te pide que copies tu borrador antes de recargarlo (por confirmar las opciones exactas del diálogo).
-- **Recuperación:** si cierras la página con cambios sin guardar, al volver Loro los recupera y lo dice con el aviso «Se han recuperado tus cambios sin guardar».
-- **Android y secretos:** los archivos que suelen guardar claves no se guardan como borrador en el teléfono.
-- **Diagramas Mermaid:** la vista de código dibuja los diagramas Mermaid sin conexión a internet (por confirmar en la pantalla).
+- **On the web**, tapping a text file opens it in the editor, in its own tab. It has "Save", "Undo", "Redo", "Go to line", "Find and replace" (within the open file; scope to be confirmed), and "Editor options".
+- **On Android**, the file opens full screen, with "Save", "Undo", "Redo", "Go to line", and "Find and replace". If you try to close with unsaved changes, Loro asks "Close without saving?" with the option "Keep editing".
+- **External changes mid-edit:** if an agent changes the file while you are editing it, Loro does not silently overwrite it. It warns you that the file changed on disk and asks you to copy your draft before reloading (exact dialog options to be confirmed).
+- **Recovery:** if you close the page with unsaved changes, when you return Loro recovers them and shows the notice "Your unsaved changes have been recovered".
+- **Android and secrets:** files that typically store keys are not saved as drafts on the phone.
+- **Mermaid diagrams:** the code view renders Mermaid diagrams offline (to be confirmed on screen).
 
-#### Vista previa de documentos
+#### Document preview
 
-Los archivos Markdown, HTML y SVG tienen una vista previa. En la web, el botón «Vista previa» de la barra del editor alterna entre el código y lo que se ve. La vista previa no ejecuta scripts: lo que se muestra es estático.
+Markdown, HTML, and SVG files have a preview. On the web, the "Preview" button in the editor toolbar toggles between code and rendered output. The preview does not execute scripts: what is shown is static.
 
-#### Imágenes
+#### Images
 
-- Las imágenes se abren en un visor a pantalla completa, con el botón «Vista previa» en la web.
-- Cuando adjuntas imágenes al chat, Loro las revisa antes de enviarlas. Desde esa revisión puedes recortar y dibujar sobre la imagen («Editar imagen»: herramientas de recorte, dibujo y texto, con «Deshacer», «Rehacer», «Cancelar» y «Listo»).
+- Images open in a full-screen viewer, via the "Preview" button on the web.
+- When you attach images to the chat, Loro reviews them before sending. From that review you can crop and draw on the image ("Edit image": crop, draw, and text tools, with "Undo", "Redo", "Cancel", and "Done").
 
-### 4.4 Revisión de cambios
+### 4.4 Change review
 
-Cuando el agente cambia archivos, puedes revisar exactamente qué ha cambiado antes de dar el visto bueno. Esta revisión está en la pestaña «Diffs» (en la web, «Diffs»; en Android, la pestaña «Diffs» del visor de cambios, o «Diffs y consola» en la hoja de herramientas).
+When the agent modifies files, you can review exactly what changed before approving. This review lives on the "Diffs" tab (on the web, "Diffs"; on Android, the "Diffs" tab of the change viewer, or "Diffs and console" in the tools sheet).
 
-#### Qué fuente de cambios ver
+#### Which source of changes to view
 
-- **Sesión IA** (en la web, «Sesión IA»): lo que cambió el agente en la conversación. Puedes elegir entre «Último turno» (solo lo del último mensaje del agente) y «Toda la conversación».
-- **Git** (en la web, «Git»): lo que cambió frente al último commit, sea del agente o tuyo. En Android, el alcance de Git se elige entre todo, lo preparado para el commit (en Android, «Preparados para commit») y lo que no está preparado («Sin preparar») (por confirmar los nombres exactos de las opciones).
+- **AI session** (on the web, "AI session"): what the agent changed in the conversation. You can choose between "Last turn" (only the agent's latest message) and "Whole conversation".
+- **Git** (on the web, "Git"): what changed relative to the last commit, whether by the agent or by you. On Android, the Git scope lets you pick between everything, what is staged for commit (on Android, "Staged for commit"), and what is unstaged ("Unstaged") (exact option names to be confirmed).
 
-#### Aprobar y descartar
+#### Approve and discard
 
-- **Aprobar** marca el archivo como revisado. No cambia nada en el disco: solo deja constancia de que lo has visto.
-- **Descartar** devuelve el archivo a como estaba antes del agente. Lo deshace en el disco. No se puede descartar mientras un agente trabaja en el mismo proyecto: Loro lo rechaza hasta que termine.
+- **Approve** marks the file as reviewed. It changes nothing on disk: it only records that you have looked at it.
+- **Discard** restores the file to how it was before the agent changed it. It undoes the change on disk. You cannot discard while an agent is working on the same project: Loro rejects it until it finishes.
 
-#### Línea a línea y por bloque
+#### Line by line and per hunk
 
-- Cada cambio se muestra con las líneas añadidas en verde y las quitadas en rojo, con la parte exacta que cambió resaltada.
-- Un **bloque** es un grupo de cambios seguidos. Con los cambios de Git, cada bloque tiene su botón: «Preparar bloque» para añadirlo a lo que se va a confirmar, y «Descartar bloque» para devolverlo a como estaba. Descartar pide confirmación («Estas líneas vuelven a como estaban. No se puede deshacer.»).
-- Si el bloque ha cambiado desde que lo viste, Loro no lo aplica y te pide que recargues los cambios.
-- En la web, «Cambio anterior» y «Cambio siguiente» te llevan de un bloque a otro en archivos largos.
+- Each change shows added lines in green and removed lines in red, with the exact changed portion highlighted.
+- A **hunk** is a group of consecutive changes. With Git changes, each hunk has its own buttons: "Stage hunk" to add it to what will be committed, and "Discard hunk" to revert it to how it was. Discarding asks for confirmation ("These lines will go back to how they were. This cannot be undone.").
+- If the hunk has changed since you viewed it, Loro does not apply it and asks you to reload the changes.
+- On the web, "Previous change" and "Next change" jump between hunks in long files.
 
-#### Comentarios de revisión
+#### Review comments
 
-En Android puedes comentar una línea concreta del diff («Comentario en línea N»). Cuando envías los comentarios, Loro los une en un solo mensaje para el agente, que empieza así: «Revisión de los cambios. Atiende estos comentarios:». Así el agente recibe todas tus observaciones a la vez, con su línea de referencia.
+On Android you can comment on a specific diff line ("Comment on line N"). When you submit your comments, Loro combines them into a single message for the agent that starts with: "Review of changes. Address these comments:". That way the agent receives all your feedback at once, with line references.
 
-En la web no he encontrado la función de comentar líneas (por confirmar): el diff se muestra con colores y navegación entre bloques.
+On the web I did not find the line-commenting feature (to be confirmed): the diff is shown with colors and hunk navigation.
 
 ### 4.5 Git
 
-Loro usa Git para mostrar el estado del repositorio y para confirmar, ramificar y publicar. Todas estas operaciones pasan por el ordenador donde corre Loro, con tu configuración de Git.
+Loro uses Git to show repository status and to commit, branch, and publish. All these operations run on the computer where Loro is running, using your Git configuration.
 
-Hay reglas que no se rompen, aunque lo pida el agente o tú desde el móvil:
+There are rules that are never broken, even if the agent or you from your phone ask for them:
 
-- **Nunca se fuerza un push.** Si la subida no cabe, Git la rechaza.
-- **Un pull nunca crea una fusión.** Solo se actualiza si puede avanzar limpio (lo que Git llama «fast-forward»). Si hay conflictos, no cambia nada.
-- **Loro no ejecuta scripts del repositorio.** Loro llama a Git sin ejecutar sus hooks ni sus monitores de archivos, así que un repositorio no puede lanzar código en tu ordenador a través de Loro.
-- **Nunca pide una contraseña en el servidor.** Si el remoto pide usuario y contraseña, Loro te dice que abras Terminal en el ordenador, vayas al proyecto y hagas un `git push` una vez para guardar el acceso en el llavero.
+- **A push is never forced.** If the push cannot fit, Git rejects it.
+- **A pull never creates a merge.** It only updates if it can advance cleanly (what Git calls "fast-forward"). If there are conflicts, nothing changes.
+- **Loro does not run repository scripts.** Loro invokes Git without running its hooks or file system monitors, so a repository cannot launch code on your computer through Loro.
+- **It never asks for a password on the server.** If the remote asks for a username and password, Loro tells you to open Terminal on the computer, go to the project, and run `git push` once to store the credentials in the keychain.
 
-#### Estado, preparar y confirmar
+#### Status, staging, and committing
 
-- En la pestaña de Git verás los archivos agrupados: «Preparados para commit» y «Sin preparar».
-- **Preparar** añade un archivo, o un bloque, a lo que se va a confirmar. **Quitar de preparados** lo saca.
-- **Commit** confirma lo que está preparado. Escribes un título (obligatorio) y, si quieres, una descripción.
-- El botón **Commit IA** (en Android, «Mensaje de commit (IA)») le pide al agente de la conversación un título con el formato de Conventional Commits y una descripción a partir de los cambios preparados. Si el agente no responde bien, Loro propone un título por defecto con los nombres de los archivos, y puedes cambiarlo antes de confirmar.
-- Puedes confirmar y subir a la vez con la opción de subir. Si la subida falla, **el commit sí queda hecho**: Loro te muestra el error de la subida. Revisa el aviso.
-- **Descartar cambios de un archivo** (en la web, «Revertir»). Cuidado: si el archivo es nuevo y Git no lo sigue, Loro lo borra del disco, y esa acción no pasa por la Papelera.
+- On the Git tab you will see files grouped into: "Staged for commit" and "Unstaged".
+- **Stage** adds a file, or a hunk, to what will be committed. **Unstage** removes it.
+- **Commit** commits what is staged. You enter a title (required) and, optionally, a description.
+- The **AI Commit** button (on Android, "Commit message (AI)") asks the conversation's agent for a title in Conventional Commits format and a description based on the staged changes. If the agent does not respond properly, Loro suggests a default title using the file names, and you can edit it before committing.
+- You can commit and push at the same time with the push option. If the push fails, **the commit is still done**: Loro shows you the push error. Check the notice.
+- **Discard changes for a file** (on the web, "Revert"). Be careful: if the file is new and untracked by Git, Loro deletes it from disk, and that action does not go through the Trash.
 
-<img src="screenshots/guia/git.png" width="380" alt="La pestaña de Git con los archivos sin preparar y nuevos">
+<img src="screenshots/guia/git.png" width="380" alt="The Git tab showing unstaged and new files">
 
-#### Sincronizar: Fetch, Pull y Push
+#### Syncing: Fetch, Pull, and Push
 
-- **Fetch** descarga la información del remoto (ramas y commits nuevos) sin tocar tus archivos.
-- **Pull** actualiza tu rama con lo del remoto, solo si puede avanzar sin conflictos. Si hay cambios que chocan, Git se niega y no cambia nada.
-- **Push** sube tu rama al remoto. Si la rama no tiene remoto asociado, Loro lo crea. Nunca fuerza la subida.
-- En la pantalla aparecen los contadores «Commits por subir» y «Commits por bajar», para saber cuánto te separa del remoto.
+- **Fetch** downloads information from the remote (new branches and commits) without touching your files.
+- **Pull** updates your branch from the remote, only if it can advance without conflicts. If there are conflicting changes, Git refuses and changes nothing.
+- **Push** pushes your branch to the remote. If the branch has no remote tracking branch, Loro creates it. It never force-pushes.
+- The screen shows the "Commits to push" and "Commits to pull" counters so you know how far you are from the remote.
 
-#### Ramas
+#### Branches
 
-- La pestaña «Repositorio» tiene el apartado «Ramas, remotos y etiquetas». Muestra las ramas locales, las ramas remotas y las etiquetas.
-- **Nueva rama** crea una rama desde la actual. **Nueva rama aquí** (desde el historial) la crea en un commit concreto.
-- **Cambiar a** la rama elegida. Si tienes cambios sin confirmar, Loro pregunta «¿Cambiar de rama con cambios sin confirmar?». Git los conserva si no chocan con la otra rama; si chocan, se niega y no cambia nada.
-- **Borrar la rama** solo funciona si ya está fusionada. Git se niega a borrar una rama con commits sin fusionar, para no perderlos.
-- Una rama cuya versión remota se borró aparece marcada como «Su rama remota se borró».
+- The "Repository" tab has the "Branches, remotes, and tags" section. It shows local branches, remote branches, and tags.
+- **New branch** creates a branch from the current one. **New branch here** (from history) creates it at a specific commit.
+- **Switch to** checks out the chosen branch. If you have uncommitted changes, Loro asks "Switch branch with uncommitted changes?". Git keeps them if they do not conflict with the other branch; if they conflict, it refuses and changes nothing.
+- **Delete branch** only works if it is already merged. Git refuses to delete a branch with unmerged commits, so you do not lose them.
+- A branch whose remote version was deleted is marked as "Its remote branch was deleted".
 
-#### Historial
+#### History
 
-- El historial dibuja las ramas y los commits como un grafo de carriles. Muestra hasta 1000 commits; «Cargar más commits» trae los siguientes.
-- Al tocar un commit ves su autor, sus fechas, sus referencias, sus archivos y sus cambios. «Copiar SHA» copia su identificador.
-- Puedes filtrar por mensaje, autor o SHA («Filtrar por mensaje, autor o SHA»).
-- «Ver en Diffs» te lleva a los cambios de ese commit en la pestaña de cambios.
+- History draws branches and commits as a lane graph. It shows up to 1000 commits; "Load more commits" fetches the next ones.
+- Tapping a commit shows its author, dates, refs, files, and changes. "Copy SHA" copies its identifier.
+- You can filter by message, author, or SHA ("Filter by message, author, or SHA").
+- "View in Diffs" takes you to that commit's changes on the diffs tab.
 
-#### Apartar cambios (stash)
+#### Stashing changes
 
-Si quieres dejar a un lado tus cambios para trabajar en otra cosa, usa **Apartar los cambios actuales**. Aparecen como «Cambios apartados (stash)», incluidos los archivos nuevos. Desde ahí puedes **Recuperar** los cambios en tu carpeta o **Eliminar** el apartado, que pide confirmación («¿Borrar estos cambios apartados?»).
+If you want to set your changes aside to work on something else, use **Stash current changes**. They appear under "Stashed changes (stash)", including new files. From there you can **Pop** the changes back into your folder or **Delete** the stash, which asks for confirmation ("Delete these stashed changes?").
 
-#### Copias de trabajo
+#### Working copies
 
-Una copia de trabajo es una segunda carpeta del mismo repositorio, en otra rama. Sirve para trabajar en algo sin tocar tu carpeta principal.
+A working copy is a second folder of the same repository, on another branch. It lets you work on something without touching your main folder.
 
-- **Nueva copia en una rama** crea esa carpeta junto al proyecto, con el nombre de la rama.
-- **Quitar esta copia** borra su carpeta. La rama y sus commits se conservan. Si la copia tiene cambios sin confirmar, Git no la borra.
-- Las copias que crea Loro para las conversaciones aparecen con el nombre «Copia de Loro».
+- **New working copy on a branch** creates that folder next to the project, named after the branch.
+- **Remove this working copy** deletes its folder. The branch and its commits are kept. If the working copy has uncommitted changes, Git will not delete it.
+- Working copies that Loro creates for conversations appear under the name "Loro copy".
 
-#### Pull requests (solo GitHub)
+#### Pull requests (GitHub only)
 
-Las solicitudes de fusión solo funcionan con repositorios de GitHub, y necesitan el programa `gh` instalado en el ordenador y con sesión iniciada. Si el proyecto usa otro servicio, como GitLab o Gitea, Loro dice «Las solicitudes de fusión solo funcionan con repositorios de GitHub de momento» y no intenta nada.
+Pull requests only work with GitHub repositories, and require the `gh` CLI installed on the computer and signed in. If the project uses another service, such as GitLab or Gitea, Loro says "Pull requests only work with GitHub repositories for now" and does not try anything.
 
-Con GitHub, el panel de la rama muestra:
+With GitHub, the branch panel shows:
 
-- Si hay solicitud abierta. Si no, «No hay pull request para esta rama.» y el botón «Crear pull request», con un título (si lo dejas vacío, se toma de los commits) y la opción de borrador.
-- Las comprobaciones de integración continua, marcadas como pasadas, fallidas o pendientes. También si hay «Tiene conflictos».
-- **Fusionar.** Pide confirmación («¿Fusionar esta pull request?») y avisa de que se fusiona en la rama base en GitHub, con todos los commits juntos (squash).
+- Whether there is an open pull request. If not, "No pull request for this branch." and the "Create pull request" button, with a title (if left empty, it is taken from the commits) and a draft option.
+- Continuous integration checks, marked as passed, failed, or pending. Also whether there is a "Has conflicts" notice.
+- **Merge.** Asks for confirmation ("Merge this pull request?") and warns that it merges into the base branch on GitHub with all commits squashed.
 
-#### Puntos de control (checkpoints)
+#### Checkpoints
 
-Un punto de control es un momento en el que el agente cambió el proyecto. Puedes volver a cualquiera de ellos.
+A checkpoint is a point in time when the agent changed the project. You can roll back to any of them.
 
-- En la web, el botón «Checkpoints» (o «Puntos de control») aparece en la barra de cambios de la sesión IA. En Android, es el diálogo «Checkpoints» de la pestaña de cambios.
-- La lista muestra los turnos de la conversación que cambiaron archivos del proyecto. Cada uno tiene «Volver a antes de este turno».
-- Volver cambia los archivos del proyecto a como estaban **antes** de ese turno, y también deshace los turnos posteriores. Lo que hay ahora se guarda como un turno más, así que puedes deshacer la vuelta atrás.
-- Si un turno está trabajando ahora, volver espera a que termine: «Un turno está trabajando ahora: volver espera a que termine».
-- Si hay un conflicto con los archivos, Loro no cambia nada y te lo dice.
+- On the web, the "Checkpoints" button appears in the AI session changes toolbar. On Android, it is the "Checkpoints" dialog on the diffs tab.
+- The list shows conversation turns that changed project files. Each one has "Revert to before this turn".
+- Reverting restores the project files to how they were **before** that turn, and also undoes later turns. What is currently there is saved as another turn, so you can undo the rollback.
+- If a turn is currently running, reverting waits for it to finish: "A turn is currently running: reverting waits for it to finish".
+- If there is a file conflict, Loro changes nothing and tells you.
 
-#### Qué no funciona sin Git
+#### What does not work without Git
 
-El proyecto puede no tener Git, o el ordenador puede no tener Git instalado. Esto es lo que pasa:
+A project may not have Git, or the computer may not have Git installed. This is what happens:
 
-- **Sin Git instalado**, Loro responde «No se pudo lanzar Git» con el motivo. Las pestañas de Git no funcionan.
-- **Carpeta sin repositorio**, Loro responde «Este proyecto no es un repositorio Git.» (en la web, «El proyecto actual no es un repositorio Git»). Las acciones de Git no se pueden hacer.
-- **Los cambios de la sesión IA** dependen de Git para calcularse. Sin Git, la revisión no muestra archivos (por confirmar en la pantalla).
-- **Los puntos de control** dependen de la misma lógica, así que tampoco aparecen en un proyecto sin Git (por confirmar).
-- **Las tareas programadas** necesitan un repositorio de Git. Si el proyecto deja de tenerlo, la tarea aparece como «El proyecto ya no tiene Git».
-- **El principal del orquestador en paralelo** también necesita Git («Necesita Git.»).
-- **Sí funcionan sin Git:** el explorador de archivos, el editor, la búsqueda, las acciones del proyecto, la terminal, la vista previa, los artefactos, la actividad y las copias de seguridad.
+- **Without Git installed**, Loro replies "Could not launch Git" with the reason. The Git tabs do not work.
+- **Folder without a repository**, Loro replies "This project is not a Git repository." (on the web, "The current project is not a Git repository"). Git actions cannot be performed.
+- **AI session changes** depend on Git to be computed. Without Git, the review shows no files (to be confirmed on screen).
+- **Checkpoints** depend on the same logic, so they do not appear in a project without Git either (to be confirmed).
+- **Scheduled tasks** require a Git repository. If the project stops having one, the task shows "The project no longer has Git".
+- **The parallel Orchestrator lead** also requires Git ("Requires Git.").
+- **These still work without Git:** the file explorer, editor, search, project actions, terminal, preview, artifacts, Activity, and backups.
 
-### 4.6 Terminal remota
+### 4.6 Remote terminal
 
-La terminal remota te da una consola real en el ordenador, dentro de la carpeta del proyecto, desde la app o desde la web. Es la herramienta más potente de Loro y la más arriesgada, así que se explica con cuidado.
+The remote terminal gives you a real shell on the computer, inside the project folder, from the app or the web. It is Loro's most powerful tool and the riskiest, so it is explained carefully.
 
-#### El riesgo
+#### The risk
 
-- **Da un shell en tu ordenador**, con tus permisos de usuario. Quien tenga tu clave de acceso puede ejecutar cualquier comando: leer, cambiar o borrar archivos, usar la red o instalar programas.
-- **Está apagada por defecto.** Solo se puede activar desde el propio ordenador, no desde la app.
-- **La clave de acceso es la única barrera.** Por eso Loro pide confirmación al activarla.
+- **It gives a shell on your computer**, with your user permissions. Anyone with your access key can run any command: read, modify, or delete files, use the network, or install programs.
+- **It is off by default.** It can only be turned on from the computer itself, not from the app.
+- **The access key is the only barrier.** That is why Loro asks for confirmation when turning it on.
 
-Actívala solo si la vas a usar, y apágala cuando termines.
+Only turn it on if you are going to use it, and turn it off when you are done.
 
-#### Cómo se activa
+#### How to turn it on
 
-- En el ordenador, en Ajustes, en la tarjeta «Terminal remota». Al activarla, Loro pregunta «¿Activar la terminal remota?» y explica el riesgo antes de cambiar nada.
-- En Android no se activa: la pantalla te dice que la clave de acceso, los dispositivos emparejados y la terminal remota se gestionan en el ordenador, en Ajustes, apartado de seguridad (por confirmar el nombre exacto del apartado).
-- Si la apagas, las consolas se cierran y la vista previa deja de funcionar.
+- On the computer, in Settings, on the "Remote terminal" card. When you turn it on, Loro asks "Enable remote terminal?" and explains the risk before changing anything.
+- On Android it cannot be enabled: the screen tells you that the access key, paired devices, and remote terminal are managed on the computer, in Settings, security section (exact section name to be confirmed).
+- If you turn it off, consoles close and the preview stops working.
 
-#### Consolas
+#### Consoles
 
-- **Nueva terminal** abre una consola en la carpeta del proyecto. Puedes tener hasta 8 por proyecto y 24 en total.
-- Las consolas **sobreviven a la desconexión**: si el móvil se duerme o pierde la red, al volver encuentras la sesión como la dejaste. Si una consola se cierra porque su programa terminó, su última salida se conserva unos 10 minutos.
-- **Buscar en la salida** busca texto en lo que ha escrito la consola. «Copiar» y «Pegar» funcionan como en cualquier terminal.
-- **Reiniciar esta terminal** cierra la sesión y abre otra nueva. Loro pide confirmación («¿Reiniciar esta terminal?») porque los procesos de esa sesión se detienen.
-- **Cerrar** una consola pide confirmación («¿Cerrar esta terminal?»).
-- Las consolas solo funcionan en Mac y Linux. En Windows, Loro no las ofrece.
-- Cuando un comando largo (de 10 segundos o más) termina, Loro avisa con «Ha terminado un comando en la terminal».
+- **New terminal** opens a console in the project folder. You can have up to 8 per project and 24 in total.
+- Consoles **survive disconnection**: if your phone sleeps or loses network, when you come back you find the session as you left it. If a console closes because its program exited, its last output is kept for about 10 minutes.
+- **Search in output** searches text in what the console has printed. "Copy" and "Paste" work like in any terminal.
+- **Restart this terminal** closes the session and opens a new one. Loro asks for confirmation ("Restart this terminal?") because processes in that session are stopped.
+- **Close** a console asks for confirmation ("Close this terminal?").
+- Consoles only work on Mac and Linux. On Windows, Loro does not offer them.
+- When a long command (10 seconds or more) finishes, Loro notifies you with "A terminal command has finished".
 
-![El terminal del proyecto](screenshots/05-terminal.png)
+![The project terminal](screenshots/05-terminal.png)
 
-#### Comandos del proyecto
+#### Project commands
 
-Los comandos que usas a menudo se pueden guardar para el proyecto:
+Commands you use often can be saved for the project:
 
-- Aparecen en «Comandos recientes» y en la lista de comandos del proyecto. Puedes guardar uno con «Guardar comando», con un nombre.
-- Cada comando tiene una opción de confirmación: **«Ejecutar directo»** lo lanza sin preguntar, y **«Pedir confirmación»** pide permiso antes de ejecutarlo. Loro recomienda la confirmación para los comandos sensibles, como los de publicar (deploy), subir (push) o reiniciar.
-- Borrar un comando guardado pide confirmación y lo quita solo de este proyecto.
+- They appear under "Recent commands" and in the project's command list. You can save one with "Save command", giving it a name.
+- Each command has a confirmation option: **"Run directly"** launches it without asking, and **"Ask for confirmation"** asks permission before running it. Loro recommends confirmation for sensitive commands, such as deploy, push, or restart.
+- Deleting a saved command asks for confirmation and removes it only from this project.
 
-#### Terminal en Android
+#### Terminal on Android
 
-En Android, la pestaña «Terminal» del visor de herramientas abre las consolas del proyecto para ejecutar comandos en tu ordenador. La pantalla te recuerda que es un shell del ordenador: «Abre una consola en la carpeta del proyecto para ejecutar comandos en tu ordenador.».
+On Android, the "Terminal" tab of the tools viewer opens the project's consoles to run commands on your computer. The screen reminds you it is a shell on the computer: "Open a console in the project folder to run commands on your computer."
 
-### 4.7 Acciones rápidas del proyecto
+### 4.7 Quick project actions
 
-Las acciones son botones para las tareas habituales del proyecto: probar, revisar el estilo del código (lint), compilar, publicar o arrancar el programa. Aparecen con el nombre «Acciones del proyecto», tanto en la web como en Android.
+Actions are buttons for common project tasks: testing, linting, building, deploying, or starting the program. They appear under the name "Project actions", both on the web and on Android.
 
-Hay tres fuentes, que se combinan sin duplicarse:
+There are three sources, merged without duplicates:
 
-- **Las que guardas tú** en la terminal.
-- **La receta del proyecto**, el archivo `.loro.json` de la raíz del repositorio. Se edita desde «Herramientas MCP».
-- **Las que Loro detecta** en los archivos del proyecto. Por ejemplo, si hay un `package.json` con scripts, ofrece sus `lint`, `test` y `build`. Si hay un `gradlew`, ofrece pruebas y compilación de Android. Si hay un `pyproject.toml` o un `requirements.txt`, ofrece pruebas de Python y el lint con ruff.
+- **The ones you save** in the terminal.
+- **The project recipe**, the `.loro.json` file at the repository root. It is edited from "MCP tools".
+- **The ones Loro detects** in the project files. For example, if there is a `package.json` with scripts, it offers its `lint`, `test`, and `build`. If there is a `gradlew`, it offers Android tests and builds. If there is a `pyproject.toml` or a `requirements.txt`, it offers Python tests and ruff linting.
 
-Las acciones que publican (cuyo nombre o comando contiene `deploy`, `publish`, `release`, `push`, `swap` o `prod`) **piden confirmación** antes de ejecutarse. En la receta, la acción `deploy` siempre pide confirmación.
+Actions that publish (whose name or command contains `deploy`, `publish`, `release`, `push`, `swap`, or `prod`) **ask for confirmation** before running. In the recipe, the `deploy` action always asks for confirmation.
 
-Las acciones corren en la carpeta del proyecto, con los secretos del proyecto disponibles como variables de entorno. Para cada ejecución, Loro guarda la salida y resume el resultado en una frase (por ejemplo, «todas las pruebas pasaron» o «fallaron 2 pruebas»).
+Actions run in the project folder, with the project secrets available as environment variables. For each run, Loro saves the output and summarizes the result in one sentence (for example, "all tests passed" or "2 tests failed").
 
-En el chat también puedes usar los comandos `/tests` y `/lint`. Ejecutan la acción del proyecto sin gastar un turno del agente. En la web aparece también «Ejecutar el proyecto (sin gastar turno)».
+In the chat you can also use the `/tests` and `/lint` commands. They run the project action without spending an agent turn. On the web, "Run the project (without spending a turn)" also appears.
 
-### 4.8 Vista previa
+### 4.8 Preview
 
-La vista previa te deja ver en el móvil o en el navegador una aplicación que estás ejecutando en tu ordenador, por ejemplo un servidor de desarrollo en `127.0.0.1`.
+Preview lets you view on your phone or browser an application running on your computer, such as a development server on `127.0.0.1`.
 
-- **Dónde está:** la pestaña «Vista previa» (en la web, «Preview»; en Android, «Vista previa web»). Hay también «Vista previa del proyecto» en la web.
-- **Requisito:** la terminal remota debe estar activada (sección 4.6). Si no, la vista previa no responde.
-- **Qué puerto:** eliges un puerto local. Loro guarda los últimos 8 puertos que has usado en cada proyecto, para elegirlos de nuevo sin escribirlos.
-- **Caducidad:** cada vista previa tiene un enlace válido 30 minutos. Si caduca o apagas la terminal remota, aparece «La vista previa caducó o se desactivó». Vuelve a abrirla.
-- **Solo lectura:** la vista previa solo acepta peticiones de lectura (GET).
-- **Puertos bloqueados:** Loro no abre el puerto suyo, ni el del motor de los agentes (4096), ni los de depuración del navegador (9222 y 9229), ni los de bases de datos habituales (MySQL, PostgreSQL, Redis, memcached, Ollama y MongoDB).
-- **Redirecciones:** la vista previa solo sigue redirecciones dentro del mismo puerto. Si la aplicación redirige a otro sitio, aparece «La vista previa recibió una redirección fuera del puerto permitido».
+- **Where it is:** the "Preview" tab (on the web, "Preview"; on Android, "Web preview"). There is also "Project preview" on the web.
+- **Requirement:** the remote terminal must be turned on (section 4.6). Otherwise, preview does not respond.
+- **Which port:** you choose a local port. Loro remembers the last 8 ports you used for each project so you can pick them again without typing them.
+- **Expiration:** each preview has a link valid for 30 minutes. If it expires or you turn off the remote terminal, you see "The preview expired or was disabled". Reopen it.
+- **Read-only:** preview only accepts read requests (GET).
+- **Blocked ports:** Loro does not open its own port, nor the agent engine port (4096), nor browser debugging ports (9222 and 9229), nor common database ports (MySQL, PostgreSQL, Redis, memcached, Ollama, and MongoDB).
+- **Redirects:** preview only follows redirects within the same port. If the app redirects elsewhere, you see "The preview received a redirect outside the allowed port".
 
-### 4.9 Galería de artefactos
+### 4.9 Artifacts gallery
 
-Un artefacto es un archivo que el agente ha creado como documento, por ejemplo un informe o una guía. Cuando un agente crea un documento del proyecto, Loro lo guarda en la galería.
+An artifact is a file the agent created as a document, such as a report or a guide. When an agent creates a project document, Loro stores it in the gallery.
 
-- **Dónde está:** la pestaña «Artefactos» (en la web, «Artifacts»; en Android, «Artefactos» en el visor de herramientas).
-- **Qué ves:** la lista de artefactos del proyecto, con la conversación que lo creó. El buscador «Buscar artefactos…» filtra la lista.
-- **Abrir:** muestra el archivo. Si el archivo ya no existe, aparece «El archivo ya no existe».
-- **Quitar de la lista:** quita el artefacto de la galería, pero **el archivo se queda en el proyecto**. Es solo una lista.
-- La galería guarda hasta 200 artefactos por proyecto. Cuando hay más, se quedan los más recientes.
+- **Where it is:** the "Artifacts" tab (on the web, "Artifacts"; on Android, "Artifacts" in the tools viewer).
+- **What you see:** the list of project artifacts, with the conversation that created each one. The "Search artifacts…" box filters the list.
+- **Open:** displays the file. If the file no longer exists, you see "The file no longer exists".
+- **Remove from list:** removes the artifact from the gallery, but **the file stays in the project**. It is only a list.
+- The gallery keeps up to 200 artifacts per project. When there are more, the most recent ones are kept.
 
-### 4.10 Tareas programadas
+### 4.10 Scheduled tasks
 
-Una tarea programada es un encargo que se repite: una vez, cada día, cada semana o cada pocas horas. Sirve, por ejemplo, para revisar cada mañana si hay errores en las pruebas o para hacer un resumen de los cambios de la semana.
+A scheduled task is a recurring assignment: once, daily, weekly, or every few hours. It is useful, for example, to check each morning for failing tests or to summarize the week's changes.
 
-#### Dónde está
+#### Where it is
 
-- **En la web:** pestaña «Tareas» (en inglés, «Tasks») del panel de herramientas, con el título «Tareas programadas».
-- **En Android:** la opción «Tareas programadas» de la hoja de herramientas.
+- **On the web:** the "Tasks" tab of the tools panel, titled "Scheduled tasks".
+- **On Android:** the "Scheduled tasks" option in the tools sheet.
 
-#### Crear una tarea
+#### Creating a task
 
-Pulsa «Tarea nueva» y rellena:
+Click "New task" and fill in:
 
-- **Qué pedirle:** el encargo, con el mismo texto que escribirías en el chat.
-- **Motor, modelo, modo y esfuerzo:** qué agente la ejecuta y con qué opciones. Los niveles de esfuerzo son «Bajo», «Medio» y «Alto».
-- **Cuándo:** una de estas cuatro opciones:
-  - **Una vez**, con fecha y hora.
-  - **Cada día**, a una hora.
-  - **Cada semana**, en un día y a una hora.
-  - **Cada tantas horas**, con las horas entre ejecuciones (de 1 a 743).
-- **Solo si el proyecto ha cambiado desde la última vez:** si lo activas, la tarea no llama al agente cuando el proyecto no ha cambiado desde su última ejecución. Aparece como «Omitida: el proyecto no ha cambiado».
-- **Seguir siempre en la misma conversación:** las ejecuciones se suman a una misma conversación en vez de empezar de cero. Si cambias el motor o el proyecto de la tarea, esa conversación se rompe y empieza una nueva.
+- **What to ask:** the prompt, using the same text you would type in the chat.
+- **Engine, model, mode, and effort:** which agent runs it and with which options. Effort levels are "Low", "Medium", and "High".
+- **When:** one of these four options:
+  - **Once**, with a date and time.
+  - **Daily**, at a time.
+  - **Weekly**, on a day and time.
+  - **Every N hours**, with the hours between runs (from 1 to 743).
+- **Only if the project has changed since last time:** if enabled, the task does not call the agent when the project has not changed since its last run. It appears as "Skipped: the project has not changed".
+- **Always continue in the same conversation:** runs are appended to the same conversation instead of starting fresh. If you change the task's engine or project, that conversation link breaks and a new one starts.
 
-Loro admite hasta 50 tareas.
+Loro supports up to 50 tasks.
 
-#### Requisito: Git
+#### Requirement: Git
 
-Solo se admiten proyectos con Git. Si el proyecto no es un repositorio, Loro no crea la tarea. Si el proyecto deja de tenerlo, la tarea aparece como «El proyecto ya no tiene Git».
+Only projects with Git are supported. If the project is not a repository, Loro will not create the task. If the project stops having Git, the task appears as "The project no longer has Git".
 
-#### Dónde se ejecuta
+#### Where it runs
 
-Cada ejecución trabaja en una **copia del proyecto**, no en tu carpeta. Lo que cambie espera tu aprobación en la revisión de cambios: **nada llega a tu proyecto sin que lo apruebes**.
+Each run works in a **working copy of the project**, not in your folder. Whatever it changes waits for your approval in change review: **nothing reaches your project without your approval**.
 
-Si la tarea no tiene nada que contar, el agente responde exactamente «Sin novedades» y Loro no te molesta con un resultado. Si la respuesta dice algo más, aunque empiece por «Sin novedades», sí aparece como resultado.
+If the task has nothing to report, the agent replies exactly "Nothing new" and Loro does not bother you with a result. If the reply says anything else, even if it starts with "Nothing new", it does appear as a result.
 
-#### Qué pasa si el ordenador dormía
+#### What happens if the computer was asleep
 
-- El ordenador debe estar encendido para que la tarea se ejecute.
-- Una ejecución que se perdió mientras el ordenador dormía se hace **una sola vez** al despertar, aunque se hayan perdido varias.
-- Loro puede impedir que el Mac se duerma para que las tareas no se pierdan (por confirmar si está activado por defecto y dónde se ajusta).
+- The computer must be awake for the task to run.
+- A run missed while the computer was asleep runs **only once** upon waking, even if several were missed.
+- Loro can prevent the Mac from sleeping so tasks are not missed (whether it is on by default and where it is configured to be confirmed).
 
-#### Resultados
+#### Results
 
-Cuando una tarea termina con una respuesta, el resultado aparece en la **Actividad**, en la lista «Lo que necesita tu decisión o tu revisión» (sección 4.11). Si configuraste un aviso fuera de la app, también recibes «Tarea programada terminada».
+When a task finishes with a reply, the result appears in **Activity**, under "What needs your decision or review" (section 4.11). If you configured an off-app notification, you also receive "Scheduled task finished".
 
-Si la tarea falla, aparece el resultado de fallo con el motivo.
+If the task fails, the failure result appears with the reason.
 
-#### Acciones de cada tarea
+#### Actions for each task
 
-- **Ejecutar ahora** la lanza en ese momento, sin comprobar si el proyecto ha cambiado.
-- **Pausar** la deja en pausa (aparece como «En pausa»). **Reanudar** la vuelve a activar y recalcula su próxima ejecución, que aparece como «Siguiente».
-- **Ver y editar** cambia el encargo o el momento. La tarea conserva su historial.
-- **Eliminar** pide confirmación («¿Borrar esta tarea?») y la quita.
+- **Run now** launches it immediately, without checking whether the project has changed.
+- **Pause** pauses it (appears as "Paused"). **Resume** turns it back on and recalculates its next run, which appears as "Next".
+- **View and edit** changes the prompt or schedule. The task keeps its history.
+- **Delete** asks for confirmation ("Delete this task?") and removes it.
 
-Si el dispositivo desde el que creaste la tarea deja de estar emparejado, Loro pausa sus tareas.
+If the device from which you created the task is unpaired, Loro pauses its tasks.
 
-#### Tareas que siguen una conversación con cuota agotada
+#### Tasks that continue a conversation with exhausted quota
 
-Si un motor se queda sin cuota en medio de una conversación, esa conversación puede seguir sola un minuto después de que la cuota vuelva. Loro lo dice así: «Esta conversación puede seguir sin ti un minuto después de que vuelva la cuota». Aparece en Tareas programadas, donde puedes cancelarla.
+If an engine runs out of quota in the middle of a conversation, that conversation can continue automatically one minute after quota resets. Loro says: "This conversation can continue without you one minute after quota resets". It appears in Scheduled tasks, where you can cancel it.
 
-### 4.11 Actividad y avisos al dueño
+### 4.11 Activity and owner notifications
 
-La **Actividad** responde a dos preguntas: qué está trabajando ahora, y qué espera tu decisión.
+**Activity** answers two questions: what is running right now, and what is waiting for your decision.
 
-#### Lo que espera tu decisión
+#### What is waiting for your decision
 
-En la web, el panel «Actividad» muestra la lista «Lo que necesita tu decisión o tu revisión». En Android, la opción «Actividad» de la hoja de herramientas muestra el mismo contenido, con un número que indica cuántas cosas esperan. Esto incluye:
+On the web, the "Activity" panel shows the list "What needs your decision or review". On Android, the "Activity" option in the tools sheet shows the same content, with a badge showing how many items are waiting. This includes:
 
-- **Permisos y preguntas** de un agente que está trabajando.
-- **Trabajos en segundo plano**, como una orquestación que trabaja sola. Cancelar la fila **detiene** ese trabajo.
-- **Cambios pendientes de aprobar** de las copias de una conversación.
-- **Resultados de tareas programadas** (sección 4.10).
-- **Informes sin entregar**, cuando un ejecutor de una orquestación no llegó a su principal, por ejemplo porque el proyecto siguió ocupado o el servidor se reinició.
-- **Turnos interrumpidos**: un turno que el servidor no terminó porque se reinició.
-- **Permisos abandonados**: cancelados porque nadie contestó.
+- **Permissions and questions** from a working agent.
+- **Background jobs**, such as an orchestration running on its own. Canceling the row **stops** that job.
+- **Pending changes to approve** from a conversation's working copies.
+- **Scheduled task results** (section 4.10).
+- **Undelivered reports**, when an orchestration worker did not reach its lead, for example because the project remained busy or the server restarted.
+- **Interrupted turns**: a turn the server did not finish because it restarted.
+- **Abandoned permissions**: canceled because nobody answered.
 
-> Quitar de la lista una fila de trabajo que sigue en marcha **la detiene**. No es solo ocultarla.
+> Removing a running job row from the list **stops it**. It does not just hide it.
 
-#### Historial
+#### History
 
-Abajo de la lista, la Actividad guarda un historial de los turnos que han terminado, del más reciente al más antiguo, con las alertas de seguridad. Las alertas avisan de un dispositivo emparejado, de una clave de acceso cambiada, de la terminal remota activada, de muchos intentos fallidos o de rutas sensibles mencionadas en una respuesta.
+Below the list, Activity keeps a history of finished turns, from newest to oldest, along with security alerts. Alerts notify you of a paired device, a changed access key, the remote terminal being turned on, too many failed attempts, or sensitive paths mentioned in a reply.
 
-#### Marcas en la lista de conversaciones
+#### Badges in the conversation list
 
-Cada conversación de la lista muestra una marca según su estado: esperando (a ti), en marcha, con cambios, fallida o lista. Mirar la conversación quita la novedad, salvo que queden cambios por aplicar. Si **tú** paras un turno, no queda ninguna marca, porque lo has hecho tú.
+Each conversation in the list shows a badge based on its state: waiting (for you), running, with changes, failed, or ready. Viewing the conversation clears the unread state, unless there are still changes to apply. If **you** stop a turn, no badge is left, because you stopped it.
 
-#### Avisos dentro de la app
+#### In-app notifications
 
-- En Android, los avisos llegan a «Avisos de Loro» (notificaciones de la app).
-- En la web, los avisos se muestran en la esquina superior derecha y se guardan en la campana de avisos (por confirmar el nombre del botón).
+- On Android, notifications arrive under "Loro notifications" (app notifications).
+- On the web, notifications appear in the top-right corner and are stored in the notification bell (button name to be confirmed).
 
-#### Permisos que pide una herramienta
+#### Tool permission prompts
 
-Cuando una herramienta de Loro necesita tu aprobación (por ejemplo, una acción que publica algo), aparece una tarjeta de permiso. Solo se muestra una tarjeta a la vez. Si no respondes en 10 minutos, Loro rechaza la acción y el agente lo sabe.
+When a Loro tool needs your approval (for example, an action that publishes something), a permission card appears. Only one card is shown at a time. If you do not respond within 10 minutes, Loro denies the action and the agent knows.
 
-#### Aviso fuera de la app
+#### Off-app notification
 
-Puedes configurar **un aviso fuera de la app** en Ajustes: «Aviso fuera de la app (opcional)». Es una dirección web (`http` o `https`) a la que Loro envía un texto corto cuando pasa algo que espera tu decisión:
+You can configure **an off-app notification** in Settings: "Off-app notification (optional)". It is a web address (`http` or `https`) to which Loro sends a short text whenever something is waiting for your decision:
 
-- Un permiso o una pregunta.
-- Un error o el fin de un turno.
-- Un comando de la terminal que ha terminado.
-- Cambios pendientes de aprobar.
-- Una tarea programada terminada.
-- Una alerta de seguridad.
+- A permission or a question.
+- An error or the end of a turn.
+- A finished terminal command.
+- Pending changes to approve.
+- A finished scheduled task.
+- A security alert.
 
-El aviso **nunca incluye** la conversación ni la respuesta del agente. Solo lleva una frase corta. Puedes usarlo con servicios de notificación como ntfy, Telegram o Home Assistant.
+The notification **never includes** the conversation or the agent's reply. It only sends a short sentence. You can use it with notification services such as ntfy, Telegram, or Home Assistant.
 
-Ten en cuenta tres cosas:
+Keep three things in mind:
 
-- Loro envía el aviso en segundo plano, con un límite de 5 segundos. Si el servicio no responde, el aviso **se pierde**: no hay reintentos.
-- La dirección se guarda en claro en el ordenador. Usa una dirección que no te importe que alguien lea en el disco.
-- Las alertas de seguridad usan el mismo aviso. Si lo configuras, recibirás también las alertas de acceso.
+- Loro sends the notification in the background, with a 5-second timeout. If the service does not respond, the notification is **lost**: there are no retries.
+- The URL is stored in plain text on the computer. Use a URL you do not mind someone reading on disk.
+- Security alerts use the same notification. If you configure it, you will also receive access alerts.
 
-### 4.12 Copias de seguridad cifradas
+### 4.12 Encrypted backups
 
-Loro guarda sus datos de trabajo en bases de datos del ordenador: conversaciones, la cola de mensajes, el conocimiento compartido, la actividad y las tareas. Las copias de seguridad cifradas guardan una copia de esas bases en un formato que solo se puede abrir con una clave.
+Loro stores its working data in databases on the computer: conversations, the message Queue, shared knowledge, Activity, and tasks. Encrypted backups save a copy of those databases in a format that can only be opened with a key.
 
-#### Cómo se configura
+#### How to configure it
 
-En Ajustes, en «Copias de seguridad cifradas», eliges la frecuencia:
+In Settings, under "Encrypted backups", choose the frequency:
 
-- **No hacer copias.**
-- **Cada día.** Es la opción por defecto.
-- **Cada semana.**
+- **Do not back up.**
+- **Daily.** This is the default option.
+- **Weekly.**
 
-Si cambias la frecuencia, Loro lo guarda y dice «Copias de seguridad actualizadas.».
+If you change the frequency, Loro saves it and says "Backups updated."
 
-#### Dónde quedan
+#### Where they are stored
 
-- Se guardan en la carpeta de datos de Loro, dentro de `db_backups/programadas`. Cada copia tiene la extensión `.enc`.
-- Loro conserva las **7 últimas copias** de cada base de datos y borra las más antiguas.
+- They are stored in Loro's data folder, inside `db_backups/programadas`. Each backup has the `.enc` extension.
+- Loro keeps the **last 7 backups** of each database and deletes older ones.
 
-#### La clave: backup.key
+#### The key: backup.key
 
-- Las copias se cifran con una clave que Loro crea la primera vez, en el archivo `backup.key`, dentro de la carpeta de datos.
-- **Sin ese archivo no se puede abrir ninguna copia.** Guárdalo también fuera del ordenador, en un lugar seguro.
-- Es una clave propia de las copias. Cambiar la clave de acceso de Loro no la cambia, así que las copias antiguas siguen siendo legibles.
+- Backups are encrypted with a key that Loro creates the first time, in the `backup.key` file inside the data folder.
+- **Without that file, no backup can be opened.** Also keep it outside the computer, in a safe place.
+- It is a key dedicated to backups. Changing Loro's access key does not change it, so old backups remain readable.
 
-#### Qué no cubren
+#### What they do not cover
 
-- **No copian el código de tus proyectos**: solo las bases de datos de Loro (según el código). Tus proyectos deben estar en Git con un remoto, o en otra copia de seguridad.
-- **Las copias de una base antes de una actualización de Loro** se hacen aparte, y **no van cifradas**. Loro guarda las cinco últimas, en la carpeta de datos.
-- **Las bases en uso** tampoco están cifradas: solo las copias programadas lo están.
+- **They do not back up your project code**: only Loro's databases (according to the code). Your projects should be in Git with a remote, or in another backup.
+- **Pre-update database backups** are created separately, and **are not encrypted**. Loro keeps the last five, in the data folder.
+- **Active databases** are not encrypted either: only scheduled backups are.
 
-#### Restaurar
+#### Restoring
 
-No he encontrado en la app una pantalla para restaurar una copia (por confirmar). Si necesitas recuperar una base, haz primero una copia de la carpeta de datos entera y pide ayuda antes de tocar nada.
+I did not find a screen in the app to restore a backup (to be confirmed). If you need to recover a database, first make a copy of the entire data folder and ask for help before touching anything.
 
-### 4.13 Modo seguro y permisos del agente
+### 4.13 Safe mode and agent permissions
 
-El modo seguro hace que el agente pida tu permiso antes de acciones sensibles. Y hay otros mecanismos que siempre están activos.
+Safe mode makes the agent ask your permission before sensitive actions. And there are other mechanisms that are always active.
 
-#### Modo seguro
+#### Safe mode
 
-- **En la web:** «Modo seguro: pedir permiso antes de acciones sensibles» (en el chat, «Modo seguro (pedir permiso)»).
-- **En Android:** en Ajustes, la sección «Acciones de riesgo y modo seguro», con el interruptor «Modo seguro» y la explicación «Pedir confirmación antes de acciones sensibles».
-- Es un ajuste general de la sesión: no se elige por proyecto (por confirmar).
+- **On the web:** "Safe mode: ask permission before sensitive actions" (in the chat, "Safe mode (ask permission)").
+- **On Android:** in Settings, the "Risky actions and Safe mode" section, with the "Safe mode" toggle and the explanation "Ask confirmation before sensitive actions".
+- It is a global session setting: it is not chosen per project (to be confirmed).
 
-Con el modo seguro activo:
+With Safe mode enabled:
 
-- **Claude Code** y **Codex** te preguntan antes de cada acción. Solo quedan en solo lectura si el chat está en modo Plan o si el turno no tiene a nadie a quien preguntar.
-- **OpenCode** usa su agente de plan (solo lectura).
-- Las herramientas de Loro, como las que publican o cambian algo, **te piden permiso** con la tarjeta de permiso de la Actividad.
+- **Claude Code** and **Codex** ask you before each action. They are only read-only if the chat is in Plan mode or if the turn has no one to ask.
+- **OpenCode** uses its plan agent (read-only).
+- Loro tools, such as those that publish or modify something, **ask your permission** via the Activity permission card.
 
-#### Modos del chat
+#### Chat modes
 
-Cada chat tiene un modo que decide qué puede hacer el agente. Para Claude Code, los modos son:
+Each chat has a mode that decides what the agent can do. For Claude Code, the modes are:
 
-- **Plan:** solo lectura. El agente analiza y propone, pero no cambia archivos.
-- **Acepta cambios** (así lo llama Android; el nombre en la web es por confirmar): el agente puede editar archivos. Los comandos que no estén aprobados de antemano se deniegan.
-- **Auto:** Claude Code decide por sí mismo qué acciones son seguras.
+- **Plan:** read-only. The agent analyzes and proposes, but does not modify files.
+- **Accept changes** (as Android calls it; the web name is to be confirmed): the agent can edit files. Commands that are not pre-approved are denied.
+- **Auto:** Claude Code decides on its own which actions are safe.
 
-En Ajustes → Motores, el grupo «¿Cuánta libertad le das al agente?» de Claude Code (Edit files / Automatic / No restrictions) cambia lo que hace el modo Auto. Con «No restrictions» (`bypassPermissions`), Auto se ejecuta **sin ninguna comprobación de permisos**. Úsalo solo si confías del todo en el encargo.
+In Settings → Engines, the "How much freedom do you give the agent?" group for Claude Code (Edit files / Automatic / No restrictions) changes what Auto mode does. With "No restrictions" (`bypassPermissions`), Auto runs **with no permission checks at all**. Use it only if you fully trust the task.
 
-#### Otras barreras que siempre están
+#### Other barriers that are always on
 
-- **Rutas protegidas:** las claves y credenciales de tu usuario nunca se entregan al chat, aunque el agente las pida (sección 4.1).
-- **Secretos del proyecto:** lo que el agente imprime con un secreto aparece oculto en la pantalla (sección 4.1).
-- **Acciones que publican:** piden confirmación antes de ejecutarse (sección 4.7).
-- **Terminal remota:** apagada por defecto (sección 4.6).
+- **Protected paths:** your user's keys and credentials are never handed over to the chat, even if the agent asks for them (section 4.1).
+- **Project secrets:** whatever the agent prints containing a secret appears hidden on screen (section 4.1).
+- **Publishing actions:** ask for confirmation before running (section 4.7).
+- **Remote terminal:** off by default (section 4.6).
+
+---
+# 5. Memories, settings, and help
+
+This chapter explains four things: how agents share what they learn (memories and skills), how to connect Loro with external tools (MCP servers), the prompt library, and all **Settings** screens. The last section is a help guide: frequently asked questions, what to do when something goes wrong, a glossary, and a security summary.
+
+The screens are described as they appear on the web and in the Android app. When something differs between the two, you will see "On the web" or "On Android". When we could not confirm a detail by reading the code, you will see it written as "(to be confirmed)".
+
+![Settings on the web: section menu and search box](screenshots/guia/ajustes-web.png)
 
 ---
 
-# 5. Memorias, ajustes y ayuda
+### 5.1 Memories and skills
 
-Este capítulo explica cuatro cosas: cómo los agentes comparten lo que aprenden (memorias y skills), cómo conectar Loro con herramientas externas (servidores MCP), la biblioteca de prompts, y todas las pantallas de **Ajustes**. El último apartado es una ayuda: preguntas frecuentes, qué hacer cuando algo falla, un glosario y un resumen de seguridad.
+Agents forget what they learned as soon as a conversation ends. **Memories** and **skills** are how they remember it, and how what one learns becomes known to all engines (Claude Code, Codex, Antigravity, and OpenCode).
 
-Las pantallas se describen tal y como aparecen en la web y en la app Android. Cuando algo cambia de un sitio a otro, verás «En la web» o «En Android». Cuando no hemos podido confirmar un detalle leyendo el código, lo verás escrito como «(por confirmar)».
+#### What each one is
 
-![Ajustes en la web: menú de secciones y buscador](screenshots/guia/ajustes-web.png)
+**Memory.** A brief note: a sentence or two. For example: "The test server is restarted with `make dev-restart`" or "I prefer commits in Spanish". Each memory can be up to 2,000 characters. When a conversation starts, the agent receives memories in a context block. That block has a total budget of **1,500 characters** per project; if memories exceed that, the ones that do not fit are left out (see "When memory is full", below).
 
----
+**Skill.** A guide or a long procedure: how to deploy an application step by step, how to review a change, how to prepare a test database. A skill lives in a folder containing a `SKILL.md` file. The agent does not receive the full guide at the start: it only receives its **name** and **description**, and reads it when a task needs it. That is why a skill does not take up memory space.
 
-### 5.1 Memorias y skills
+Rule of thumb: if it fits in one sentence, it is a **memory**; if it is a set of steps, it is a **skill**.
 
-Los agentes olvidan lo que aprendieron en cuanto termina una conversación. Las **memorias** y las **skills** son la forma de que no lo olviden, y de que lo que aprende uno lo sepan todos los motores (Claude Code, Codex, Antigravity y OpenCode).
+#### Where to find it
 
-#### Qué es cada cosa
+**On the web.** In the chat bar there is a **Knowledge** button. It displays a number when there are pending proposals. The panel has four tabs: **Memories**, **Proposals**, **Skills**, and **Discover**.
 
-**Memoria.** Es una nota breve: una frase o dos. Por ejemplo: «El servidor de pruebas se reinicia con `make dev-restart`» o «Prefiero que los commits vayan en español». Cada memoria puede tener hasta 2000 caracteres. Al empezar una conversación, el agente recibe las memorias en un bloque de contexto. Ese bloque tiene un presupuesto total de **1500 caracteres** por proyecto; si las memorias ocupan más, las que no caben quedan fuera (ver «Cuando la memoria está llena», más abajo).
+**On Android.** It opens from the chat actions sheet, via the **Knowledge** option. The number of pending proposals appears there too.
 
-**Skill.** Es una guía o un procedimiento largo: cómo desplegar una aplicación paso a paso, cómo revisar un cambio, cómo preparar una base de datos de pruebas. Una skill vive en una carpeta con un archivo `SKILL.md`. El agente no recibe la guía completa al empezar: solo recibe su **nombre** y su **descripción**, y la lee cuando una tarea la necesita. Por eso una skill no ocupa espacio en la memoria.
+![Knowledge: memories and pending proposals](screenshots/09-knowledge.png)
 
-Regla práctica: si cabe en una frase, es una **memoria**; si son pasos, es una **skill**.
+#### Project-specific or general memories
 
-#### Dónde está
+Each memory has a **scope**:
 
-**En la web.** En la barra del chat hay un botón de **Conocimiento**. Muestra un número cuando hay propuestas pendientes. El panel tiene cuatro pestañas: **Memorias**, **Propuestas**, **Skills** y **Descubrir**.
+- **Project:** only received by agents working in that project.
+- **General:** received by all agents, in any project.
 
-**En Android.** Se abre desde la hoja de acciones del chat, con la opción **Conocimiento**. Ahí también aparece el número de propuestas pendientes.
+In the Memories tab you can filter by **All**, **Project**, or **General**. A subfolder of a project shares its project's memory (Loro looks for the repository root).
 
-![Conocimiento: memorias y propuestas pendientes](screenshots/09-knowledge.png)
+#### Create a memory
 
-#### Memorias por proyecto o generales
+1. Open Knowledge and tap **New memory**.
+2. Write the text. You can add a title; if you leave it empty, Loro uses the first line.
+3. Choose the **category**:
+   - **Environment**: how something is set up ("the database runs on port 5433").
+   - **Pitfall**: something that causes problems and is worth remembering.
+   - **Preference**: how you prefer the agent to work.
+   - **Decision**: something already decided that should not be revisited.
+   - **Location**: where things are (folders, servers, accounts).
+   - **Other**.
+4. Choose the **scope**: this project or all projects.
+5. Save.
 
-Cada memoria tiene un **ámbito**:
+Rules that Loro enforces:
 
-- **Proyecto:** solo la reciben los agentes que trabajan en ese proyecto.
-- **General:** la reciben todos los agentes, en cualquier proyecto.
+- **Never save passwords or keys.** Loro rejects texts that look like a secret. Save only where they are stored.
+- If a similar memory already exists, Loro warns you with "A similar memory already exists. Save both?". You can choose **Save as new** or cancel and edit the existing one.
 
-En la pestaña Memorias puedes filtrar por **Todas**, **Proyecto** o **General**. Una subcarpeta de un proyecto comparte la memoria de su proyecto (Loro busca la raíz del repositorio).
+#### Edit, remove, and delete
 
-#### Crear una memoria
+- **Edit:** change a memory's text, title, category, scope, or project. When you save, the agent receives the new version in the next conversation where it is needed.
+- **Delete memory:** removes it. It asks you first; agents stop receiving it.
 
-1. Abre Conocimiento y pulsa **Nueva memoria**.
-2. Escribe el texto. Puedes poner un título; si lo dejas vacío, Loro usa la primera línea.
-3. Elige la **categoría**:
-   - **Entorno**: cómo está montado algo («la base de datos corre en el puerto 5433»).
-   - **Trampa**: algo que da problemas y conviene recordar.
-   - **Preferencia**: cómo prefieres que trabaje el agente.
-   - **Decisión**: algo que ya se decidió y no hay que volver a discutir.
-   - **Ubicación**: dónde están las cosas (carpetas, servidores, cuentas).
-   - **Otro**.
-4. Elige el **ámbito**: este proyecto o todos.
-5. Guarda.
+If you want to keep a copy of your memories, export them first (see "Import and export"). (To be confirmed whether a deleted memory can be recovered.)
 
-Reglas que Loro aplica:
+#### When memory is full
 
-- **Nunca guardes contraseñas ni claves.** Loro rechaza los textos que parecen un secreto. Guarda solo dónde están.
-- Si ya hay una memoria parecida, Loro te avisa con «Ya hay una memoria parecida. ¿Guardar las dos?». Puedes elegir **Guardar como nueva** o cancelar y editar la existente.
+If a project's memories exceed 1,500 characters, the panel displays the warning **"Memories exceed the limit"**, with the text "Memories take up X characters. Only 1,500 characters fit at the start of each conversation". Below it appears the list of memories that are **left out**: no agent receives them.
 
-#### Editar, quitar y borrar
+You have three options:
 
-- **Editar:** cambia el texto, el título, la categoría, el ámbito o el proyecto de una memoria. Al guardar, el agente recibe la versión nueva en la siguiente conversación en la que haga falta.
-- **Borrar memoria:** la elimina. Antes te pregunta; los agentes dejan de recibirla.
+1. **Group several into a skill.** Select the memories (on the web, using each one's checkbox) and click **Group into a skill**.
+2. **Edit manually** the corresponding skill and delete the memories afterward.
+3. **Ask an agent.** Any agent can read memories and skills and propose a skill that retires the memories when you approve it.
 
-Si quieres conservar una copia de tus memorias, expórtalas antes (ver «Importar y exportar»). (Por confirmar si una memoria borrada puede recuperarse.)
+A memory that does not fit is **skipped**, not truncated: subsequent ones can still fit.
 
-#### Cuando la memoria está llena
+#### Convert a memory into a skill
 
-Si las memorias de un proyecto ocupan más de 1500 caracteres, el panel muestra el aviso **«Las memorias pasan del límite»**, con el texto «Las memorias ocupan X caracteres. Solo caben 1500 caracteres al inicio de cada conversación». Debajo aparece la lista de las memorias que **se quedan fuera**: ningún agente las recibe.
+When a memory grows or becomes a procedure, click **Convert to skill** on that memory. The skill editor opens with the text already copied in:
 
-Tienes tres salidas:
+- **Name:** lowercase with hyphens (for example, `desplegar-staging`).
+- **Description:** when to use it. This is the only thing the agent sees before reading it, so it should be clear.
+- **Procedure:** the Markdown content.
+- **For:** this project or all projects.
 
-1. **Agrupar varias en una skill.** Marca las memorias (en la web, con la casilla de cada una) y pulsa **Agrupar en una skill**.
-2. **Editar a mano** la skill que corresponda y borrar después las memorias.
-3. **Pedírselo a un agente.** Cualquier agente puede leer memorias y skills y proponer una skill que retire las memorias cuando la apruebes.
+Click **Review and create**. If you are coming from multiple memories, you will see the list of those that will be **retired** ("Creating this retires these memories"): they are removed from memory because their content is now in the skill.
 
-Una memoria que no cabe se **salta**, no se corta: las siguientes sí pueden entrar.
+If a skill with that name already exists, the editor offers **Update existing**. The previous one is replaced, though Loro keeps a backup copy of the prior version.
 
-#### Convertir una memoria en skill
+#### Proposals: agents propose, you decide
 
-Cuando una memoria crece o es un procedimiento, pulsa **Convertir en skill** en esa memoria. Se abre el editor de skill con el texto ya copiado:
+Agents **do not save anything on their own**. When an agent discovers something useful, it proposes it: a new memory, a change to a memory, or a new skill. The proposal stays in the **Proposals** tab until you review it.
 
-- **Nombre:** en minúsculas y con guiones (por ejemplo, `desplegar-staging`).
-- **Descripción:** cuándo usarla. Es lo único que verá el agente antes de leerla, así que conviene que sea clara.
-- **Procedimiento:** el contenido en Markdown.
-- **Para:** este proyecto o todos los proyectos.
+For each proposal you can:
 
-Pulsa **Revisar y crear**. Si vienes de varias memorias, verás la lista de las que se van a **retirar** («Al crearla se retiran estas memorias»): se quitan de la memoria porque su contenido ya está en la skill.
+- **Approve.** It becomes an active memory (or skill), and all agents will receive it from the next conversation where it is needed. On Android, the button is **Approve**; if there are several, **Approve all**.
+- **Edit and save.** Change the text before approving it.
+- **Discard.** The proposal disappears. Loro will not propose something similar again for 14 days.
+- **Save both.** If the proposal replaces an existing memory and you prefer to keep both, choose this option. If you do not choose it, the proposal updates the existing memory and no duplicates are created.
 
-Si ya existe una skill con ese nombre, el editor te ofrece **Actualizar la existente**. Se sustituye la anterior, pero Loro guarda una copia de la versión previa.
+If the proposal is for a new skill, the **Review skill proposal** view lets you inspect and edit the content, scope, and path. If a skill with the same name already exists, you choose **Update existing** or do not create it.
 
-#### Propuestas: los agentes proponen, tú decides
+**The proposals counter.** The number of pending proposals appears:
 
-Los agentes **no guardan nada por su cuenta**. Cuando un agente descubre algo útil, lo propone: una memoria nueva, un cambio en una memoria o una skill nueva. La propuesta queda en la pestaña **Propuestas** hasta que la revisas.
+- On the web, as a badge on the Knowledge button.
+- On Android, in the chat actions sheet, on the Knowledge option.
+- Inside the panel, on the Proposals tab.
 
-Para cada propuesta puedes:
+When the number reaches zero, there is nothing to review. The empty-state text says: "No pending proposals. When an agent discovers something useful, it will appear here for you to decide".
 
-- **Aprobar.** Pasa a ser una memoria (o una skill) activa, y todos los agentes la recibirán desde la siguiente conversación en la que haga falta. En Android, el botón es **Aprobar**; si hay varias, **Aprobar todo**.
-- **Editar y guardar.** Cambias el texto antes de aprobarla.
-- **Descartar.** La propuesta desaparece. Loro no vuelve a proponer algo parecido durante 14 días.
-- **Guardar las dos.** Si la propuesta reemplaza a una memoria existente y prefieres conservar ambas, elige esta opción. Si no la eliges, la propuesta actualiza la memoria existente y no se crean duplicados.
-
-Si la propuesta es de una skill nueva, el texto **Revisar propuesta de skill** te deja ver y editar el contenido, el ámbito y la ruta. Si ya existe una skill con el mismo nombre, eliges **Actualizar la existente** o no la creas.
-
-**El contador de propuestas.** El número de propuestas pendientes aparece:
-
-- En la web, como una insignia sobre el botón de Conocimiento.
-- En Android, en la hoja de acciones del chat, en la opción Conocimiento.
-- Dentro del panel, en la pestaña Propuestas.
-
-Cuando el número llega a cero, no hay nada que revisar. El texto vacío dice: «No hay propuestas pendientes. Cuando un agente descubra algo útil, aparecerá aquí para que decidas».
-
-**Pedir cambios a un agente.** También puedes pedírselo en el chat, con frases como «actualiza la memoria sobre el despliegue» o «convierte las memorias de despliegue en una skill». Lo que proponga el agente espera tu aprobación igual que cualquier otra propuesta.
+**Asking an agent for changes.** You can also ask in chat, with phrases like "update the deployment memory" or "convert the deployment memories into a skill". Whatever the agent proposes waits for your approval just like any other proposal.
 
 #### Skills
 
-La pestaña **Skills** lista las skills disponibles para el proyecto actual: las del propio proyecto (en la carpeta `.agents/skills` del proyecto o en `.claude/skills`) y las generales (guardadas en la carpeta de datos de Loro o en carpetas que tú registres).
+The **Skills** tab lists the skills available for the current project: those from the project itself (in the project's `.agents/skills` folder or in `.claude/skills`) and general ones (stored in Loro's data folder or in folders you register).
 
-- Una skill del **proyecto** gana a una **general** con el mismo nombre.
-- Puedes **activar o desactivar** cada skill. Una skill desactivada no aparece a los agentes.
-- **Ver** muestra su contenido; **Editar y guardar** lo cambia.
-- Si quieres usar skills que tienes en otra carpeta de tu ordenador, usa **Añadir carpeta** (en la pestaña Skills, sección **Carpetas de skills generales**). Te pide la ruta de una carpeta que contiene carpetas con un `SKILL.md`.
+- A **project** skill overrides a **general** skill with the same name.
+- You can **enable or disable** each skill. A disabled skill is not shown to agents.
+- **View** displays its content; **Edit and save** changes it.
+- If you want to use skills stored in another folder on your computer, use **Add folder** (in the Skills tab, under **General skill folders**). It asks for the path of a folder that contains subfolders with a `SKILL.md`.
 
-Loro **no copia ni instala** skills que encuentra en tus carpetas: solo las lista y las entrega a los agentes.
+Loro **does not copy or install** skills it finds in your folders: it only lists them and hands them to agents.
 
-#### Descubrir: skills y servidores MCP de otras personas
+#### Discover: third-party skills and MCP servers
 
-La pestaña **Descubrir** busca skills hechas por otras personas y servidores MCP (herramientas externas, ver el apartado 5.2). Tiene dos fuentes: **Skills** y **Servidores MCP**. En Android aparece como **Descubrir**, con las mismas dos opciones.
+The **Discover** tab searches for skills created by other people and MCP servers (external tools, see section 5.2). It has two sources: **Skills** and **MCP servers**. On Android it appears as **Discover**, with the same two options.
 
-El flujo es siempre el mismo:
+The flow is always the same:
 
-1. Escribe lo que buscas («Qué buscar»).
-2. Abre la **ficha** de un resultado. Antes de instalar nada, la ficha te enseña:
-   - El texto completo de la skill, o lo que ejecutaría un servidor MCP.
-   - Un **análisis del texto**: si menciona comandos de terminal, borrados de archivos, variables de entorno o claves, si intenta cambiar las reglas del agente, o qué direcciones de internet cita.
-   - La **salud del repositorio**: si está archivado, si no tiene licencia, si es una copia de otro repositorio o si no se actualiza desde hace más de un año.
-3. Pulsa **Proponer instalación** (en una skill) o **Instalar en Loro** (en un servidor MCP).
+1. Type what you are looking for ("What to search").
+2. Open a result's **card**. Before installing anything, the card shows you:
+   - The full text of the skill, or what an MCP server would execute.
+   - A **text analysis**: whether it mentions terminal commands, file deletions, environment variables or keys, whether it tries to alter the agent's rules, or which web addresses it references.
+   - The **repository health**: whether it is archived, has no license, is a fork of another repository, or has not been updated in over a year.
+3. Click **Propose install** (for a skill) or **Install in Loro** (for an MCP server).
 
-Lo que instalas **no se activa solo**: una skill pasa a Propuestas y la apruebas tú; un servidor MCP se instala **desactivado** y tú decides para qué proyectos se enciende.
+What you install **does not activate automatically**: a skill goes to Proposals and you approve it yourself; an MCP server is installed **disabled** and you decide which projects to enable it for.
 
-El análisis es automático y se basa solo en el texto. Un resultado sin avisos **no es una garantía**: la propia pantalla lo dice. Lee la skill antes de aprobarla. Un agente seguirá lo que diga.
+The analysis is automatic and based solely on the text. A result with no warnings **is not a guarantee**: the screen itself states this. Read the skill before approving it. An agent will follow whatever it says.
 
-#### Qué recibe cada agente
+#### What each agent receives
 
-Al empezar una conversación, Loro prepara un bloque de contexto con las memorias que caben y la lista de skills. Si nada ha cambiado desde la última vez en esa conversación, el agente solo recibe un recordatorio corto, para no repetir el bloque entero en cada mensaje.
+When a conversation starts, Loro prepares a context block with the memories that fit and the list of skills. If nothing has changed since the last time in that conversation, the agent only receives a short reminder, so it does not repeat the whole block in every message.
 
-- **Con herramientas de Loro (MCP):** el agente ve los títulos de las memorias que no caben y puede leerlas cuando las necesita. Lee las skills completas bajo demanda.
-- **Sin herramientas de Loro:** recibe las memorias completas (dentro del presupuesto) y la ruta de cada skill.
-- **Antigravity** no puede usar servidores MCP externos: recibe las memorias completas dentro del presupuesto y la ruta de cada skill (ver 5.2).
+- **With Loro tools (MCP):** the agent sees the titles of memories that do not fit and can read them when needed. It reads full skills on demand.
+- **Without Loro tools:** it receives the full memories (within the budget) and the path to each skill.
+- **Antigravity** cannot use external MCP servers: it receives the full memories within the budget and the path to each skill (see 5.2).
 
-El agente también puede **proponer** memorias y skills (lo que hace que aparezcan en Propuestas), pero nunca las guarda por su cuenta.
+The agent can also **propose** memories and skills (which makes them appear in Proposals), but it never saves them on its own.
 
-#### Importar y exportar
+#### Import and export
 
-- **Exportar** guarda las memorias activas y las skills del proyecto en un archivo JSON. Los secretos que aparezcan en el texto se ocultan antes de exportar.
-- **Importar** lee ese archivo. Las **memorias** se añaden directamente. Las **skills** llegan como **propuestas**, para que las revises antes de que los agentes las usen.
+- **Export** saves the project's active memories and skills into a JSON file. Any secrets appearing in the text are redacted before exporting.
+- **Import** reads that file. **Memories** are added directly. **Skills** arrive as **proposals**, so you can review them before agents use them.
 
-Antes de importar, Loro te pide confirmación con el recuento: «Memorias: X · Skills: Y. Los agentes leen todo esto: importa solo archivos de confianza». Al terminar muestra el resultado: **Memorias**, **Skills por revisar** y **Omitidas**. Las omitidas son las que ya existían con el mismo texto o no eran válidas.
+Before importing, Loro asks for confirmation with the count: "Memories: X · Skills: Y. Agents read all of this: import only trusted files". When finished, it displays the result: **Memories**, **Skills to review**, and **Skipped**. Skipped items are those that already existed with the same text or were invalid.
 
-Un archivo que no es de conocimiento de Loro se rechaza con «Ese archivo no es de conocimiento de Loro».
+A file that is not a Loro knowledge file is rejected with "That file is not a Loro knowledge file".
 
-#### Resumen de memorias y skills
+#### Summary of memories and skills
 
-| Qué es | Cuánto ocupa | Quién la guarda | Cómo llega al agente |
+| What it is | Size limit | Who saves it | How it reaches the agent |
 |---|---|---|---|
-| Memoria | Hasta 2000 caracteres; el conjunto de cada proyecto cabe en 1500 | Tú, o tú tras aprobar una propuesta | Al empezar la conversación, dentro del presupuesto |
-| Skill | Hasta 50 000 caracteres por skill; no ocupa el presupuesto de memorias | Tú, o tú tras aprobar una propuesta | Nombre y descripción; el contenido se lee cuando hace falta |
+| Memory | Up to 2,000 characters; a project's combined set fits in 1,500 | You, or you after approving a proposal | At the start of the conversation, within the budget |
+| Skill | Up to 50,000 characters per skill; does not count toward the memory budget | You, or you after approving a proposal | Name and description; the content is read when needed |
 
 ---
-### 5.2 Servidores MCP y herramientas
+### 5.2 MCP servers and tools
 
-**MCP** es una forma estándar de dar herramientas extra a un agente: poder leer tu conocimiento de Loro, consultar el estado de los motores, ejecutar las pruebas del proyecto o usar una herramienta de terceros. En Loro hay dos tipos:
+**MCP** is a standard way to give an agent extra tools: reading your Loro knowledge, checking engine status, running project tests, or using a third-party tool. In Loro there are two types:
 
-1. **Herramientas de Loro.** Son 24, todas empiezan por `loro_`, y vienen con Loro. Puedes ver cuáles están activas y apagar las que no quieras que use ningún agente.
-2. **Servidores externos.** Son programas de terceros que instalas desde **Descubrir** (ver 5.1). Cada uno añade sus propias herramientas.
+1. **Loro tools.** There are 24, all starting with `loro_`, and they ship with Loro. You can see which ones are active and turn off any you do not want any agent to use.
+2. **External servers.** These are third-party programs you install from **Discover** (see 5.1). Each one adds its own tools.
 
-Además, cada proyecto puede tener sus **acciones del proyecto**: los comandos de revisar código, compilar, probar y desplegar que el agente puede ejecutar.
+In addition, each project can have its **project actions**: the commands to lint, build, test, and deploy that the agent can run.
 
-#### Herramientas de Loro
+#### Loro tools
 
-**En la web:** Ajustes → **MCP**, sección **Herramientas disponibles para los agentes**.
-**En Android:** Ajustes → **Herramientas MCP**, sección **Herramientas disponibles**.
+**On the web:** Settings → **MCP**, section **Tools available to agents**.
+**On Android:** Settings → **MCP tools**, section **Available tools**.
 
-Cada herramienta tiene un interruptor. Si la apagas, el agente no la ve en su lista de herramientas. Al guardar, Loro avisa: «Guardado. Se aplica en el siguiente turno». Un turno que ya está en marcha sigue con la lista que tenía.
+Each tool has a toggle switch. If you turn it off, the agent does not see it in its tool list. When saving, Loro notifies you: "Saved. Applies on the next turn". A turn that is already running continues with the list it started with.
 
-Estas son las 24 herramientas, con el nombre con el que aparecen en la pantalla:
+These are the 24 tools, with the labels shown on screen:
 
-**Memoria y skills (disponibles en todos los turnos)**
+**Memories and skills (available on all turns)**
 
-- `loro_list_knowledge`: Buscar en memoria y skills.
-- `loro_read_memory`: Leer una memoria.
-- `loro_read_skill`: Leer una skill.
-- `loro_propose_memory`: Proponer memorias.
-- `loro_propose_skill`: Proponer skills.
-- `loro_propose_orchestrator_profile`: Proponer equipo del orquestador.
+- `loro_list_knowledge`: Search memories and skills.
+- `loro_read_memory`: Read a memory.
+- `loro_read_skill`: Read a skill.
+- `loro_propose_memory`: Propose memories.
+- `loro_propose_skill`: Propose skills.
+- `loro_propose_orchestrator_profile`: Propose orchestrator team.
 
-**Orquestador (solo el agente principal)**
+**Orchestrator (principal agent only)**
 
-- `loro_delegate`: Delegar encargos (orquestador).
-- `loro_read_report`: Leer el informe de un ejecutor.
-- `loro_team_status`: Ver qué hace cada ejecutor.
-- `loro_team_message`: Escribir a un ejecutor en marcha.
-- `loro_close_decision`: Cerrar decisiones del equipo.
-- `loro_rate_delegation`: Valorar encargos.
-- `loro_ask_user`: Preguntar al usuario con tarjeta.
+- `loro_delegate`: Delegate tasks (orchestrator).
+- `loro_read_report`: Read an executor's report.
+- `loro_team_status`: See what each executor is doing.
+- `loro_team_message`: Write to a running executor.
+- `loro_close_decision`: Close team decisions.
+- `loro_rate_delegation`: Rate delegations.
+- `loro_ask_user`: Ask the user with a card.
 
-**Equipo (solo los ejecutores del orquestador)**
+**Team (orchestrator executors only)**
 
-- `loro_ask_principal`: Preguntar al principal.
-- `loro_team_note`: Dejar notas en el tablón del equipo.
-- `loro_team_inbox`: Leer lo que llega del equipo.
-- `loro_team_decision`: Apuntar decisiones sin respuesta.
+- `loro_ask_principal`: Ask the principal agent.
+- `loro_team_note`: Leave notes on the team board.
+- `loro_team_inbox`: Read incoming team messages.
+- `loro_team_decision`: Record unanswered decisions.
 
-**Git, proyecto y utilidades**
+**Git, project, and utilities**
 
-- `loro_git`: Git seguro.
-- `loro_project_action`: Lint, test, build y deploy.
-- `loro_previous_conversation`: Leer la conversación anterior (relevo).
-- `loro_send_file`: Enviar archivos al móvil.
-- `loro_search_conversations`: Buscar conversaciones del proyecto.
-- `loro_server_status`: Estado de motores y cuotas.
-- `loro_report_progress`: Avisos de progreso por voz.
+- `loro_git`: Safe Git.
+- `loro_project_action`: Lint, test, build, and deploy.
+- `loro_previous_conversation`: Read the previous conversation (handoff).
+- `loro_send_file`: Send files to mobile.
+- `loro_search_conversations`: Search project conversations.
+- `loro_server_status`: Engine and quota status.
+- `loro_report_progress`: Voice progress updates.
 
-Algunas reglas que aplican las herramientas, sin importar si están activadas:
+A few rules the tools enforce regardless of whether they are enabled:
 
-- `loro_git` solo hace escrituras (guardar cambios, ramas, fusionar o subir) fuera de los turnos de **solo lectura**. Bloquea archivos sensibles (claves, `.env`, temporales) y exige confirmación para fusionar o subir cambios.
-- `loro_send_file` solo envía archivos según las reglas de descarga del servidor (ver el resumen de seguridad, en la ayuda).
-- `loro_search_conversations` busca solo dentro del **mismo proyecto**.
+- `loro_git` only performs writes (saving changes, branching, merging, or pushing) outside **read-only** turns. It blocks sensitive files (keys, `.env`, temporary files) and requires confirmation to merge or push changes.
+- `loro_send_file` only sends files according to the server's download rules (see the security summary in the help section).
+- `loro_search_conversations` searches only within the **same project**.
 
-#### Servidores externos
+#### External servers
 
-Un servidor externo es un programa que alguien publicó y que se añade a Loro para que los agentes lo usen. Puede ejecutarse en tu ordenador (**local**) o estar en el equipo de otra persona (**remoto**). Esa diferencia importa, así que la ficha la marca:
+An external server is a published program added to Loro for agents to use. It can run on your computer (**local**) or on someone else's machine (**remote**). That distinction matters, so the card marks it clearly:
 
-- **Local:** ejecuta código en tu equipo, con tus permisos. Puede leer tus archivos y usar la red.
-- **Remoto:** es un servicio en el equipo de otra persona. Lo que el agente le envía sale de tu máquina.
+- **Local:** runs code on your machine, with your permissions. It can read your files and access the network.
+- **Remote:** a service running on someone else's machine. What the agent sends to it leaves your computer.
 
-Pasos para añadir uno:
+Steps to add one:
 
-1. Busca el servidor en **Descubrir → Servidores MCP** y abre su ficha. La ficha dice qué ejecutaría, qué claves pide y qué salud tiene el repositorio.
-2. Pulsa **Instalar en Loro**. Se instala **apagado**.
-3. Si pide claves (por ejemplo, un token de un servicio), guárdalas en la ficha. Los valores se guardan y nunca se vuelven a mostrar; la pantalla solo indica si la clave está puesta.
-4. **Enciende** el servidor para **Este proyecto** o para **Todos los proyectos**.
+1. Find the server in **Discover → MCP servers** and open its card. The card explains what it would run, which keys it requires, and the health of the repository.
+2. Click **Install in Loro**. It is installed **disabled**.
+3. If it requires keys (for example, a service token), save them in the card. Values are stored and never displayed again; the screen only indicates whether the key is set.
+4. **Enable** the server for **This project** or for **All projects**.
 
-Reglas importantes:
+Important rules:
 
-- Si falta una clave obligatoria, el servidor **no se da a ningún turno**, y la pantalla lo indica con «Faltan claves, así que no se da a ningún turno».
-- Un turno que **solo lee** nunca recibe servidores externos.
-- **Antigravity no puede usar servidores MCP externos.** Claude Code, Codex y OpenCode sí.
-- Un servidor remoto que necesita cabeceras de autenticación no se pasa a Codex (por confirmar: la pantalla no lo avisa).
-- **Desinstalar** un servidor borra también sus claves. Antes te pregunta: «¿Quitar este servidor MCP? Sus claves también se borran».
+- If a required key is missing, the server **is not provided to any turn**, and the screen indicates this with "Missing keys, so it is not provided to any turn".
+- A **read-only** turn never receives external servers.
+- **Antigravity cannot use external MCP servers.** Claude Code, Codex, and OpenCode can.
+- A remote server that requires authentication headers is not passed to Codex (to be confirmed: the screen does not warn about this).
+- **Uninstalling** a server also deletes its keys. It asks first: "Remove this MCP server? Its keys will also be deleted".
 
-#### Acciones del proyecto
+#### Project actions
 
-Las acciones del proyecto son los comandos que el agente puede ejecutar en ese proyecto para comprobar su trabajo.
+Project actions are the commands the agent can run in a project to verify its work.
 
-**En la web:** Ajustes → **MCP**, sección **Acciones del proyecto**.
-**En Android:** Ajustes → **Herramientas MCP**, sección **Acciones del proyecto**.
+**On the web:** Settings → **MCP**, section **Project actions**.
+**On Android:** Settings → **MCP tools**, section **Project actions**.
 
-Hay cuatro comandos:
+There are four commands:
 
-- **Lint (revisar código):** busca errores de estilo o de calidad.
-- **Pruebas:** ejecuta la batería de pruebas del proyecto (por confirmar el nombre exacto en pantalla).
-- **Compilar** (`build`): genera la versión del proyecto.
-- **Desplegar** (`deploy`): publica el proyecto. Es la acción más delicada; según el modo de trabajo, Loro puede pedirte confirmación antes de ejecutarla.
+- **Lint (check code):** checks for style or quality issues.
+- **Tests:** runs the project's test suite (exact on-screen label to be confirmed).
+- **Build** (`build`): builds the project output.
+- **Deploy** (`deploy`): publishes the project. This is the most sensitive action; depending on the working mode, Loro may ask for confirmation before running it.
 
-Escribe el comando como lo escribirías en una terminal dentro de la carpeta del proyecto. Si lo dejas **vacío**, Loro lo detecta solo (aparece la etiqueta **Autodetectado**). Si no encuentra nada, aparece **Sin definir**.
+Type the command as you would in a terminal inside the project folder. If you leave it **empty**, Loro detects it automatically (labeled **Auto-detected**). If it finds nothing, it shows **Not defined**.
 
-Lo que guardas se escribe en el archivo `.loro.json` del proyecto. En modo **Plan** el agente no ejecuta estos comandos.
+What you save is written to the project's `.loro.json` file. In **Plan mode** the agent does not run these commands.
 
-Además:
+Additionally:
 
-- **Tiempo máximo por acción:** entre 30 y 900 segundos. Si una acción tarda más, súbelo.
-- Si ves «command not found», el programa no está en el PATH del servidor. Escribe su **ruta completa** (en Windows, búscala con `where`).
-
----
-
-### 5.3 Biblioteca de prompts y plantillas
-
-Un **prompt guardado** es una instrucción que usas a menudo («revisa este cambio buscando problemas de seguridad», «resume lo hecho hoy en un párrafo»). En vez de volver a escribirla, la guardas una vez y la adjuntas al chat con un toque.
-
-#### Crear y usar prompts
-
-**En la web:** pulsa el botón **+** del compositor (adjuntar) y elige **Prompts guardados**.
-**En Android:** abre **Prompts guardados** desde el compositor (por confirmar la ruta exacta en la app).
-
-La lista muestra tus prompts. Para cada uno puedes:
-
-- **Adjuntar:** pone el texto en el chat, listo para enviar. Si el prompt tiene variables, te las pide antes (ver «Plantillas»).
-- **Editar:** cambia el título, el texto o el proyecto.
-- **Eliminar prompt:** lo borra. Pide confirmación.
-
-Para crear uno, pulsa **Nuevo prompt** y rellena:
-
-- **Título** (opcional). Si lo dejas vacío, Loro usa la primera línea del texto.
-- **Texto del prompt**: la instrucción completa, de hasta 20 000 caracteres.
-- **Solo para este proyecto**: si lo marcas, el prompt solo aparece en ese proyecto. Si no, aparece en todos.
-
-Los prompts de este proyecto aparecen primero en la lista. Si el texto está vacío, Loro te pide que lo escribas antes de guardar: «Escribe el contenido del prompt antes de guardarlo».
-
-#### Plantillas: prompts con variables
-
-Un prompt puede tener huecos entre dobles llaves, por ejemplo `Revisa los cambios de {{rama}} del proyecto {{proyecto}}`. Cuando lo usas, Loro rellena los huecos así:
-
-- **Automáticos.** Loro sabe por sí mismo qué poner en estos:
-  - `{{proyecto}}` (o `{{project}}`): el nombre de la carpeta del proyecto.
-  - `{{rama}}` (o `{{branch}}`): la rama de Git en la que estás.
-  - `{{portapapeles}}` (o `{{clipboard}}`): lo que tengas copiado en el portapapeles.
-- **Preguntados.** Cualquier otro nombre (por ejemplo `{{modulo}}`) se pregunta en el diálogo **Rellena la plantilla**. Pulsa **Usar** para insertar el texto ya completo.
-
-Si pulsas **Cancelar** en ese diálogo, no se inserta nada.
-
-#### Relación con otras pantallas
-
-- Las **tareas programadas** (en Android, «Tareas programadas», con la descripción «Peticiones que se ejecutan solas») son otra cosa: un prompt que corre por su cuenta a una hora determinada. Se gestionan aparte.
-- Los **comandos de barra** (`/estado`, `/tests`, `/lint`, `/diffs`, `/prompts`, `/ayuda`) son atajos del chat. `/prompts` abre esta misma biblioteca.
+- **Timeout per action:** between 30 and 900 seconds. If an action takes longer, increase it.
+- If you see "command not found", the program is not in the server's PATH. Enter its **full path** (on Windows, locate it with `where`).
 
 ---
 
-### 5.4 Ajustes
+### 5.3 Prompt library and templates
 
-**Ajustes** es donde configuras Loro: cómo se conecta el móvil, qué motores están disponibles, cómo se ve la aplicación, cómo hablas con ella y qué hace el servidor en el ordenador.
+A **saved prompt** is an instruction you use often ("review this change for security issues", "summarize what was done today in one paragraph"). Instead of retyping it, you save it once and attach it to chat with a single tap.
 
-#### Dónde están
+#### Create and use prompts
 
-**En la web:** pulsa el icono de **Ajustes** (engranaje) de la barra. Se abre una página con un menú de secciones a la izquierda (en pantallas pequeñas, arriba). Las secciones son: **Resumen**, **Conexión**, **Seguridad**, **Motores**, **Proyectos y trabajo**, **Chat**, **Voz**, **Apariencia**, **Límites de uso**, **MCP** y **Mantenimiento**.
+**On the web:** click the **+** button in the composer (attach) and choose **Saved prompts**.
+**On Android:** open **Saved prompts** from the composer (exact path in the app to be confirmed).
 
-**En Android:** abre el menú y pulsa **Ajustes**. Arriba hay un resumen en tarjetas de dos columnas (Actualizaciones, Herramientas MCP, Espacio y diagnóstico, entre otras) que lleva a cada página.
+The list shows your prompts. For each one you can:
 
-Las secciones de Android son: **Resumen**, **Conexión** («Nodos y conexión»), **Seguridad**, **Motores** («Motores y modelos»), **Proyectos y trabajo**, **Chat** («Chat y actividad»), **Voz** («Voz y Live»), **Apariencia**, **Notificaciones**, **Límites de uso**, **Diagnóstico**, **Actualizaciones**, **Herramientas MCP** y **Espacio y diagnóstico**.
+- **Attach:** inserts the text into the chat, ready to send. If the prompt has variables, it asks for them first (see "Templates").
+- **Edit:** change the title, text, or project.
+- **Delete prompt:** removes it. Asks for confirmation.
 
-Ambas tienen un buscador («Buscar en los ajustes»): escribe una palabra y verás solo las opciones que coinciden, en cualquier sección.
+To create one, click **New prompt** and fill in:
 
-<img src="screenshots/guia/ajustes.png" width="260" alt="Ajustes en Android, en tarjetas">
+- **Title** (optional). If left empty, Loro uses the first line of the text.
+- **Prompt text**: the full instruction, up to 20,000 characters.
+- **For this project only**: if checked, the prompt appears only in that project. Otherwise, it appears in all projects.
 
-#### Dónde se guarda cada cosa
+Prompts for the current project appear first in the list. If the text is empty, Loro asks you to write it before saving: "Write the prompt content before saving".
 
-Es importante saber qué ajustes son de **este dispositivo** y cuáles son del **servidor**:
+#### Templates: prompts with variables
 
-- **Del servidor (el ordenador):** conexión, seguridad, motores, proyectos, copias de seguridad y registros. Afectan a todos tus dispositivos. Se guardan en la carpeta de datos de Loro en el ordenador.
-- **Del dispositivo:** apariencia, chat, voz y avisos. Se guardan **en este navegador** (en la web) o **en este móvil** (en Android). Por eso, la app Android tiene sus propios ajustes de apariencia y voz, separados de los de la web.
+A prompt can contain placeholders inside double curly braces, for example `Revisa los cambios de {{rama}} del proyecto {{proyecto}}`. When you use it, Loro fills in the placeholders like this:
 
-En la web, el texto de cada sección lo indica: por ejemplo, «Estas preferencias se guardan en este navegador».
+- **Automatic.** Loro knows what to put in these on its own:
+  - `{{proyecto}}` (or `{{project}}`): the name of the project folder.
+  - `{{rama}}` (or `{{branch}}`): the Git branch you are on.
+  - `{{portapapeles}}` (or `{{clipboard}}`): whatever you have copied to the clipboard.
+- **Prompted.** Any other name (for example `{{modulo}}`) is requested in the **Fill in the template** dialog. Click **Use** to insert the completed text.
 
-Para volver a los valores de fábrica de un grupo, hay botones de restablecer: **Restablecer apariencia**, **Restablecer ajustes del chat** y **Restablecer voz y dictado** (Android), y **Restaurar los de fábrica** en los atajos de teclado (web).
+If you click **Cancel** in that dialog, nothing is inserted.
+
+#### Relationship with other screens
+
+- **Scheduled tasks** (on Android, "Scheduled tasks", with the description "Requests that run on their own") are something else: a prompt that runs automatically at a scheduled time. They are managed separately.
+- **Slash commands** (`/estado`, `/tests`, `/lint`, `/diffs`, `/prompts`, `/ayuda`) are chat shortcuts. `/prompts` opens this same library.
+
+---
+### 5.4 Settings
+
+**Settings** is where you configure Loro: how your phone connects, which engines are available, how the app looks, how you talk to it, and what the server does on your computer.
+
+#### Where they are
+
+**On the web:** tap the **Settings** icon (gear) in the bar. A page opens with a menu of sections on the left (at the top on small screens). The sections are: **Overview**, **Connection**, **Security**, **Engines**, **Projects & work**, **Chat**, **Voice**, **Appearance**, **Usage limits**, **MCP**, and **Maintenance**.
+
+**On Android:** open the menu and tap **Settings**. At the top there is a two-column card summary (Updates, MCP tools, Space & diagnostics, among others) that leads to each page.
+
+The Android sections are: **Overview**, **Connection** ("Nodes & connection"), **Security**, **Engines** ("Engines & models"), **Projects & work**, **Chat** ("Chat & activity"), **Voice** ("Voice & Live"), **Appearance**, **Notifications**, **Usage limits**, **Diagnostics**, **Updates**, **MCP tools**, and **Space & diagnostics**.
+
+Both have a search bar ("Search settings"): type a word and you will see only the matching options, across any section.
+
+<img src="screenshots/guia/ajustes.png" width="260" alt="Settings on Android, as cards">
+
+#### Where each thing is stored
+
+It is important to know which settings belong to **this device** and which belong to the **server**:
+
+- **Server settings (the computer):** connection, security, engines, projects, backups, and logs. They affect all of your devices. They are stored in Loro's data folder on the computer.
+- **Device settings:** appearance, chat, voice, and notifications. They are stored **in this browser** (on the web) or **on this phone** (on Android). That is why the Android app has its own appearance and voice settings, separate from the web.
+
+On the web, each section's text states this: for example, "These preferences are saved in this browser."
+
+To return a group to factory defaults, there are reset buttons: **Reset appearance**, **Reset chat settings**, and **Reset voice & dictation** (Android), and **Restore defaults** in keyboard shortcuts (web).
 
 ---
 
-#### 5.4.1 Resumen
+#### 5.4.1 Overview
 
-El **Resumen** es lo primero que ves. Te dice cómo está tu servidor ahora mismo y qué te falta por configurar.
+**Overview** is the first thing you see. It tells you how your server is doing right now and what you still need to configure.
 
-**En la web** muestra, entre otras cosas:
+**On the web**, it shows, among other things:
 
-- **Motores:** si hay alguno listo. Si no, aparece «Ningún motor listo». Mientras se comprueban, «Comprobando motores…».
-- **Accesibilidad:** «Accesible desde el móvil» o «Solo accesible desde este ordenador». Si estás en la segunda situación, el aviso dice «Cámbialo en Conexión para usar la app».
-- **Terminal remota:** «Terminal remota activada» o «desactivada» (ver Seguridad).
-- **Cuotas:** cuánto te queda en cada motor («Consultando límites…»).
-- **Proyectos** y el estado de la conexión.
+- **Engines:** whether any engine is ready. If not, it displays "No engine ready." While checking, it shows "Checking engines…".
+- **Accessibility:** "Reachable from your phone" or "Only reachable from this computer." In the second case, the notice says "Change it in Connection to use the app."
+- **Remote terminal:** "Remote terminal enabled" or "disabled" (see Security).
+- **Quotas:** how much you have left on each engine ("Checking limits…").
+- **Projects** and connection status.
 
-**En Android** es un resumen de tarjetas: el estado de Loro de un vistazo, con una tarjeta por página de ajustes.
-
----
-
-#### 5.4.2 Conexión
-
-Aquí decides desde dónde puedes usar Loro.
-
-**En la web**, la sección **Conexión** tiene estos bloques:
-
-**¿Quién puede conectarse?**
-- **Solo este ordenador.** Nadie más puede conectarse. Sirve para probar, pero el móvil no funcionará.
-- **Este ordenador y mis dispositivos.** El móvil y otros ordenadores de tu red (o de Tailscale) pueden conectarse con la clave de acceso.
-
-**Puerto.** Es el «número de puerta» por el que entra la app. Por defecto es el 8765. Cámbialo solo si otro programa ya lo usa. (Por confirmar: la app Android indica el puerto 8775 en algunos textos; revisa que coincida con el de la web.)
-
-**Usarlo fuera de casa.** Para conectarte desde la calle necesitas un «puente» seguro hasta el ordenador. Hay dos opciones:
-- **Tailscale** (recomendada): instálalo en el ordenador y en el móvil con la misma cuenta. Es gratis, no abre puertos y funciona en minutos. Después escribe en el campo el nombre que te da Tailscale (por ejemplo, `mi-mac.tailnet.ts.net`).
-- **Cloudflare Tunnel o dominio propio:** te da una dirección web pública (por ejemplo `https://loro.tudominio.com`). Requiere más pasos, pero funciona desde cualquier dispositivo sin instalar nada.
-
-**Dirección para el código QR (opcional).** Si lo dejas vacío, el QR lleva la dirección de tu Wi-Fi. Si quieres que el móvil funcione también fuera de casa, pon aquí la dirección de Tailscale o de tu dominio.
-
-**Aviso fuera de la app (opcional).** Cuando un agente necesite tu decisión o termine con un error, Loro envía un aviso corto a esa dirección, sin el contenido de la conversación. Por ejemplo, un tema de ntfy.sh (como `https://ntfy.sh/mi-tema`). Si lo dejas vacío, no se envía nada.
-
-**Cifrado (HTTPS).** Cifra la comunicación para que nadie de tu red pueda leerla. Tiene tres opciones:
-- **Sin cifrado propio.** Lo normal en casa, o si usas Tailscale o Cloudflare, que ya cifran la conexión.
-- **Cifrado automático.** Loro crea su propio certificado. La app Android lo acepta al escanear el QR. En el navegador verás un aviso la primera vez; puedes evitarlo instalando el certificado.
-- **Mi propio certificado.** Si ya tienes un certificado para tu dominio (por ejemplo, de Let's Encrypt), indica el archivo del certificado (`.crt` o `.pem`) y la clave privada (`.key` o `.pem`).
-
-**Detrás de un proxy o un túnel.** Actívalo si llegas a Loro a través de un proxy o un túnel que corre en este mismo ordenador. Si no lo activas, las conexiones que llegan por ese camino parecen venir del propio ordenador y se saltan las comprobaciones de clave. Con el ajuste, el panel de Ajustes y las acciones de dueño piden la clave de acceso.
-
-**Mantener este ordenador despierto.** Evita que el ordenador se suspenda por inactividad mientras Loro está abierto, para que puedas llegar a él desde el móvil a cualquier hora. Las pantallas sí pueden apagarse: lo que sigue en marcha es el sistema, con la red y el disco. Está apagado por defecto. Funciona en macOS, Windows y Linux (en Linux hace falta `systemd-inhibit`; si no está, el ajuste aparece desactivado y lo explica). Cerrar la tapa del portátil o elegir «Suspender» a mano sí lo suspende, y un portátil gasta más batería. En Android está en **Ajustes › Nodos y conexión**, y se cambia sin tocar el ordenador.
-
-Al pulsar **Guardar conexión**, el servidor **se reinicia**. La página se recarga sola. Ten en cuenta que las tareas en marcha se cortan.
-
-**En Android**, la conexión se gestiona en **Nodos y conexión**. Cada servidor al que te conectas es un **nodo** (en la app aparecen en la lista «Nodos», y su nombre en algunos textos es «estancia»). Desde ahí puedes:
-
-<img src="screenshots/guia/nodos.png" width="260" alt="Nodos y conexión en Android">
-
-- **Escanear QR** de `/setup` para configurar la conexión y el token de un servidor sin escribir nada.
-- **Añadir**, **Editar** o **Eliminar** una estancia. Si quitas un servidor, Loro pregunta antes: «¿Eliminar servidor?».
-- Cambiar entre servidores locales y remotos con el selector.
-- Activar **Exigir HTTPS** (o «Bloquear conexiones HTTP sin cifrar»). Con HTTP, la app solo acepta la red local o una VPN activa; fuera de ellas exige `https://`.
-- Ver o copiar el **token API Bearer** (botón «Ver token»).
-- Comprobar la conexión con **Comprobar conexión**.
-
-Si la huella del certificado de un servidor cambia, la app te avisa: «La huella del certificado es distinta de la guardada» (por confirmar qué paso debes dar después).
+**On Android**, it is a card summary: Loro's status at a glance, with one card per settings page.
 
 ---
 
-#### 5.4.3 Seguridad
+#### 5.4.2 Connection
 
-La sección **Seguridad** controla quién puede entrar a Loro y qué puede hacer. Lee también el resumen de seguridad al final de este capítulo.
+Here you decide where you can use Loro from.
 
-**Permisos de Loro (solo web, en Mac).** Muestra si Loro tiene los permisos del sistema que necesita. Cada uno dice «Allowed» o «Permission missing» (en la web: «Permitido» o «Falta permiso»):
-- **Acceso total al disco:** para leer y escribir en tus carpetas de proyectos. Botón **Abrir ajustes de disco**.
-- **Red local:** para que el móvil encuentre el Mac en tu Wi-Fi. Botón **Abrir ajustes de red**.
+**On the web**, the **Connection** section has these blocks:
 
-Si cambias un permiso en los ajustes del Mac, pulsa **Comprobar de nuevo**.
+**Who can connect?**
+- **Only this computer.** No one else can connect. Useful for testing, but your phone will not work.
+- **This computer and my devices.** Your phone and other computers on your network (or Tailscale) can connect with the access key.
 
-**Clave de acceso.** Es la contraseña que usan la app y la web para entrar. No viaja dentro del código QR (este lleva un código de emparejamiento de un solo uso), así que el emparejamiento no te obliga a copiarla.
-- **Mostrar u ocultar** la clave con el ojo.
-- **Copiar**.
-- **Generar una nueva.** Antes pregunta «¿Generar una clave nueva?» y avisa de que los dispositivos emparejados tienen que volver a escanear el QR. Puedes marcar **Expulsar también a los móviles y ordenadores emparejados** para cerrar también sus conexiones abiertas.
+**Port.** The "door number" the app uses to enter. The default is 8765. Change it only if another program is already using it. (To be confirmed: the Android app mentions port 8775 in some texts; make sure it matches the web.)
 
-Genera una nueva si crees que alguien ha visto tu clave.
+**Use it away from home.** To connect from outside, you need a secure "bridge" to your computer. There are two options:
+- **Tailscale** (recommended): install it on your computer and phone with the same account. It is free, opens no ports, and works in minutes. Then type the name Tailscale gives you into the field (for example, `mi-mac.tailnet.ts.net`).
+- **Cloudflare Tunnel or your own domain:** gives you a public web address (for example, `https://loro.yourdomain.com`). It takes more steps, but works from any device without installing anything.
 
-**Dispositivos emparejados.** Lista cada teléfono u ordenador que se ha conectado. Cada uno tiene su propio token, que puedes revocar sin afectar a los demás. Los botones son:
-- **Nuevo código (2 min):** crea un código QR para emparejar un dispositivo con **acceso completo**. Caduca a los 2 minutos.
-- **Solo lectura:** crea un código QR para un dispositivo que solo puede mirar (ver «Niveles de acceso», más abajo).
-- **Cerrar sesiones:** cierra todas las sesiones de la web en todos los navegadores. Pregunta antes.
-- **Código con Tailscale:** genera el código usando la dirección de Tailscale del ordenador.
-- **Usar un certificado de Let's Encrypt:** cambia al certificado de Tailscale. Los móviles emparejados dejarán de conectar hasta que vuelvas a escanear el QR; el cambio se aplica al reiniciar el servidor.
+**Address for the QR code (optional).** If you leave it blank, the QR carries your Wi-Fi address. If you want your phone to also work away from home, enter your Tailscale address or your domain here.
 
-Para revocar un dispositivo, pulsa **Revocar** y confirma «¿Revocar este dispositivo?». Pierde el acceso al momento y sus programaciones se desactivan.
+**Out-of-app alert (optional).** When an agent needs your decision or finishes with an error, Loro sends a short alert to that address, without the conversation content. For example, an ntfy.sh topic (like `https://ntfy.sh/my-topic`). If you leave it blank, nothing is sent.
 
-Cuando emparejas un dispositivo nuevo, Loro te muestra un aviso de **dispositivo nuevo** con **Es mío** y **Revocar**, hasta que decidas. Así detectas a tiempo un emparejamiento que no hiciste tú.
+**Encryption (HTTPS).** Encrypts traffic so no one on your network can read it. It has three options:
+- **No built-in encryption.** Normal at home, or if you use Tailscale or Cloudflare, which already encrypt the connection.
+- **Automatic encryption.** Loro creates its own certificate. The Android app accepts it when scanning the QR. In the browser you will see a warning the first time; you can avoid it by installing the certificate.
+- **My own certificate.** If you already have a certificate for your domain (for example, from Let's Encrypt), provide the certificate file (`.crt` or `.pem`) and private key (`.key` or `.pem`).
 
-**Terminal remota.** Permite abrir una consola de este ordenador desde la app y la web. Está **apagada** por defecto. Al activarla, Loro pregunta: «¿Activar la terminal remota?» y avisa: «Desde la app y la web se podrán ejecutar comandos en este ordenador. Asegúrate de no compartir tu clave de acceso». Tenerla encendida es útil, pero quien tenga tu clave podría ejecutar cualquier comando.
+**Behind a proxy or tunnel.** Turn this on if you reach Loro through a proxy or tunnel running on this same computer. If you leave it off, connections arriving that way appear to come from the computer itself and bypass key checks. With this setting enabled, the Settings panel and owner actions ask for the access key.
 
-**Secretos por proyecto.** Guarda pares de **nombre** y **valor** (por ejemplo, `API_KEY`) que el agente recibe como variables de entorno cuando trabaja en ese proyecto. Así no hace falta escribirlos en el chat. Ten en cuenta que:
-- El agente puede leerlos y usarlos. Guarda solo lo que necesite.
-- Loro oculta su valor en lo que muestra, pero no siempre si el agente lo transforma o lo parte en trozos.
-- Se guardan en un archivo `project_secrets.json` de tu usuario, sin cifrar.
+**Keep this computer awake.** Prevents the computer from sleeping due to inactivity while Loro is open, so you can reach it from your phone at any time. The screens can still turn off: what stays running is the system, with the network and disk. It is off by default. It works on macOS, Windows, and Linux (on Linux, `systemd-inhibit` is required; if it is missing, the setting appears disabled and explains why). Closing a laptop lid or choosing "Sleep" manually still puts it to sleep, and a laptop uses more battery. On Android, it is under **Settings › Nodes & connection**, and can be toggled without touching the computer.
 
-**Registro de seguridad.** Muestra los accesos recientes, los intentos fallidos, los emparejamientos y los cambios sensibles. Pide tu clave de acceso para verlo («Entra con tu clave para ver el registro»). Las alertas también llegan a tu aviso fuera de la app, si lo configuraste.
+When you press **Save connection**, the server **restarts**. The page reloads on its own. Keep in mind that running tasks are interrupted.
 
-**Rutas sensibles en una respuesta.** Es un aviso que aparece en el registro cuando una respuesta del agente menciona rutas sensibles. Es una pista, no una barrera: sirve para detectar instrucciones escondidas en archivos o páginas web.
+**On Android**, connection is managed in **Nodes & connection**. Each server you connect to is a **node** (in the app they appear in the "Nodes" list, and in some texts they are called "stay/instance" — *estancia*). From there you can:
 
-**En Android**, la sección Seguridad tiene dos interruptores:
-- **Modo seguro:** pide confirmación antes de acciones sensibles (por confirmar la lista exacta de acciones que cubre). Al desactivarlo, Loro avisa: «Modo seguro desactivado».
-- **Pedir huella en acciones delicadas:** pide tu huella antes de permitir al agente algo sensible, como usar el modo automático, la terminal o `git push`.
+<img src="screenshots/guia/nodos.png" width="260" alt="Nodes and connection on Android">
 
-Android también avisa de que la clave de acceso, los dispositivos emparejados y la terminal remota **se gestionan en el ordenador**: «Loro > Ajustes > Seguridad».
+- **Scan QR** from `/setup` to configure a server's connection and token without typing anything.
+- **Add**, **Edit**, or **Delete** a server. If you remove a server, Loro asks first: "Delete server?".
+- Switch between local and remote servers with the selector.
+- Enable **Require HTTPS** (or "Block unencrypted HTTP connections"). With HTTP, the app only accepts the local network or an active VPN; outside them it requires `https://`.
+- View or copy the **API Bearer token** ("View token" button).
+- Check the connection with **Test connection**.
 
-##### Niveles de acceso
-
-Cada dispositivo tiene un nivel de acceso. Ten en cuenta que quien tiene **acceso completo** puede pedir a un agente que lea, cambie, borre o ejecute cosas con tus permisos de usuario. Trata la clave y los dispositivos emparejados como el acceso a tu propio ordenador.
-
-- **Dueño** (la clave de acceso o la web abierta desde el icono de Loro): puede hacerlo todo, incluido emparejar, revocar, cambiar ajustes, ver el registro de seguridad y gestionar secretos.
-- **Dispositivo con acceso completo** (emparejado por QR): puede conversar con los agentes y usar los proyectos. No cambia ajustes y no empareja a otros dispositivos. La terminal remota sigue apagada salvo que la actives.
-- **Dispositivo de solo lectura:** puede mirar, pero no ejecutar ni cambiar nada.
-
-El detalle completo está en el resumen de seguridad (al final de este capítulo).
+If a server's certificate fingerprint changes, the app warns you: "The certificate fingerprint differs from the saved one" (to be confirmed what step you should take next).
 
 ---
 
-#### 5.4.4 Motores
+#### 5.4.3 Security
 
-Un **motor** es el agente de inteligencia artificial que trabaja en tu ordenador: Claude Code, Codex, Antigravity u OpenCode. Puedes tener varios instalados y cambiar entre ellos desde el chat. Cada uno se configura por separado.
+The **Security** section controls who can enter Loro and what they can do. Also read the security summary at the end of this chapter.
 
-**En la web**, la sección **Motores** tiene:
+**Loro permissions (web only, on Mac).** Shows whether Loro has the system permissions it needs. Each one says "Allowed" or "Permission missing":
+- **Full Disk Access:** to read and write in your project folders. **Open disk settings** button.
+- **Local Network:** so your phone can find the Mac on your Wi-Fi. **Open network settings** button.
 
-- **Motores visibles.** Elige qué motores aparecen en el selector del chat. Se aplica a este navegador. Debes dejar visible al menos uno disponible («Deja visible al menos un motor disponible»).
-- **Una tarjeta por motor**, con su estado:
-  - **Instalado** o **No instalado**.
-  - **Sesión iniciada** o **Falta iniciar sesión**.
-  - Botón **Detectar**: busca el programa en las rutas habituales. Si no lo encuentra, dice «No lo he encontrado en las rutas habituales. ¿Está instalado?».
-  - Botón **Probar** (con el icono de play): envía un mensaje de prueba al motor. Puede tardar unos segundos.
-  - Si falta iniciar sesión, la tarjeta te muestra cómo hacerlo: **Copiar** el comando, **Ver instrucciones oficiales** y, cuando termines, **Comprobar de nuevo**.
+If you change a permission in Mac settings, press **Check again**.
 
-Los motores se instalan y se inician sesión **en el ordenador**, con sus propias herramientas oficiales. Los motores de reserva (en el orden que los marques) se configuran en el orquestador, no aquí (por confirmar).
+**Access key.** The password that the app and web use to get in. It does not travel inside the QR code (which carries a one-time pairing code), so pairing does not force you to copy it.
+- **Show or hide** the key with the eye icon.
+- **Copy**.
+- **Generate a new one.** It asks "Generate a new key?" first and warns that paired devices will have to scan the QR again. You can check **Also disconnect paired phones and computers** to close their open connections too.
 
-**Ajustes de cada motor:**
-- **Programa.** Déjalo vacío: Loro lo busca solo. Solo hace falta si lo instalaste en un lugar poco habitual.
-- **Modelo por defecto** y **Razonamiento por defecto** (cuánto esfuerza el modelo). Cada conversación puede cambiarlos.
-- **¿Cuánta libertad le das al agente?** Depende del motor. Claude Code: Edit files, Automatic o No restrictions. Codex: Edit the project, Read only o Full access. OpenCode: Automatic o Read only. Antigravity: Automatic o Always ask. Los modos Auto, Accept Edits y Plan son del chat, no de este ajuste.
-- **Espera máxima sin actividad.** Una tarea puede durar lo que necesite. Solo se detiene si el agente no escribe nada durante ese tiempo.
+Generate a new one if you think someone has seen your key.
 
-Si quitas las restricciones de un motor, Loro te pide confirmación: «¿Seguro que quieres quitar las restricciones?».
+**Paired devices.** Lists every phone or computer that has connected. Each has its own token, which you can revoke without affecting the others. The buttons are:
+- **New code (2 min):** creates a QR code to pair a device with **full access**. Expires in 2 minutes.
+- **Read-only:** creates a QR code for a device that can only view (see "Access levels" below).
+- **Sign out sessions:** closes all web sessions in all browsers. Asks first.
+- **Code with Tailscale:** generates the code using the computer's Tailscale address.
+- **Use a Let's Encrypt certificate:** switches to the Tailscale certificate. Paired phones will stop connecting until you scan the QR again; the change applies when the server restarts.
 
-**En Android**, la sección **Motores y modelos** te deja:
-- Elegir el **motor del servidor**. Los motores aparecen una vez conectado el servidor. Si uno aparece como «Sin configurar en el servidor», instálalo en el ordenador: abre Loro → Ajustes → Motores.
-- Marcar **favoritos** en el selector de modelos.
-- Cambiar el **orden en el menú**.
+To revoke a device, press **Revoke** and confirm "Revoke this device?". It loses access immediately and its schedules are disabled.
 
-El último modelo y el último modo que usaste se recuperan al volver a cambiar de motor desde este móvil.
+When you pair a new device, Loro shows you a **new device** alert with **It's mine** and **Revoke**, until you decide. That way you catch a pairing you did not make in time.
+
+**Remote terminal.** Lets you open a console on this computer from the app and web. It is **off** by default. When you turn it on, Loro asks: "Enable the remote terminal?" and warns: "Commands will be able to run on this computer from the app and web. Make sure you do not share your access key." Having it on is useful, but anyone with your key could run any command.
+
+**Project secrets.** Stores **name** and **value** pairs (for example, `API_KEY`) that the agent receives as environment variables when working on that project. That way you do not have to type them in the chat. Keep in mind:
+- The agent can read and use them. Store only what it needs.
+- Loro hides their value in what it displays, though not always if the agent transforms or splits it into chunks.
+- They are stored in a `project_secrets.json` file under your user, unencrypted.
+
+**Security log.** Shows recent logins, failed attempts, pairings, and sensitive changes. It asks for your access key to view it ("Enter your key to view the log"). Alerts also go to your out-of-app alert if you configured one.
+
+**Sensitive paths in a response.** A warning that appears in the log when an agent's response mentions sensitive paths. It is a hint, not a barrier: it helps spot instructions hidden in files or web pages.
+
+**On Android**, the Security section has two toggles:
+- **Safe mode:** asks for confirmation before sensitive actions (to be confirmed the exact list of actions it covers). When turned off, Loro warns: "Safe mode disabled."
+- **Require fingerprint for sensitive actions:** asks for your fingerprint before letting the agent do something sensitive, such as using automatic mode, the terminal, or `git push`.
+
+Android also reminds you that the access key, paired devices, and remote terminal **are managed on the computer**: "Loro > Settings > Security."
+
+##### Access levels
+
+Each device has an access level. Keep in mind that anyone with **full access** can ask an agent to read, change, delete, or run things with your user permissions. Treat the key and paired devices as access to your own computer.
+
+- **Owner** (the access key or the web opened from Loro's icon): can do everything, including pairing, revoking, changing settings, viewing the security log, and managing secrets.
+- **Full-access device** (paired by QR): can chat with agents and use projects. Cannot change settings and cannot pair other devices. The remote terminal stays off unless you enable it.
+- **Read-only device:** can view, but cannot run or change anything.
+
+The full detail is in the security summary (at the end of this chapter).
 
 ---
 
-#### 5.4.5 Proyectos y trabajo
+#### 5.4.4 Engines
 
-Aquí indicas dónde guardas tu código y cómo deben trabajar los agentes sobre él.
+An **engine** is the artificial intelligence agent that works on your computer: Claude Code, Codex, Antigravity, or OpenCode. You can have several installed and switch between them from the chat. Each one is configured separately.
 
-**Carpetas de proyectos.** Son las carpetas donde guardas tu código. Cada **subcarpeta** aparece como un proyecto. Por ejemplo, si pones `~/Projects`, cada carpeta dentro de `Projects` será un proyecto. Pulsa **Añadir** para incluir otra carpeta y **Guardar proyectos**.
+**On the web**, the **Engines** section has:
 
-**Carpeta inicial.** Es donde empieza a trabajar el agente si no eliges ningún proyecto.
+- **Visible engines.** Choose which engines appear in the chat selector. Applies to this browser. You must leave at least one available engine visible ("Leave at least one available engine visible").
+- **A card per engine**, with its status:
+  - **Installed** or **Not installed**.
+  - **Signed in** or **Sign-in required**.
+  - **Detect** button: looks for the program in the usual paths. If it cannot find it, it says "I couldn't find it in the usual paths. Is it installed?".
+  - **Test** button (with the play icon): sends a test message to the engine. It may take a few seconds.
+  - If sign-in is required, the card shows how to do it: **Copy** the command, **See official instructions**, and when you finish, **Check again**.
 
-**Sandbox transaccional por turno.** Si lo activas, cada turno normal del agente trabaja sobre una **copia temporal de Git**. Antes de que los cambios lleguen a tu carpeta real, revisas el diff y decides si los aplicas o los descartas. Es la forma más segura de dejar que un agente edite. Cuando está activado, la pantalla lo confirma con «Sandbox por turno activado».
+Engines are installed and signed in **on the computer**, with their own official tools. Fallback engines (in the order you check them) are configured in the Orchestrator, not here (to be confirmed).
 
-**Cambios hechos en copias.** Una conversación trabaja en una copia cuando su proyecto está ocupado (otro agente está escribiendo en él) o cuando el sandbox está activado. Eliges cómo llegan esos cambios a tu proyecto:
-- **Los apruebo en Loro:** los revisas y los aplicas desde Loro.
-- **Dejarlos en una rama de Git:** quedan en una rama para revisarlos y fusionarlos con Git.
+**Settings for each engine:**
+- **Program.** Leave it blank: Loro finds it automatically. Only needed if you installed it in an unusual place.
+- **Default model** and **Default reasoning** (how hard the model tries). Each conversation can change them.
+- **How much freedom do you give the agent?** Depends on the engine. Claude Code: Edit files, Automatic, or No restrictions. Codex: Edit the project, Read only, or Full access. OpenCode: Automatic or Read only. Antigravity: Automatic or Always ask. Auto, Accept Edits, and Plan modes belong to the chat, not this setting.
+- **Maximum idle wait.** A task can take as long as it needs. It only stops if the agent writes nothing for that length of time.
 
-**Archivos que se guardan como artefactos.** Los archivos nuevos que crea un turno de los tipos que marques van a la **galería de artefactos** del proyecto. Puedes elegir: Markdown (`.md`), páginas web (`.html`), texto plano (`.txt`), tablas (`.csv`), datos (`.json`), dibujos (`.svg`) y PDF (`.pdf`).
+If you remove an engine's restrictions, Loro asks for confirmation: "Are you sure you want to remove the restrictions?".
 
-**Compartir la carpeta del proyecto.** Permite que otros dispositivos vean esa carpeta (por confirmar: el alcance exacto del uso compartido).
+**On Android**, the **Engines & models** section lets you:
+- Choose the **server engine**. Engines appear once the server is connected. If one shows as "Not configured on the server," install it on the computer: open Loro → Settings → Engines.
+- Mark **favorites** in the model selector.
+- Change the **order in the menu**.
 
-En Android, esta sección se llama **Proyectos y trabajo** y tiene como subtítulo «Copias, ramas y uso compartido de las carpetas». Incluye el mismo interruptor de sandbox, con el texto «Ejecuta turnos normales en copia Git temporal para revisar antes de aplicar».
+The last model and mode you used are restored when you switch back to an engine from this phone.
+
+---
+
+#### 5.4.5 Projects & work
+
+Here you specify where you store your code and how agents should work on it.
+
+**Project folders.** The folders where you keep your code. Each **subfolder** appears as a project. For example, if you set `~/Projects`, each folder inside `Projects` will be a project. Press **Add** to include another folder and **Save projects**.
+
+**Initial folder.** Where the agent starts working if you do not choose any project.
+
+**Transactional sandbox per turn.** If you turn it on, each normal agent turn works on a **temporary Git copy**. Before changes reach your real folder, you review the diff and decide whether to apply or discard them. It is the safest way to let an agent edit. When enabled, the screen confirms it with "Per-turn sandbox enabled."
+
+**Changes made in copies.** A conversation works in a copy when its project is busy (another agent is writing to it) or when the sandbox is enabled. You choose how those changes reach your project:
+- **I approve them in Loro:** you review and apply them from Loro.
+- **Leave them on a Git branch:** they stay on a branch for you to review and merge with Git.
+
+**Files saved as artifacts.** New files created by a turn of the types you check go to the project's **artifacts gallery**. You can choose: Markdown (`.md`), web pages (`.html`), plain text (`.txt`), tables (`.csv`), data (`.json`), drawings (`.svg`), and PDF (`.pdf`).
+
+**Share project folder.** Lets other devices see that folder (to be confirmed: the exact scope of sharing).
+
+On Android, this section is called **Projects & work** with the subtitle "Copies, branches, and folder sharing." It includes the same sandbox toggle, with the text "Runs normal turns in a temporary Git copy to review before applying."
 
 ---
 
 #### 5.4.6 Chat
 
-Estos ajustes cambian cómo se ve el chat y cómo se comporta.
+These settings change how the chat looks and behaves.
 
-**En la web**, la sección **Chat** agrupa:
+**On the web**, the **Chat** section groups:
 
-- **Pasos del agente:** cuánto detalle ves mientras trabaja. **Compactar** (lo mínimo), **Normal** o **Desplegados** (todos los pasos y su salida).
-- **Mostrar contador de tokens:** muestra cuánto consume cada respuesta.
-- **Mostrar cuota en el selector:** enseña cuánto te queda del motor en el selector.
-- **Revisar imágenes antes de adjuntarlas con +:** te deja ver las imágenes antes de enviarlas.
-- **Avisar para compactar las conversaciones largas:** te sugiere resumir una conversación cuando se alarga y cada turno cuesta más.
-- **Sugerir siguientes pasos bajo la última respuesta:** muestra botones con sugerencias debajo de la última respuesta.
-- **Estadísticas se abre con:** 7, 30 o 90 días, el periodo que se muestra al abrir las estadísticas (ver 5.5).
-- **La cola empieza plegada:** los mensajes en espera se pliegan. Solo ves cuántos hay hasta que los abres.
-- **Mostrar el contador de «Actividad».**
-- **Avisos de escritorio cuando algo termina:** y **Mostrar el principio de la respuesta en el aviso**.
-- **Idioma de los agentes:** **Español**, **English** o **Según el navegador**. Cambia en qué idioma responden los agentes. Según la propia pantalla, la web y esta página están traducidas; otras pantallas pueden seguir en español.
-- **Atajos de teclado:** puedes cambiar los atajos. Usa Alt, o Ctrl o Cmd, con una tecla. Esc cancela y Retroceso borra. Si eliges una combinación que ya usa otra acción, Loro te avisa («ya lo usa…»). **Restaurar los de fábrica** devuelve los originales.
+- **Agent steps:** how much detail you see while it works. **Compact** (minimal), **Normal**, or **Expanded** (all steps and their output).
+- **Show token counter:** shows how much each response uses.
+- **Show quota in selector:** shows how much engine quota you have left in the selector.
+- **Review images before attaching with +:** lets you see images before sending them.
+- **Prompt to compact long conversations:** suggests summarizing a conversation when it gets long and each turn costs more.
+- **Suggest next steps below the last response:** shows buttons with suggestions below the last response.
+- **Statistics opens with:** 7, 30, or 90 days — the period shown when opening statistics (see 5.5).
+- **Queue starts collapsed:** queued messages are folded. You only see how many there are until you open them.
+- **Show "Activity" counter.**
+- **Desktop notifications when something finishes:** and **Show the start of the response in the notification**.
+- **Agent language:** **Español**, **English**, or **Follow browser**. Changes what language agents respond in. According to the screen itself, the web and this page are translated; other screens may still be in Spanish.
+- **Keyboard shortcuts:** you can change shortcuts. Use Alt, Ctrl, or Cmd with a key. Esc cancels and Backspace clears. If you pick a combination already used by another action, Loro warns you ("already used by…"). **Restore defaults** brings back the originals.
 
-**En Android**, la sección **Chat y actividad** tiene:
+**On Android**, the **Chat & activity** section has:
 
-- **Cuando Loro se abre:** **Último chat**, **Conversaciones** o **Chat nuevo**.
-- **Pasos del agente:** **Compactar**, **Normal** o **Desplegados**.
-- **Herramientas en la barra** (acceso a Archivos, Diffs y Terminal desde la barra) y **Lectura en la barra** (botón de lectura automática).
-- **Contador de tokens:** muestra el consumo debajo de cada respuesta.
-- **Preguntar antes de interrumpir un turno largo:** «Enviar ya» pregunta antes si el turno lleva más de 2 minutos trabajando.
-- **Difuminado del chat en los bordes.**
-- **La cola empieza plegada.**
-- **Cuota en la píldora del modelo:** el borde de la píldora muestra el porcentaje restante más bajo.
-- **Copia sin conexión de las últimas conversaciones:** guarda las últimas 20 en el móvil, cifradas, para abrirlas al instante y leerlas sin el Mac. **Borrar copia local** la elimina.
-- **Sugerencias:** **Siguientes pasos sugeridos** y **Avisos para compactar la conversación**.
-- **Revisar las imágenes antes de adjuntarlas.**
-- **Tiempo bajo cada mensaje:** la hora y cuánto tiempo trabajó.
-- **Recargar el orquestador al volver tras:** nunca, 10 s, 30 s o 1 min.
-- **Restablecer ajustes del chat.**
-
----
-
-#### 5.4.7 Voz
-
-La voz tiene dos partes: cómo **te escucha** Loro (dictado) y cómo **te habla** (lectura de las respuestas). También tiene el modo **Live**, para conversar sin tocar la pantalla. Los ajustes de voz de la web se guardan en este navegador; la app Android tiene los suyos.
-
-**En la web**, la sección **Voz** tiene:
-
-**Cómo te escucho (dictado).** Lo que convierte tu voz en texto:
-- **En el Mac con Whisper:** el texto aparece uno o dos segundos después de que termines de hablar. Es mucho más preciso con nombres, palabras técnicas y acentos. Se ejecuta en tu Mac y el audio no sale de tu red.
-- **El navegador:** el texto aparece mientras hablas. Es menos preciso y, en Chrome, el audio pasa por el servicio de Google.
-- **Pausa antes de cortar el micrófono:** cuánto debe callarte para dar la frase por terminada. La pantalla muestra 4 segundos como valor inicial. Si te corta mientras piensas, súbela.
-
-**Espera antes de enviar en Live:** el tiempo para cancelar o corregir lo que se ha entendido antes de enviarlo. Opciones: **Sin espera**, **1 s**, **2 s** o **3 s**.
-
-**Cómo te hablo.** Quién lee las respuestas en voz alta:
-- **El Mac, sin internet (natural):** natural y privada, se ejecuta en tu Mac. Tarda un poco más en empezar a hablar. Las voces en español tienen acento latinoamericano.
-- **Microsoft, por internet (la más natural):** la voz más natural, pero el texto de las respuestas se envía a Microsoft para leerlo. Al activarla, Loro pregunta: «¿Activar las voces en la nube?».
-- **Velocidad** de lectura.
-- **Leer las respuestas en voz alta:** cada respuesta se lee al terminar.
-- **Qué se lee en voz alta:** **Todo**, **El resultado** (la respuesta final) o **Solo avisos** (errores, permisos, preguntas y cambios por aprobar).
-
-**Modo Live.** Hablar con Loro sin tocar la pantalla.
-- **Interrumpir hablando en Live:** tu voz puede cortar la lectura. Úsalo solo con **auriculares**: con altavoces, Loro se oiría a sí mismo y se callaría.
-
-**Voz local (modelos descargados).** Algunas voces funcionan sin internet porque se descargan en el ordenador:
-- **Dictado con Whisper.**
-- **Voz natural sin internet (Kokoro).** La descarga incluye también la voz española **DaveFX** (unos 21 MB más), muy rápida; es la que se usa por defecto en español cuando está descargada.
-
-Cada una tiene **Descargar**, o **Quitar** si ya la tienes. Durante la descarga verás «Descargando…», y al terminar «Descargado». Si falla, «La descarga ha fallado». Si esta instalación no puede usar modelos de voz, aparece «Esta instalación no puede usar modelos de voz».
-
-**En Android**, la sección **Voz y Live** (subtítulo «Dictado, lectura y manos libres») tiene:
-
-- **Cómo te escucho:** **Móvil (Google)**, inmediata y en el propio dispositivo (menos precisa; usa el servicio de Google), o **Mac (Whisper)**, algo más lenta pero mucho más precisa.
-- **Enviar al terminar de dictar:** envía el texto en cuanto terminas de dictar.
-- **Pausa antes de cortar el micrófono** y **Espera antes de enviar en Live**, como en la web.
-- **Cómo te hablo:** **Móvil**, **Mac, sin internet** o **Microsoft, internet**. Puedes probar la voz con **Probar voz**.
-- **Velocidad TTS** y **Tono de voz**.
-- **Auto-respuesta por voz:** habla al usar el micrófono. **Lectura automática (TTS)** y **Leer también al escribir por teclado**.
-- **Qué se lee en voz alta:** Todo, El resultado o Solo avisos.
-- **Modo Live manos libres:** **Reactivar micrófono al terminar de hablar** y **Pantalla encendida en Live**. Si la pantalla se bloquea, Android puede cortar el micrófono y Live dejaría de escucharte.
-- **Interrumpir hablando** (igual que en la web, con auriculares).
-- **Órdenes por voz y palabras:**
-  - Órdenes que puedes decir: «abre la terminal», «muestra los cambios», «abre los archivos», «cambia al proyecto X» o «qué me espera».
-  - **Palabras que el micrófono confunde:** una lista de lo que dices → cómo debe escribirse. Por ejemplo, «box node» → «Loro». Vale para todos los proyectos.
-- **Restablecer voz y dictado.**
+- **When Loro opens:** **Last chat**, **Conversations**, or **New chat**.
+- **Agent steps:** **Compact**, **Normal**, or **Expanded**.
+- **Tools in the bar** (access to Files, Diffs, and Terminal from the bar) and **Read-aloud in the bar** (automatic read-aloud button).
+- **Token counter:** shows usage below each response.
+- **Ask before interrupting a long turn:** "Send now" asks first if the turn has been working for more than 2 minutes.
+- **Chat edge fade.**
+- **Queue starts collapsed.**
+- **Quota in the model pill:** the pill border shows the lowest remaining percentage.
+- **Offline copy of recent conversations:** saves the last 20 on your phone, encrypted, so you can open them instantly and read them without the Mac. **Clear local copy** deletes it.
+- **Suggestions:** **Suggested next steps** and **Prompts to compact the conversation**.
+- **Review images before attaching them.**
+- **Time under each message:** the timestamp and how long it worked.
+- **Reload Orchestrator when returning after:** never, 10 s, 30 s, or 1 min.
+- **Reset chat settings.**
 
 ---
 
-#### 5.4.8 Apariencia
+#### 5.4.7 Voice
 
-Cambia cómo se ve Loro. Todo lo que eliges aquí es solo visual y se guarda en el dispositivo.
+Voice has two parts: how Loro **listens to you** (dictation) and how it **speaks to you** (reading responses aloud). It also has **Live mode**, to converse without touching the screen. Web voice settings are saved in this browser; the Android app has its own.
 
-**Tema.** **Oscuro**, **Claro** o **Sistema** (sigue el modo del dispositivo).
+**On the web**, the **Voice** section has:
 
-**Estilos predefinidos (6).** Un estilo combina una paleta, una tipografía y un tema en una sola elección:
+**How I listen (dictation).** What turns your voice into text:
+- **On the Mac with Whisper:** text appears one or two seconds after you finish speaking. It is much more accurate with names, technical words, and accents. It runs on your Mac and the audio never leaves your network.
+- **The browser:** text appears as you speak. It is less accurate and, in Chrome, the audio goes through Google's service.
+- **Pause before cutting the microphone:** how long you must be silent for the sentence to be considered finished. The screen shows 4 seconds as the initial value. If it cuts you off while you think, raise it.
 
-- **Loro:** el original, en oscuro.
-- **Terminal 1984:** fósforo verde de pantalla de terminal antigua.
-- **Tokyo IDE:** neón con JetBrains Mono.
-- **Drácula Dev:** morado con Fira Code.
-- **Gruvbox Lab:** ámbar con IBM Plex.
-- **Paper Docs:** claro con Literata.
+**Wait before sending in Live:** the time to cancel or fix what was heard before sending it. Options: **No wait**, **1 s**, **2 s**, or **3 s**.
 
-En la web, el subtítulo de cada estilo (por ejemplo, «Original · Dark») aparece en inglés (por confirmar si se traducirá).
+**How I speak.** Who reads the responses aloud:
+- **The Mac, offline (natural):** natural and private, runs on your Mac. Takes a little longer to start speaking. Spanish voices have a Latin American accent.
+- **Microsoft, online (most natural):** the most natural voice, but response text is sent to Microsoft to be read. When enabling it, Loro asks: "Enable cloud voices?".
+- **Speed** of reading.
+- **Read responses aloud:** each response is read when it finishes.
+- **What is read aloud:** **Everything**, **The result** (the final response), or **Alerts only** (errors, permissions, questions, and changes to approve).
 
-**Paleta de colores.** Los colores de la interfaz. Hay **11 paletas** en la web y **10 en Android**. Las paletas son:
+**Live mode.** Talk to Loro without touching the screen.
+- **Interrupt by speaking in Live:** your voice can cut off reading. Use it only with **headphones**: with speakers, Loro would hear itself and stop talking.
+
+**Local voice (downloaded models).** Some voices work offline because they are downloaded to your computer:
+- **Dictation with Whisper.**
+- **Natural offline voice (Kokoro).** The download also includes the Spanish voice **DaveFX** (about 21 MB more), very fast; it is used by default in Spanish when downloaded.
+
+Each has **Download**, or **Remove** if you already have it. During download you will see "Downloading…", and when finished "Downloaded." If it fails, "Download failed." If this installation cannot use voice models, it shows "This installation cannot use voice models."
+
+**On Android**, the **Voice & Live** section (subtitle "Dictation, read-aloud, and hands-free") has:
+
+- **How I listen:** **Phone (Google)**, immediate and on the device (less accurate; uses Google's service), or **Mac (Whisper)**, somewhat slower but much more accurate.
+- **Send when dictation finishes:** sends the text as soon as you finish dictating.
+- **Pause before cutting the microphone** and **Wait before sending in Live**, same as on the web.
+- **How I speak:** **Phone**, **Mac, offline**, or **Microsoft, online**. You can test the voice with **Test voice**.
+- **TTS speed** and **Voice pitch**.
+- **Auto voice reply:** speaks when using the microphone. **Automatic read-aloud (TTS)** and **Also read when typing on keyboard**.
+- **What is read aloud:** Everything, The result, or Alerts only.
+- **Hands-free Live mode:** **Reactivate microphone when finished speaking** and **Keep screen on in Live**. If the screen locks, Android may cut the microphone and Live would stop listening.
+- **Interrupt by speaking** (same as on the web, with headphones).
+- **Voice commands and words:**
+  - Commands you can say: "open terminal," "show changes," "open files," "switch to project X," or "what's waiting for me."
+  - **Words the microphone confuses:** a list of what you say → how it should be written. For example, "box node" → "Loro." Applies to all projects.
+- **Reset voice & dictation.**
+
+---
+
+#### 5.4.8 Appearance
+
+Changes how Loro looks. Everything you choose here is purely visual and saved on the device.
+
+**Theme.** **Dark**, **Light**, or **System** (follows the device mode).
+
+**Preset styles (6).** A style combines a palette, a font, and a theme in a single choice:
+
+- **Loro:** the original, in dark.
+- **Terminal 1984:** green phosphor from an old terminal screen.
+- **Tokyo IDE:** neon with JetBrains Mono.
+- **Dracula Dev:** purple with Fira Code.
+- **Gruvbox Lab:** amber with IBM Plex.
+- **Paper Docs:** light with Literata.
+
+On the web, each style's subtitle (for example, "Original · Dark") appears in English (to be confirmed whether it will be translated).
+
+**Color palette.** The interface colors. There are **11 palettes** on the web and **10 on Android**. The palettes are:
 
 - Loro
 - Dracula
@@ -2735,441 +2733,440 @@ En la web, el subtítulo de cada estilo (por ejemplo, «Original · Dark») apar
 - Catppuccin
 - Gruvbox
 - Solarized
-- Rosé Pine (solo en la web)
+- Rosé Pine (web only)
 - Monokai Pro
 - Terminal Retro
 
-Cada paleta tiene versión oscura y clara. La versión de Android no incluye Rosé Pine; por confirmar si se añadirá.
+Each palette has a dark and a light version. The Android version does not include Rosé Pine; to be confirmed whether it will be added.
 
-**Tipografía.** La letra de la interfaz. Hay **10 tipografías**: **Loro** (Alata e Instrument), **Inter**, **JetBrains Mono**, **Fira Code**, **IBM Plex**, **Space Grotesk**, **Retro CRT** (terminal de 1984), **Ubuntu**, **Plus Jakarta** y **Literata**.
+**Typography.** The interface font. There are **10 fonts**: **Loro** (Alata and Instrument), **Inter**, **JetBrains Mono**, **Fira Code**, **IBM Plex**, **Space Grotesk**, **Retro CRT** (1984 terminal), **Ubuntu**, **Plus Jakarta**, and **Literata**.
 
-**Icono del asistente.** El dibujo que representa al asistente en el chat: **Loro**, **Terminal**, **Code**, **Braces**, **Neon**, **Moon**, **Arctic**, **Coffee**, **Fire** y **Sun**. En Android, la opción **Según el tema de color** hace que el icono siga a la paleta elegida.
+**Assistant icon.** The drawing representing the assistant in the chat: **Loro**, **Terminal**, **Code**, **Braces**, **Neon**, **Moon**, **Arctic**, **Coffee**, **Fire**, and **Sun**. On Android, the **Match color theme** option makes the icon follow the chosen palette.
 
-**Tamaño del chat.** **Pequeño**, **Normal** o **Grande**.
+**Chat size.** **Small**, **Normal**, or **Large**.
 
-**Ancho del chat (tableta y escritorio).** **Estrecho**, **Medio** o **Ancho**.
+**Chat width (tablet and desktop).** **Narrow**, **Medium**, or **Wide**.
 
-**Chat compacto** (Android): reduce el espacio entre mensajes.
+**Compact chat** (Android): reduces the space between messages.
 
-**Idioma** (Android, en Apariencia; por confirmar en la web). Elige **Español** o **English**. La web guarda el idioma de la interfaz en el navegador y lo recuerda en el servidor.
+**Language** (Android, in Appearance; to be confirmed on the web). Choose **Español** or **English**. The web saves the interface language in the browser and remembers it on the server.
 
-**Permitir rotación** (Android). Si la desactivas, la pantalla se bloquea en vertical.
+**Allow rotation** (Android). If you turn it off, the screen locks in portrait.
 
-**Restablecer apariencia** vuelve a los valores de fábrica.
+**Reset appearance** restores factory defaults.
 
-![La misma pantalla en tres temas](screenshots/10-themes.png)
+![The same screen in three themes](screenshots/10-themes.png)
 
-##### El loro de marca y sus estados
+##### The brand parrot and its states
 
-El loro es el dibujo de Loro. Aparece como avatar del asistente en el chat y cambia de postura según lo que esté haciendo el agente. Estas son sus posturas (los nombres son los del manual; la app puede mostrarlos de otra forma, por confirmar):
+The parrot is Loro's illustration. It appears as the assistant avatar in the chat and changes pose depending on what the agent is doing. These are its poses (names are from the guide; the app may display them differently, to be confirmed):
 
-- **Inactivo:** sin trabajo en curso.
-- **Pensando:** el agente está pensando (con puntos).
-- **Trabajando:** el agente está ejecutando algo (con un engranaje).
-- **Esperando:** el agente espera tu respuesta o un permiso.
-- **Dudando:** el agente tiene una duda (con un signo de interrogación).
-- **Escuchando:** Live o el dictado te escuchan (con ondas de sonido).
-- **Hablando:** el agente está respondiendo.
-- **Terminado:** la última respuesta acabó bien (con destellos).
-- **Sin cuota:** el motor se quedó sin cuota (con una «z»).
-- **Error:** algo salió mal (con un signo de admiración).
+- **Idle:** no work in progress.
+- **Thinking:** the agent is thinking (with dots).
+- **Working:** the agent is executing something (with a gear).
+- **Waiting:** the agent is waiting for your reply or a permission.
+- **Doubting:** the agent has a question (with a question mark).
+- **Listening:** Live or dictation is listening to you (with sound waves).
+- **Speaking:** the agent is responding.
+- **Done:** the last response finished well (with sparkles).
+- **Out of quota:** the engine ran out of quota (with a "z").
+- **Error:** something went wrong (with an exclamation mark).
 
-Los estados se animan mientras el mensaje está en curso; los mensajes antiguos mantienen la postura con la que terminaron. El detalle de los dibujos puede variar un poco entre la web y Android (por confirmar).
-
----
-
-#### 5.4.9 Límites de uso
-
-Cada motor tiene límites: una cantidad de uso dentro de un periodo. Esta sección te dice cuánto te queda y cuándo se reinicia.
-
-**En la web**, **Límites de uso** muestra las **Cuotas** de cada motor. Pulsa **Actualizar** para consultarlas de nuevo. Una cuota puede ser semanal («Semanal») u otra, según el motor.
-
-**En Android**, **Límites de uso** tiene el subtítulo «Cuotas y reinicios por motor».
-
-Las cuotas también aparecen en otros sitios:
-- En el **selector de modelos** del chat, si activaste **Mostrar cuota en el selector**.
-- En la **píldora del modelo** de Android, con el borde que marca el porcentaje más bajo.
-- En el **resumen** de Ajustes.
-
-Si un motor se queda sin cuota en mitad de una tarea, el agente se detiene, el loro adopta su postura de «Sin cuota» y Loro puede ofrecerte pasar la tarea a otro motor con un relevo (por confirmar el texto exacto del aviso). El aviso de cuota también llega como aviso de Android si lo tienes activado (ver Notificaciones).
-
-El orquestador tiene sus propias cuotas, que se muestran como **Cuotas del orquestador**.
-
-![Límites de uso de los motores](screenshots/07-usage.png)
+States animate while the message is in progress; older messages keep the pose they ended with. Illustration details may vary slightly between web and Android (to be confirmed).
 
 ---
 
-#### 5.4.10 Notificaciones (Android)
+#### 5.4.9 Usage limits
 
-Solo en Android. Controla los avisos que llegan cuando la app está en segundo plano.
+Each engine has limits: an amount of usage within a period. This section tells you how much you have left and when it resets.
 
-- **Tarea terminada:** avisa cuando la tarea acaba.
-- **Aprobación pendiente:** avisa cuando el agente espera una decisión tuya.
-- **Error de ejecución:** avisa cuando una tarea falla.
-- **Out of quota** (Sin cuota): avisa cuando un motor se queda sin cuota.
-- **Avisos privados:** oculta los detalles de la conversación en el aviso.
-- **Contador de «Te esperan»:** muestra en el botón de opciones cuántas cosas esperan tu respuesta.
-- **Tarea en curso en la pantalla de bloqueo:** muestra «Trabajando» y el reloj. Apagado, no aparece hasta que desbloqueas.
-- **Píldora mientras trabaja:** qué mostrar en la barra de estado mientras trabaja una tarea: **Último paso**, **Proyecto** o **Nada**.
+**On the web**, **Usage limits** shows the **Quotas** for each engine. Press **Refresh** to query them again. A quota can be weekly ("Weekly") or another period, depending on the engine.
 
-Si Android tiene desactivadas las notificaciones de Loro, verás el aviso **«Android ha desactivado las notificaciones de Loro»** con el botón **Abrir notificaciones de Android**. Antes de pedir el permiso, Loro te muestra un ejemplo: «Avisos de Loro. Loro te avisa cuando un agente termina, necesita tu aprobación o te pregunta algo». Puedes elegir **Permitir avisos** o **Ahora no**.
+**On Android**, **Usage limits** has the subtitle "Quotas and resets per engine."
 
-En la web, los avisos de escritorio dependen del navegador y se activan en Chat. Si están bloqueados, aparece «Las notificaciones están bloqueadas en los ajustes del navegador».
+Quotas also appear in other places:
+- In the chat's **model selector**, if you enabled **Show quota in selector**.
+- In Android's **model pill**, with the border marking the lowest percentage.
+- In the Settings **overview**.
+
+If an engine runs out of quota in the middle of a task, the agent stops, the parrot adopts its "Out of quota" pose, and Loro may offer to hand the task off to another engine (to be confirmed the exact text of the notice). The quota alert also arrives as an Android notification if you have it enabled (see Notifications).
+
+The Orchestrator has its own quotas, shown as **Orchestrator quotas**.
+
+![Engine usage limits](screenshots/07-usage.png)
+
+---
+
+#### 5.4.10 Notifications (Android)
+
+Android only. Controls the alerts that arrive when the app is in the background.
+
+- **Task finished:** notifies when the task ends.
+- **Pending approval:** notifies when the agent is waiting for your decision.
+- **Execution error:** notifies when a task fails.
+- **Out of quota:** notifies when an engine runs out of quota.
+- **Private notifications:** hides conversation details in the notification.
+- **"Waiting for you" counter:** shows on the options button how many items are waiting for your response.
+- **Running task on lock screen:** shows "Working" and the timer. When off, it does not appear until you unlock.
+- **Status pill while working:** what to show in the status bar while a task is working: **Last step**, **Project**, or **Nothing**.
+
+If Android has Loro notifications disabled, you will see the notice **"Android has disabled Loro notifications"** with the **Open Android notifications** button. Before asking for permission, Loro shows you an example: "Loro alerts. Loro notifies you when an agent finishes, needs your approval, or asks you something." You can choose **Allow alerts** or **Not now**.
+
+On the web, desktop notifications depend on the browser and are enabled in Chat. If they are blocked, it shows "Notifications are blocked in browser settings."
 
 ---
 
 #### 5.4.11 MCP
 
-Esta sección se explica en el apartado 5.2: herramientas de Loro, servidores externos y acciones del proyecto.
+This section is explained in section 5.2: Loro tools, external servers, and project actions.
 
 ---
 
-#### 5.4.12 Mantenimiento (web) y Diagnóstico, Actualizaciones y Espacio (Android)
+#### 5.4.12 Maintenance (web) and Diagnostics, Updates, and Space (Android)
 
-Aquí están las tareas de cuidado del servidor: versiones, espacio, copias de seguridad, registros y reinicio. La web lo agrupa en **Mantenimiento**; la app, en **Diagnóstico**, **Actualizaciones** y **Espacio y diagnóstico**.
+Here are the server care tasks: versions, space, backups, logs, and restart. The web groups them under **Maintenance**; the app splits them into **Diagnostics**, **Updates**, and **Space & diagnostics**.
 
-##### Actualizaciones
+##### Updates
 
-Muestra las versiones de Loro, de los agentes instalados en el servidor y de los modelos de voz.
+Shows the versions of Loro, the agents installed on the server, and the voice models.
 
-- **Loro (servidor):** instalada, con el botón **Actualizar ahora** y la casilla de actualización automática cuando la instalación puede actualizarse sola (ver 9.1), y si hay una versión nueva, el aviso **«Hay una versión nueva: actualiza para tenerla»**. Si la hay pero no está lista, dice «Hay una versión más nueva publicada», que llegará en una actualización de Loro.
-- **Agentes** (Claude Code, Codex, Antigravity, OpenCode): cada uno muestra **Instalado** o **No instalado**. Cuando hay una versión nueva aparece el botón **Actualizar**.
-- **Modelos de voz y dictado.**
-- **App de Android:** su versión.
-- **Repositorio del proyecto:** de dónde se leen las versiones. Para saber si hay versiones nuevas, el servidor consulta las etiquetas del repositorio git del proyecto.
+- **Loro (server):** installed version, with the **Update now** button and the auto-update checkbox when the installation can update itself (see 9.1), and if there is a new version, the notice **"A new version is available: update to get it."** If there is one but it is not ready yet, it says "A newer version has been published," which will arrive in a Loro update.
+- **Agents** (Claude Code, Codex, Antigravity, OpenCode): each shows **Installed** or **Not installed**. When a new version is available, the **Update** button appears.
+- **Voice and dictation models.**
+- **Android app:** its version.
+- **Project repository:** where versions are read from. To check if new versions exist, the server queries the tags of the project's git repository.
 
-Al actualizar aparece **Actualizando** y después **Actualización terminada.** o **La actualización falló.** Si no se puede comprobar, verás «No se pudo comprobar:» seguido del motivo.
+While updating it shows **Updating**, and afterward **Update complete.** or **Update failed.** If it cannot check, you will see "Could not check:" followed by the reason.
 
-En Android, si la versión del agente no está probada por Loro, aparece «bloqueada: Loro aún no ha probado esa versión mayor». En la misma pantalla hay **Cómo instalarlo** y **Cómo solucionarlo**, con los pasos.
+On Android, if the agent version has not been tested by Loro, it shows "blocked: Loro has not yet tested that major version." On the same screen there are **How to install it** and **How to fix it**, with the steps.
 
-En Android, **Novedades** muestra las notas de la versión instalada, para saber qué ha cambiado (por confirmar si la web tiene la misma opción).
+On Android, **What's new** shows the release notes for the installed version, so you know what changed (to be confirmed whether the web has the same option).
 
-##### Espacio y copias de seguridad
+##### Space and backups
 
-**Memoria en uso** y **Procesador** (en Android, RAM y carga de CPU) muestran la salud del ordenador. **Contenedores Docker** aparece si usas Docker.
+**Memory in use** and **Processor** (on Android, RAM and CPU load) show the computer's health. **Docker containers** appears if you use Docker.
 
-**Espacio.** Muestra cuánto ocupan:
-- **Archivos adjuntos.**
-- **Registros del servidor.**
-- **Cambios de copias eliminadas** (por confirmar qué se incluye).
-- **Versiones anteriores de skills.**
+**Space.** Shows how much space is used by:
+- **Attachments.**
+- **Server logs.**
+- **Changes from deleted copies** (to be confirmed what is included).
+- **Previous skill versions.**
 
-Puedes **Vaciar** cada uno. Pide confirmación y avisa: «No se puede deshacer». Aquí nunca se borran conversaciones, proyectos ni conocimiento.
+You can **Empty** each one. It asks for confirmation and warns: "This cannot be undone." Conversations, projects, and knowledge are never deleted here.
 
-**Copias de seguridad cifradas.** Puedes programar copias automáticas: **No hacer copias**, **Cada día** o **Cada semana**. Se guardan en la carpeta de datos de Loro, en `db_backups/programadas`.
+**Encrypted backups.** You can schedule automatic backups: **Do not back up**, **Daily**, or **Weekly**. They are stored in Loro's data folder, in `db_backups/programadas`.
 
-Ten en cuenta:
-- Las copias van cifradas. Para abrirlas hace falta el archivo **`backup.key`**, que está en la carpeta de datos.
-- **Guarda `backup.key` aparte**, por ejemplo en un gestor de contraseñas. Si la pierdes, no podrás abrir las copias. Si alguien la tiene, puede abrirlas: protege la copia donde la guardes.
-- Para restaurar una copia se usa la línea de comandos del servidor (`--restore-backup`). Ese proceso no está en la pantalla (por confirmar el procedimiento detallado).
+Keep in mind:
+- Backups are encrypted. To open them you need the **`backup.key`** file, which is in the data folder.
+- **Store `backup.key` separately**, for example in a password manager. If you lose it, you will not be able to open the backups. If someone else has it, they can open them: protect the copy wherever you store it.
+- To restore a backup you use the server command line (`--restore-backup`). That process is not on the screen (to be confirmed the detailed procedure).
 
-##### Arrancar al iniciar sesión
+##### Start at login
 
-**Arrancar al encender el ordenador:** Loro se abre solo al iniciar sesión, para que el móvil siempre pueda conectarse.
+**Start when the computer turns on:** Loro opens automatically when you log in, so your phone can always connect.
 
-##### Registros
+##### Logs
 
-**Configuración y registro de logs.** Los registros son el diario técnico del servidor. Para que sean útiles y no ocupen de más:
+**Log configuration and viewer.** Logs are the server's technical diary. To keep them useful without taking up too much space:
 
-- **Nivel mínimo:** **DEBUG**, **INFO**, **WARNING** o **ERROR**. Con DEBUG se guarda todo; con ERROR, solo los fallos.
-- **Tamaño por archivo:** 1, 2, 5 o 10 MB.
-- **Copias rotadas:** cuántos archivos antiguos se guardan: 3, 5 o 10.
-- **Retención:** cuántos días se guardan: 3, 14 o **Sin límite**.
-- **Categorías:** **Peticiones HTTP**, **Agentes**, **Orquestador** y **Errores web/app**. Apagar una categoría quita su ruido; los avisos y errores del servidor se guardan siempre.
-- **Ocultar tokens y prompts:** oculta los tokens y el texto de tus instrucciones en los registros.
+- **Minimum level:** **DEBUG**, **INFO**, **WARNING**, or **ERROR**. With DEBUG everything is saved; with ERROR, only failures.
+- **Size per file:** 1, 2, 5, or 10 MB.
+- **Rotated copies:** how many old files are kept: 3, 5, or 10.
+- **Retention:** how many days they are kept: 3, 14, or **Unlimited**.
+- **Categories:** **HTTP requests**, **Agents**, **Orchestrator**, and **Web/app errors**. Turning off a category removes its noise; server warnings and errors are always saved.
+- **Hide tokens and prompts:** hides tokens and the text of your instructions in the logs.
 
-Puedes **Actualizar** el visor, **Descargar** los registros y **Vaciar** (borra el archivo activo y las copias rotadas; pide confirmación). El visor tiene un filtro («Filtrar líneas por texto o nivel…»).
+You can **Refresh** the viewer, **Download** the logs, and **Empty** them (deletes the active file and rotated copies; asks for confirmation). The viewer has a filter ("Filter lines by text or level…").
 
-En Android puedes ver y descargar los registros desde el móvil. Cambiarlos o vaciarlos se hace en el ordenador (por confirmar la ruta: el texto indica «Configurar → Sistema»).
+On Android you can view and download logs from your phone. Changing or emptying them is done on the computer (to be confirmed the path: the text says "Configure → System").
 
-##### Diagnóstico y reinicio
+##### Diagnostics and restart
 
-- **Guardar informe de diagnóstico:** crea un informe con el estado del servidor para pedir ayuda. En Android, **Copiar diagnóstico** copia el del móvil (por confirmar si incluye el del servidor).
-- **Reiniciar servidor:** reinicia Loro. Pide confirmación: «¿Reiniciar el servidor? Se cortará cualquier tarea en curso». Después la página se recarga sola.
-
----
-
-### 5.5 Estadísticas
-
-Las estadísticas muestran el uso de Loro: tokens consumidos, turnos y relevos, por motor, modelo y ejecutor.
-
-**En la web**, están en la pestaña **Uso** del panel de herramientas, y se abren con el periodo que elijas en Chat (7, 30 o 90 días).
-
-**En Android**, la página se llama **Estadísticas**.
-
-Muestra:
-- **Tokens consumidos** y **Tokens nuevos** (los que no venían de la caché).
-- **Turnos** y **Con caché**.
-- **Tokens por día** (un gráfico).
-- **Por motor**, **Por modelo** y **Por ejecutor** (rankings).
-- **Detalle.**
-
-Además cuenta **relevos**, **rechazos por cuota**, **encargos** del orquestador y **propuestas** de memoria o skill. Solo se guardan **recuentos**: nunca el contenido de tus conversaciones ni de tus memorias.
-
-Si todavía no hay datos, aparece «Aún no hay datos en este periodo. Se irán llenando al usar relevos, memoria y el orquestador».
-
----
-### 5.6 Ayuda
-
-Este apartado es para cuando algo no funciona o cuando quieres entender un término. Está ordenado en cuatro partes: preguntas frecuentes, solución de problemas por síntoma, glosario y resumen de seguridad.
-
-#### 5.6.1 Preguntas frecuentes
-
-**¿Qué necesito para empezar?**
-Un ordenador (en la práctica, un Mac) con Loro abierto y al menos un motor instalado y con la sesión iniciada. Después puedes usarlo desde el navegador de otro dispositivo o desde la app Android, emparejándolo con el código QR.
-
-**¿Loro envía mi código a una nube propia?**
-No. Loro corre en tu ordenador y no tiene servidores propios. Cada motor sigue hablando con su proveedor, igual que cuando lo usas desde la terminal.
-
-**¿Puedo usar Loro desde fuera de casa?**
-Sí. Configura **Usarlo fuera de casa** en Ajustes → Conexión, con Tailscale (recomendado) o con un dominio propio. En Android, indica la dirección de Tailscale o de tu dominio en el campo de la dirección del QR.
-
-**¿Si pierdo la conexión con el móvil, se para el agente?**
-No. El agente sigue trabajando en el ordenador. Cuando vuelvas a conectar, Loro se reengancha a la tarea en curso y muestra lo que hizo mientras no estabas.
-
-**¿Cómo emparejo un móvil nuevo?**
-En Ajustes → Seguridad, pulsa **Nuevo código (2 min)** (acceso completo) o **Solo lectura**, y escanea el QR con la app. El código caduca a los 2 minutos.
-
-**¿Cómo quito un móvil o un ordenador que ya no uso?**
-En Ajustes → Seguridad → Dispositivos emparejados, pulsa **Revocar** y confirma. Pierde el acceso en el momento.
-
-**¿Y si creo que alguien ha visto mi clave de acceso?**
-Pulsa **Generar una nueva** en Seguridad. Los dispositivos emparejados tendrán que volver a escanear el QR. Si además quieres cortar sus conexiones abiertas, marca la casilla de expulsar a los emparejados. Revisa también el registro de seguridad.
-
-**¿Un agente puede cambiar mis ajustes o emparejar otros dispositivos?**
-No. Solo el dueño (la clave de acceso o la web abierta desde el icono de Loro) puede cambiar ajustes, emparejar o revocar. Un dispositivo con acceso completo tampoco puede hacerlo.
-
-**¿Por qué el agente me pide confirmación para algunas cosas?**
-Depende del modo de trabajo y de los ajustes. En modo **Plan** el agente solo lee y propone. Con el **Modo seguro** de Android, Loro pide confirmación antes de acciones sensibles. Las acciones que publican (como desplegar) pueden pedir confirmación en cualquier modo, según el ajuste de publicación (por confirmar el detalle por modo).
-
-**¿Qué diferencia hay entre memoria y skill?**
-Una memoria es una nota de una o dos frases que el agente recibe al empezar. Una skill es un procedimiento largo que el agente solo lee cuando lo necesita. Ver 5.1.
-
-**¿Los agentes guardan memorias por su cuenta?**
-No. Solo proponen. Nada entra en la memoria hasta que lo apruebas en Propuestas.
-
-**¿La voz funciona sin internet?**
-Sí, con las voces locales: el **dictado con Whisper** y la **voz natural sin internet (Kokoro)**, que descargas una vez. La voz **de Microsoft** necesita internet y envía el texto de las respuestas fuera de tu equipo.
-
-**¿Mis conversaciones se guardan en el móvil?**
-En Android se guarda una copia cifrada de las últimas 20 conversaciones, para abrirlas al instante. Puedes borrarla desde **Borrar copia local**. Las conversaciones completas siguen en el ordenador (por confirmar la ruta de la carpeta de datos de tu instalación).
-
-**¿Dónde están mis datos en el ordenador?**
-En la carpeta de datos de Loro. En macOS es `~/Library/Application Support/Loro`. Ahí están, entre otras cosas, la base de conocimiento, los prompts, las copias de seguridad y la clave de las copias (`backup.key`).
-
-**¿Hago copias de seguridad?**
-Puedes programarlas en Mantenimiento: **Cada día** o **Cada semana**. Son cifradas. Guarda aparte el archivo `backup.key`, sin el que no podrás abrirlas.
-
-**¿Cómo reporto un fallo de seguridad?**
-No lo publiques en abierto. Escribe en privado al mantenedor del repositorio, indicando la versión de Loro y cómo reproducirlo (ver `SECURITY.md`).
+- **Save diagnostics report:** creates a report with the server's status to ask for help. On Android, **Copy diagnostics** copies the phone's report (to be confirmed whether it includes the server's).
+- **Restart server:** restarts Loro. Asks for confirmation: "Restart the server? Any running task will be interrupted." Afterward, the page reloads on its own.
 
 ---
 
-#### 5.6.2 Solución de problemas por síntoma
+### 5.5 Statistics
 
-Busca lo que ves y prueba los pasos en orden. Si ninguno funciona, pulsa **Guardar informe de diagnóstico** (en Mantenimiento) y envíalo a quien te ayude.
+Statistics show Loro usage: tokens consumed, turns, and handoffs, by engine, model, and executor.
 
-**El móvil no conecta con Loro.**
-1. Comprueba que el ordenador está encendido y despierto, y que Loro aparece en la barra de menús.
-2. El móvil y el ordenador deben estar en la misma red Wi-Fi, o tener **Tailscale** activo en los dos.
-3. La dirección de la app debe ser la que muestra Loro. En Android, pulsa **Comprobar conexión** en Nodos y conexión (la app también ofrece «¿No conecta?» con estos tres pasos).
-4. Si cambiaste la clave de acceso o el certificado, el móvil necesita volver a emparejarse: escanea el QR nuevo desde Ajustes → Seguridad.
-5. Si el puerto está ocupado por otro programa, cámbialo en Ajustes → Conexión.
+**On the web**, they are in the **Usage** tab of the tools panel, and open with the period you choose in Chat (7, 30, or 90 days).
 
-**Fuera de casa no conecta, pero en casa sí.**
-Falta la dirección exterior. Configura Tailscale o tu dominio en Ajustes → Conexión, y pon esa dirección en **Dirección para el código QR**. Luego empareja de nuevo.
+**On Android**, the page is called **Statistics**.
 
-**Aviso de certificado en el navegador.**
-Es normal la primera vez con el certificado automático. Puedes instalar el certificado en el navegador, o usar Tailscale o Cloudflare, que ya cifran la conexión.
+It shows:
+- **Tokens consumed** and **New tokens** (those not from the cache).
+- **Turns** and **Cached**.
+- **Tokens per day** (a chart).
+- **By engine**, **By model**, and **By executor** (rankings).
+- **Detail.**
 
-**Android dice «HTTP solo se admite en tu red local o con una VPN activa».**
-Estás usando una dirección `http://` desde fuera de tu red. Usa la dirección `https://` o conecta la VPN.
+It also counts **handoffs**, **quota rejections**, **Orchestrator assignments**, and memory or skill **proposals**. Only **counts** are stored: never the content of your conversations or your memories.
 
-**«La huella del certificado es distinta de la guardada».**
-El certificado del servidor ha cambiado. Puede ser una actualización o un cambio no esperado. Si no lo esperabas, revisa el registro de seguridad y el servidor antes de confiar en él.
+If there is no data yet, it says "No data in this period yet. It will fill up as you use handoffs, memory, and the Orchestrator."
 
-**La web dice «Ningún motor listo» o no encuentra un motor.**
-1. Ve a Ajustes → Motores y pulsa **Detectar** en el motor.
-2. Si dice «No lo he encontrado en las rutas habituales», instálalo, o escribe su ruta en **Programa**.
-3. Si dice «Falta iniciar sesión», pulsa **Copiar** el comando, ejecútalo en el ordenador, termina el inicio de sesión y pulsa **Comprobar de nuevo**.
+---
+### 5.6 Help
 
-**Un motor aparece como «Sin configurar en el servidor» en Android.**
-Configúralo en el ordenador (Ajustes → Motores). La app no puede instalarlo por ti.
+This section is for when something does not work or when you want to understand a term. It is organized into four parts: frequently asked questions, troubleshooting by symptom, glossary, and security summary.
 
-**«Sin cuota» o el agente se detiene porque no le queda uso.**
-Mira los límites en Ajustes → Límites de uso. Espera al reinicio de la cuota o pasa la tarea a otro motor con un relevo (**Continuar con otro agente**).
+#### 5.6.1 Frequently asked questions
 
-**«command not found» al ejecutar una acción del proyecto.**
-El programa no está en el PATH del servidor. Escribe su ruta completa en la acción (en Windows, búscala con `where`).
+**What do I need to get started?**
+A computer (in practice, a Mac) with Loro open and at least one engine installed and signed in. Then you can use it from another device's browser or from the Android app, pairing it with the QR code.
 
-**El agente no ve un servidor MCP que instalé.**
-Revisa, en este orden: que el servidor esté encendido para este proyecto; que tenga todas sus claves guardadas (si falta una, «Faltan claves, así que no se da a ningún turno»); que el turno no sea de solo lectura; y que el motor no sea Antigravity, que no admite servidores externos.
+**Does Loro send my code to its own cloud?**
+No. Loro runs on your computer and has no servers of its own. Each engine keeps talking to its provider, just as when you use it from the terminal.
 
-**Mi memoria no llega al agente.**
-Puede que el texto sea de otro proyecto (las de proyecto solo llegan a su proyecto); que la memoria esté como propuesta pendiente (hay que aprobarla); que el panel diga «Las memorias pasan del límite» y la memoria quede fuera; o que la skill esté desactivada.
+**Can I use Loro away from home?**
+Yes. Configure **Use it away from home** in Settings → Connection, with Tailscale (recommended) or your own domain. On Android, enter your Tailscale address or domain in the QR address field.
 
-**Un proyecto no aparece en la lista.**
-Su carpeta debe estar dentro de una **carpeta de proyectos** (Ajustes → Proyectos y trabajo). Cada subcarpeta de esa carpeta aparece como proyecto.
+**If I lose connection on my phone, does the agent stop?**
+No. The agent keeps working on the computer. When you reconnect, Loro reattaches to the running task and shows what it did while you were away.
 
-**El micrófono me corta las frases mientras pienso.**
-Sube **Pausa antes de cortar el micrófono** (Ajustes → Voz).
+**How do I pair a new phone?**
+In Settings → Security, press **New code (2 min)** (full access) or **Read-only**, and scan the QR with the app. The code expires in 2 minutes.
 
-**Live no me escucha cuando bloqueo la pantalla.**
-Activa **Pantalla encendida en Live** en Android. Si la pantalla se bloquea, Android puede cortar el micrófono.
+**How do I remove a phone or computer I no longer use?**
+In Settings → Security → Paired devices, press **Revoke** and confirm. It loses access immediately.
 
-**Loro se calla cuando hablo por el altavoz.**
-Es normal con **Interrumpir hablando en Live** activado por el altavoz: Loro se oye a sí mismo. Usa auriculares, o desactiva esa opción.
+**What if I think someone saw my access key?**
+Press **Generate a new one** in Security. Paired devices will have to scan the QR again. If you also want to cut off their open connections, check the box to disconnect paired devices. Also check the security log.
 
-**El dictado se equivoca con nombres o palabras técnicas.**
-Usa **Mac (Whisper)** en Android o **En el Mac con Whisper** en la web. En Android, añade la palabra en **Palabras que el micrófono confunde** (por ejemplo, «box node» → «Loro»).
+**Can an agent change my settings or pair other devices?**
+No. Only the owner (the access key or the web opened from Loro's icon) can change settings, pair, or revoke. A full-access device cannot do that either.
 
-**La voz de Microsoft no suena o no se lee.**
-Necesita internet y que **Voces en la nube** esté activado. En la web se activa con la confirmación «¿Activar las voces en la nube?».
+**Why does the agent ask for confirmation for some things?**
+It depends on the working mode and settings. In **Plan mode**, the agent only reads and proposes. With Android's **Safe mode**, Loro asks for confirmation before sensitive actions. Publishing actions (such as deploying) may ask for confirmation in any mode, depending on the publishing setting (to be confirmed the detail per mode).
 
-**La descarga de una voz falla.**
-Pulsa de nuevo **Descargar**. Si aparece «Esta instalación no puede usar modelos de voz», esta instalación de Loro no puede ejecutar voces locales; usa otra voz (por confirmar el motivo concreto).
+**What is the difference between a memory and a skill?**
+A memory is a one- or two-sentence note that the agent receives at the start. A skill is a long procedure that the agent only reads when it needs it. See 5.1.
 
-**No me llegan avisos en el móvil.**
-Si ves «Android ha desactivado las notificaciones de Loro», pulsa **Abrir notificaciones de Android** y permítelas. En Ajustes → Notificaciones revisa cada tipo de aviso. En la web, revisa que el navegador permita las notificaciones de escritorio.
+**Do agents save memories on their own?**
+No. They only propose them. Nothing enters memory until you approve it in Proposals.
 
-**No se puede abrir la terminal remota.**
-Está apagada por defecto. Actívala en Ajustes → Seguridad (pide confirmación). Un dispositivo de solo lectura nunca puede usarla.
+**Does voice work offline?**
+Yes, with local voices: **dictation with Whisper** and the **natural offline voice (Kokoro)**, which you download once. The **Microsoft** voice needs internet and sends response text outside your device.
 
-**Un dispositivo queda bloqueado tras varios intentos.**
-Loro limita los intentos fallidos por dirección y en total. Espera un rato y revisa el registro de seguridad para ver qué pasó (por confirmar cuánto dura el bloqueo).
+**Are my conversations stored on my phone?**
+On Android, an encrypted copy of the last 20 conversations is saved so they open instantly. You can delete it from **Clear local copy**. Full conversations remain on the computer (to be confirmed the path of your installation's data folder).
 
-**Me he quedado sin espacio en el ordenador.**
-Ajustes → Mantenimiento → Espacio: puedes vaciar los registros del servidor y los adjuntos. Nunca se borran conversaciones, proyectos ni conocimiento desde esa pantalla.
+**Where is my data on the computer?**
+In Loro's data folder. On macOS it is `~/Library/Application Support/Loro`. That is where the knowledge base, prompts, backups, and backup key (`backup.key`) live, among other things.
 
-**No consigo abrir una copia de seguridad.**
-Las copias van cifradas y necesitan el archivo `backup.key` de la misma instalación. Sin él no se puede abrir. Si lo tienes, la restauración se hace con la línea de comandos del servidor (`--restore-backup`).
+**Should I make backups?**
+You can schedule them in Maintenance: **Daily** or **Weekly**. They are encrypted. Store the `backup.key` file separately, without which you will not be able to open them.
 
-**Actualicé y un agente aparece como «bloqueada: Loro aún no ha probado esa versión mayor».**
-Esa versión del agente no está validada con esta versión de Loro. Revisa la pantalla de Actualizaciones en Android, en «Cómo solucionarlo».
-
-**Cuando pulso reiniciar, se cortan las tareas.**
-Es lo esperado: **Reiniciar servidor** avisa de que se cortará cualquier tarea en curso. Hazlo cuando no haya trabajo importante. Si el móvil no vuelve a conectar, comprueba los pasos de «El móvil no conecta».
+**How do I report a security issue?**
+Do not post it publicly. Write privately to the repository maintainer, including the Loro version and how to reproduce it (see `SECURITY.md`).
 
 ---
 
-#### 5.6.3 Glosario
+#### 5.6.2 Troubleshooting by symptom
 
-**Acciones del proyecto.** Comandos de revisar código, probar, compilar y desplegar que el agente puede ejecutar en un proyecto. Se guardan en `.loro.json`.
+Look up what you see and try the steps in order. If none work, press **Save diagnostics report** (in Maintenance) and send it to whoever is helping you.
 
-**Agente.** Programa de inteligencia artificial que lee tu código, lo cambia y ejecuta comandos. En Loro, cada agente es un motor.
+**The phone cannot connect to Loro.**
+1. Check that the computer is on and awake, and that Loro appears in the menu bar.
+2. The phone and computer must be on the same Wi-Fi network, or have **Tailscale** active on both.
+3. The address in the app must match the one Loro shows. On Android, press **Test connection** in Nodes & connection (the app also offers "Can't connect?" with these three steps).
+4. If you changed the access key or certificate, the phone needs to pair again: scan the new QR from Settings → Security.
+5. If the port is occupied by another program, change it in Settings → Connection.
 
-**Artefacto.** Archivo que un turno crea (un documento, una página o una tabla) y que se guarda en la galería del proyecto.
+**It doesn't connect away from home, but it does at home.**
+The external address is missing. Configure Tailscale or your domain in Settings → Connection, and put that address in **Address for the QR code**. Then pair again.
 
-**Carpeta de datos.** Carpeta donde Loro guarda sus archivos en tu ordenador (en macOS, `~/Library/Application Support/Loro`).
+**Certificate warning in the browser.**
+This is normal the first time with the automatic certificate. You can install the certificate in the browser, or use Tailscale or Cloudflare, which already encrypt the connection.
 
-**Clave de acceso.** La contraseña del dueño. La app y la web la usan para entrar. El código QR no la contiene: lleva un código de emparejamiento de un solo uso.
+**Android says "HTTP is only supported on your local network or with an active VPN."**
+You are using an `http://` address from outside your network. Use the `https://` address or connect the VPN.
 
-**Código QR.** Código que escaneas con la app para emparejarla con el servidor, sin escribir nada.
+**"The certificate fingerprint differs from the saved one."**
+The server's certificate has changed. It could be an update or an unexpected change. If you were not expecting it, check the security log and the server before trusting it.
 
-**Compactar.** Resumir una conversación larga para que cada turno cueste menos. Aparece en la barra y en los avisos.
+**The web says "No engine ready" or cannot find an engine.**
+1. Go to Settings → Engines and press **Detect** on the engine.
+2. If it says "I couldn't find it in the usual paths," install it, or type its path in **Program**.
+3. If it says "Sign-in required," press **Copy** on the command, run it on the computer, finish signing in, and press **Check again**.
 
-**Contexto.** Lo que el agente tiene a la vista al responder: el mensaje, el historial y las memorias. Tiene un límite; cuando se llena, conviene compactar o empezar otra conversación.
+**An engine shows as "Not configured on the server" on Android.**
+Configure it on the computer (Settings → Engines). The app cannot install it for you.
 
-**Cuota.** Cantidad de uso que te permite un motor en un periodo. Al agotarse, el motor no responde hasta el reinicio.
+**"Out of quota" or the agent stops because it has no usage left.**
+Check the limits in Settings → Usage limits. Wait for the quota reset or hand the task off to another engine (**Continue with another agent**).
 
-**Dispositivo emparejado.** Un teléfono u ordenador que tiene su propio token para conectarse. Se puede revocar sin afectar a los demás.
+**"command not found" when running a project action.**
+The program is not in the server's PATH. Write its full path in the action (on Windows, find it with `where`).
 
-**Diff.** Vista de los cambios de un archivo, línea a línea, para revisarlos antes de aceptarlos.
+**The agent does not see an MCP server I installed.**
+Check, in this order: that the server is turned on for this project; that it has all its keys saved (if one is missing, "Keys are missing, so it is not given to any turn"); that the turn is not read-only; and that the engine is not Antigravity, which does not support external servers.
 
-**Ejecutor.** Agente al que el orquestador encarga una tarea concreta. Trabaja en su propia copia del proyecto y entrega un informe.
+**My memory is not reaching the agent.**
+The text may belong to another project (project memories only reach their project); the memory may be a pending proposal (it must be approved); the panel may say "Memories exceed the limit" and leave it out; or the skill may be disabled.
 
-**Estancia.** Nombre que la app Android da a cada servidor al que te conectas (la sección se titula «Nodos y conexión»).
+**A project does not appear in the list.**
+Its folder must be inside a **project folder** (Settings → Projects & work). Each subfolder of that folder appears as a project.
 
-**Estados del loro.** Las posturas del loro en el chat: Pensando, Trabajando, Esperando, Terminado, Sin cuota, Error, entre otras (ver 5.4.8).
+**The microphone cuts off my sentences while I think.**
+Increase **Pause before cutting the microphone** (Settings → Voice).
 
-**Encargo.** Tarea que el agente principal delega en un ejecutor del orquestador.
+**Live stops listening when I lock the screen.**
+Enable **Keep screen on in Live** on Android. If the screen locks, Android may cut the microphone.
 
-**Herramientas `loro_*`.** Las 24 herramientas que Loro da a los agentes, con las que pueden leer memoria, delegar, consultar cuotas o proponer cambios.
+**Loro goes quiet when I speak over the speaker.**
+This is normal with **Interrupt by speaking in Live** enabled on speaker: Loro hears itself. Use headphones, or turn that option off.
 
-**HTTPS.** Conexión cifrada. Impide que alguien de tu red lea lo que envías. Se activa en Ajustes → Conexión.
+**Dictation gets names or technical words wrong.**
+Use **Mac (Whisper)** on Android or **On the Mac with Whisper** on the web. On Android, add the word to **Words the microphone confuses** (for example, "box node" → "Loro").
 
-**Live.** Modo de conversación manos libres: hablas y Loro responde en voz alta, sin tocar la pantalla.
+**Microsoft's voice does not play or read.**
+It needs internet and **Cloud voices** enabled. On the web, it is enabled via the "Enable cloud voices?" confirmation.
 
-**Memoria.** Nota breve que los agentes reciben al empezar una conversación (1500 caracteres en total por proyecto).
+**A voice download fails.**
+Press **Download** again. If it shows "This installation cannot use voice models," this Loro installation cannot run local voices; use another voice (to be confirmed the specific reason).
 
-**Modo Auto, Accept Edits y Plan.** Formas de trabajo del agente: **Auto** deja que el agente apruebe solo las acciones seguras, **Accept Edits** acepta cambios de archivos y **Plan** solo lee y propone.
+**I am not getting notifications on my phone.**
+If you see "Android has disabled Loro notifications," press **Open Android notifications** and allow them. In Settings → Notifications, check each alert type. On the web, check that the browser allows desktop notifications.
 
-**Modo seguro.** En Android, pide confirmación antes de acciones sensibles.
+**I cannot open the remote terminal.**
+It is off by default. Enable it in Settings → Security (asks for confirmation). A read-only device can never use it.
 
-**Motor.** Agente de inteligencia artificial instalado en tu ordenador: Claude Code, Codex, Antigravity u OpenCode.
+**A device gets locked out after several attempts.**
+Loro limits failed attempts per address and overall. Wait a while and check the security log to see what happened (to be confirmed how long the lockout lasts).
 
-**MCP.** Forma estándar de dar herramientas extra a un agente. Loro usa sus propias herramientas (`loro_*`) y permite instalar servidores externos.
+**I ran out of space on the computer.**
+Settings → Maintenance → Space: you can empty server logs and attachments. Conversations, projects, and knowledge are never deleted from that screen.
 
-**Orquestador.** Modo del chat en el que un agente principal reparte el trabajo entre varios ejecutores y revisa sus informes.
+**I cannot open a backup.**
+Backups are encrypted and require the `backup.key` file from the same installation. Without it, a backup cannot be opened. If you have it, restoration is done from the server command line (`--restore-backup`).
 
-**Principal.** El agente que coordina el trabajo en el orquestador.
+**I updated and an agent shows as "blocked: Loro has not yet tested that major version."**
+That agent version is not validated with this version of Loro. Check the Updates screen on Android, under "How to fix it."
 
-**Propuesta.** Memoria o skill que un agente sugiere y que tú apruebas o descartas.
-
-**Proyecto.** Carpeta de código que Loro tiene abierta. Normalmente es un repositorio de Git.
-
-**Rama.** Línea de trabajo separada dentro de Git. Un turno en sandbox puede dejar sus cambios en una rama para revisarlos.
-
-**Relevo.** Pasar una conversación a otro motor, con su contexto, por ejemplo cuando el primero se queda sin cuota.
-
-**Registro (logs).** Diario técnico del servidor, útil para diagnosticar fallos.
-
-**Sandbox.** Copia temporal de Git donde el agente trabaja antes de que sus cambios lleguen a tu proyecto.
-
-**Servidor externo.** Herramienta MCP de terceros que instalas desde Descubrir.
-
-**Skill.** Guía o procedimiento largo que el agente lee cuando lo necesita. Vive en una carpeta con un archivo `SKILL.md`.
-
-**Tailscale.** Servicio que crea una red privada entre tus dispositivos, para conectar desde fuera de casa sin abrir puertos.
-
-**Terminal remota.** Consola del ordenador a la que puedes acceder desde la app o la web. Apagada por defecto.
-
-**Token.** Clave que identifica a un dispositivo al conectarse. Cada dispositivo emparejado tiene la suya.
-
-**Turno.** Cada vez que envías un mensaje y el agente trabaja y responde.
-
-**TTS.** Lectura en voz alta de las respuestas.
-
-**Whisper.** Modelo de dictado que corre en tu Mac. Es más preciso que el del navegador o el del móvil.
-
-**Kokoro.** Modelo de voz natural que corre en tu Mac sin internet.
+**When I press restart, tasks are cut off.**
+That is expected: **Restart server** warns that any running task will be interrupted. Do it when no important work is running. If the phone does not reconnect, follow the steps in "The phone cannot connect."
 
 ---
 
-#### 5.6.4 Resumen de seguridad en lenguaje llano
+#### 5.6.3 Glossary
 
-Loro deja controlar desde el móvil o el navegador a agentes que ejecutan cosas en tu ordenador. Esta es la regla que importa: **quien tenga acceso completo puede pedir a un agente que lea, cambie, borre o ejecute cosas con tus permisos de usuario. Trata la clave y los dispositivos emparejados como el acceso a tu propio ordenador.**
+**Project actions.** Code-check, test, build, and deploy commands that the agent can run in a project. They are stored in `.loro.json`.
 
-Cada dispositivo tiene un nivel de acceso:
+**Agent.** Artificial intelligence program that reads your code, changes it, and runs commands. In Loro, each agent is an engine.
 
-- **El dueño** (la clave de acceso, o la web abierta desde el icono de Loro) puede hacerlo todo: emparejar, revocar, cambiar ajustes, ver el registro de seguridad y gestionar secretos.
-- **Un dispositivo con acceso completo** (emparejado por QR) puede conversar con los agentes y usar los proyectos. No puede cambiar ajustes ni emparejar a otros. La terminal remota sigue apagada salvo que la actives.
-- **Un dispositivo de solo lectura** puede mirar, pero no ejecutar ni cambiar nada, ni abrir la terminal.
-- **Otro programa de tu ordenador** puede leer parte de la configuración, pero no puede cambiarla sin la clave. Un programa que corra con tu mismo usuario y lea tus archivos puede llegar a la clave: Loro no protege frente a eso.
-- **Un agente** corre con tu usuario. Los permisos de cada motor y los límites del orquestador limitan lo que hace, pero no son un aislamiento del sistema.
-- **La red local y internet** necesitan la clave o el token de su dispositivo. Los intentos fallidos se limitan por dirección y en total.
+**Artifact.** File created by a turn (a document, page, or table) that is stored in the project gallery.
 
-Algunas cosas que conviene saber:
+**Data folder.** Folder where Loro stores its files on your computer (on macOS, `~/Library/Application Support/Loro`).
 
-- **La conexión es directa.** No hay servidores intermedios de Loro. Con certificado propio, la app fija su huella y rechaza otro certificado o uno caducado.
-- **HTTP sin cifrar** solo tiene sentido en este ordenador, en la red local o con Tailscale. La app lo limita a esos casos.
-- **Con un proxy o un túnel delante**, activa «Detrás de un proxy o un túnel». Sin ese ajuste, las conexiones que llegan por el proxy parecen venir de este ordenador y se saltan las comprobaciones de clave.
-- **Los secretos por proyecto** (variables que recibe el agente) son visibles para el agente, que puede usarlos o enviarlos. Guarda solo lo que necesite.
-- **Las copias de seguridad** van cifradas, pero la clave (`backup.key`) está en la carpeta de datos. Guárdala aparte.
-- **Los conectores propios** (archivos de la carpeta `connectors` de los datos) se ejecutan dentro del servidor con tus permisos. Copia solo código que entiendas.
+**Access key.** The owner's password. The app and web use it to enter. The QR code does not contain it: it carries a one-time pairing code.
 
-Qué hacer si algo va mal:
+**QR code.** Code you scan with the app to pair it with the server, without typing anything.
 
-1. **Revoca el dispositivo** en Ajustes → Seguridad, o genera una **clave nueva**.
-2. **Revisa el registro de seguridad**: accesos, intentos fallidos, emparejamientos y cambios sensibles.
-3. **Cambia los secretos** que el agente pudiera haber leído.
-4. Si descubres un fallo de seguridad, **no lo publiques**: escribe en privado al mantenedor.
+**Compact.** Summarize a long conversation so each turn costs less. Appears in the bar and in notices.
 
-| Dispositivo | Puede ver | Puede hacer | No puede |
+**Context.** What the agent has in view when responding: the message, history, and memories. It has a limit; when it fills up, it is worth compacting or starting another conversation.
+
+**Quota.** Amount of usage an engine allows you in a period. When exhausted, the engine does not respond until the reset.
+
+**Paired device.** A phone or computer that has its own token to connect. It can be revoked without affecting others.
+
+**Diff.** View of a file's changes, line by line, to review them before accepting.
+
+**Executor.** Agent to which the Orchestrator assigns a specific task. It works in its own copy of the project and delivers a report.
+
+**Stay/Instance (*estancia*).** Name the Android app gives each server you connect to (the section is titled "Nodes & connection").
+
+**Parrot states.** The parrot's poses in the chat: Thinking, Working, Waiting, Done, Out of quota, Error, among others (see 5.4.8).
+
+**Assignment.** Task that the main agent delegates to an Orchestrator executor.
+
+**`loro_*` tools.** The 24 tools Loro gives agents, with which they can read memory, delegate, check quotas, or propose changes.
+
+**HTTPS.** Encrypted connection. Prevents anyone on your network from reading what you send. Enabled in Settings → Connection.
+
+**Live.** Hands-free conversation mode: you speak and Loro responds aloud, without touching the screen.
+
+**Memory.** Short note agents receive when starting a conversation (1,500 characters total per project).
+
+**Auto, Accept Edits, and Plan mode.** Ways the agent works: **Auto** lets the agent approve safe actions on its own, **Accept Edits** accepts file changes, and **Plan mode** only reads and proposes.
+
+**Safe mode.** On Android, asks for confirmation before sensitive actions.
+
+**Engine.** Artificial intelligence agent installed on your computer: Claude Code, Codex, Antigravity, or OpenCode.
+
+**MCP.** Standard way to give extra tools to an agent. Loro uses its own tools (`loro_*`) and lets you install external servers.
+
+**Orchestrator.** Chat mode in which a main agent distributes work among several executors and reviews their reports.
+
+**Main agent.** The agent that coordinates work in the Orchestrator.
+
+**Proposal.** A memory or skill suggested by an agent that you approve or discard.
+
+**Project.** Code folder Loro has open. Usually a Git repository.
+
+**Branch.** Separate line of work inside Git. A sandbox turn can leave its changes on a branch for review.
+
+**Handoff.** Passing a conversation to another engine, with its context — for example, when the first runs out of quota.
+
+**Logs.** The server's technical diary, useful for diagnosing failures.
+
+**Sandbox.** Temporary Git copy where the agent works before its changes reach your project.
+
+**External server.** Third-party MCP tool you install from Discover.
+
+**Skill.** Long guide or procedure that the agent reads when it needs it. Lives in a folder with a `SKILL.md` file.
+
+**Tailscale.** Service that creates a private network between your devices, to connect from outside without opening ports.
+
+**Remote terminal.** Computer console you can access from the app or web. Off by default.
+
+**Token.** Key that identifies a device when connecting. Each paired device has its own.
+
+**Turn.** Each time you send a message and the agent works and responds.
+
+**TTS.** Reading responses aloud.
+
+**Whisper.** Dictation model that runs on your Mac. It is more accurate than the browser's or phone's.
+
+**Kokoro.** Natural voice model that runs on your Mac offline.
+
+---
+
+#### 5.6.4 Plain-language security summary
+
+Loro lets you control, from your phone or browser, agents that run things on your computer. This is the rule that matters: **anyone with full access can ask an agent to read, change, delete, or run things with your user permissions. Treat the key and paired devices as access to your own computer.**
+
+Each device has an access level:
+
+- **The owner** (the access key, or the web opened from Loro's icon) can do everything: pair, revoke, change settings, view the security log, and manage secrets.
+- **A full-access device** (paired by QR) can chat with agents and use projects. It cannot change settings or pair others. The remote terminal stays off unless you enable it.
+- **A read-only device** can view, but cannot run or change anything, or open the terminal.
+- **Another program on your computer** can read part of the configuration, but cannot change it without the key. A program running as your same user and reading your files can reach the key: Loro does not protect against that.
+- **An agent** runs as your user. Each engine's permissions and the Orchestrator's limits restrict what it does, but they are not OS-level isolation.
+- **The local network and the internet** require the key or device token. Failed attempts are limited per address and overall.
+
+A few things worth knowing:
+
+- **The connection is direct.** There are no intermediate Loro servers. With a custom certificate, the app pins its fingerprint and rejects another or expired certificate.
+- **Unencrypted HTTP** only makes sense on this computer, on the local network, or with Tailscale. The app limits it to those cases.
+- **With a proxy or tunnel in front**, enable "Behind a proxy or tunnel." Without that setting, connections arriving through the proxy appear to come from this computer and bypass key checks.
+- **Project secrets** (variables the agent receives) are visible to the agent, which can use or send them. Store only what it needs.
+- **Backups** are encrypted, but the key (`backup.key`) is in the data folder. Store it separately.
+- **Custom connectors** (files in the `connectors` folder of the data directory) run inside the server with your permissions. Copy only code you understand.
+
+What to do if something goes wrong:
+
+1. **Revoke the device** in Settings → Security, or generate a **new key**.
+2. **Check the security log**: logins, failed attempts, pairings, and sensitive changes.
+3. **Rotate secrets** the agent might have read.
+4. If you discover a security issue, **do not publish it**: write privately to the maintainer.
+
+| Device | Can view | Can do | Cannot |
 |---|---|---|---|
-| Dueño (clave o web del icono de Loro) | Todo, incluido el registro y los secretos | Todo: ajustes, emparejar, revocar, terminal, secretos | — |
-| Acceso completo (QR) | Conversaciones y proyectos | Conversar con los agentes y usar los proyectos | Cambiar ajustes, emparejar o revocar a otros; usar la terminal si no la activaste |
-| Solo lectura (QR) | Lo que el dueño permite ver | Mirar | Ejecutar, cambiar o usar la terminal |
+| Owner (key or web from Loro's icon) | Everything, including the log and secrets | Everything: settings, pair, revoke, terminal, secrets | — |
+| Full access (QR) | Conversations and projects | Chat with agents and use projects | Change settings, pair or revoke others; use the terminal unless you enabled it |
+| Read-only (QR) | What the owner allows | View | Run, change, or use the terminal |
 
 ---
-

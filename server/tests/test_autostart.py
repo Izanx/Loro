@@ -5,6 +5,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from posix_only import macos_only
+
 from loro_api import autostart
 
 
@@ -36,6 +38,7 @@ class AutostartTests(unittest.TestCase):
         platform_patcher.start()
         self.addCleanup(platform_patcher.stop)
 
+    @macos_only("launchd")
     def test_macos_writes_and_removes_the_launch_agent(self) -> None:
         self.system("Darwin")
         ok, _ = autostart.enable_autostart()
@@ -46,6 +49,7 @@ class AutostartTests(unittest.TestCase):
         self.assertTrue(autostart.disable_autostart()[0])
         self.assertFalse(autostart.is_autostart_enabled())
 
+    @macos_only("launchd")
     def test_macos_never_boots_out_the_job_this_server_is_running_as(self) -> None:
         # FSG-23: launchd would end this very process before it could answer the request.
         self.system("Darwin")
@@ -58,7 +62,7 @@ class AutostartTests(unittest.TestCase):
     def test_linux_runs_headless_and_quotes_paths_with_spaces(self) -> None:
         self.system("Linux")
         self.assertTrue(autostart.enable_autostart()[0])
-        unit = autostart._linux_service_path().read_text()
+        unit = autostart._linux_service_path().read_text(encoding="utf-8")
         self.assertIn('ExecStart="/Apps/Mi Loro/Loro" "--headless"', unit)
         self.assertTrue(autostart.disable_autostart()[0])
         self.assertFalse(autostart._linux_service_path().exists())

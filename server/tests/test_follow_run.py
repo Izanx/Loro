@@ -52,7 +52,7 @@ class FollowRunTests(unittest.TestCase):
         for folder in folders:
             self.addCleanup(folder.cleanup)
         data, home = (Path(f.name).resolve() for f in folders)
-        patcher = mock.patch.dict("os.environ", {"HOME": str(home)})
+        patcher = mock.patch.dict("os.environ", {"HOME": str(home), "USERPROFILE": str(home)})
         patcher.start()
         self.addCleanup(patcher.stop)
         self.cfg = ConfigManager(data)

@@ -18,21 +18,21 @@ class ProtectedPathsTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.home = Path(self.tmp.name).resolve() / "home"
         (self.home / ".ssh").mkdir(parents=True)
-        (self.home / ".ssh" / "id_ed25519").write_text("clave privada")
+        (self.home / ".ssh" / "id_ed25519").write_text("clave privada", encoding="utf-8")
         (self.home / ".aws").mkdir()
-        (self.home / ".aws" / "credentials").write_text("secreto")
-        (self.home / ".npmrc").write_text("//registry:_authToken=x")
+        (self.home / ".aws" / "credentials").write_text("secreto", encoding="utf-8")
+        (self.home / ".npmrc").write_text("//registry:_authToken=x", encoding="utf-8")
         (self.home / ".codex").mkdir()
-        (self.home / ".codex" / "auth.json").write_text('{"token": "secreto"}')
+        (self.home / ".codex" / "auth.json").write_text('{"token": "secreto"}', encoding="utf-8")
         (self.home / ".local" / "share" / "opencode").mkdir(parents=True)
-        (self.home / ".local" / "share" / "opencode" / "auth.json").write_text('{"token": "secreto"}')
+        (self.home / ".local" / "share" / "opencode" / "auth.json").write_text('{"token": "secreto"}', encoding="utf-8")
         (self.home / "proyecto").mkdir()
-        (self.home / "proyecto" / "informe.md").write_text("hola")
+        (self.home / "proyecto" / "informe.md").write_text("hola", encoding="utf-8")
         self.data = Path(self.tmp.name).resolve() / "datos"
         (self.data / "worktrees" / "w1").mkdir(parents=True)
-        (self.data / "config.json").write_text('{"api_token": "x"}')
-        (self.data / "worktrees" / "w1" / "salida.txt").write_text("de un ejecutor")
-        self.patches = [mock.patch.dict(os.environ, {"HOME": str(self.home)}),
+        (self.data / "config.json").write_text('{"api_token": "x"}', encoding="utf-8")
+        (self.data / "worktrees" / "w1" / "salida.txt").write_text("de un ejecutor", encoding="utf-8")
+        self.patches = [mock.patch.dict(os.environ, {"HOME": str(self.home), "USERPROFILE": str(self.home)}),
                         mock.patch.object(protected_paths, "_extra", []), mock.patch.object(protected_paths, "_allowed", [])]
         for patch in self.patches:
             patch.start()
@@ -111,7 +111,7 @@ class ProtectedPathsTests(unittest.TestCase):
         for relative in (".claude/.credentials.json", ".gemini/oauth_creds.json", ".config/opencode/auth.json"):
             target = self.home / relative
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text("secreto")
+            target.write_text("secreto", encoding="utf-8")
             self.assertTrue(protected_paths.is_protected(target), relative)
 
     def test_work_folders_of_the_data_dir_stay_reachable_but_the_rest_does_not(self) -> None:
@@ -119,8 +119,8 @@ class ProtectedPathsTests(unittest.TestCase):
         data = Path(self.tmp.name).resolve() / "datos2"
         for sub in ("worktrees", "sandbox_worktrees", "skills", "sandbox_patches"):
             (data / sub).mkdir(parents=True)
-            (data / sub / "x.txt").write_text("x")
-        (data / "config.json").write_text("{}")
+            (data / sub / "x.txt").write_text("x", encoding="utf-8")
+        (data / "config.json").write_text("{}", encoding="utf-8")
         protected_paths.protect_data_dir(data)
         for sub in ("worktrees", "sandbox_worktrees", "skills"):
             self.assertFalse(protected_paths.is_protected(data / sub / "x.txt"), sub)  # sandbox_worktrees: before, refused
@@ -156,7 +156,7 @@ class UploadLimitTests(unittest.TestCase):
             root = Path(tmp).resolve() / "proyecto"
             root.mkdir()
             for i in range(5):
-                (root / f"f{i}.txt").write_text("x" * 100)
+                (root / f"f{i}.txt").write_text("x" * 100, encoding="utf-8")
             out = Path(tmp) / "a.zip"
             with self.assertRaises(workspace.WorkspaceTooLarge):
                 workspace.make_archive(root, [f"f{i}.txt" for i in range(5)], out, max_bytes=250)

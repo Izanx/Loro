@@ -26,9 +26,9 @@ class UserAttachmentHistoryTests(unittest.TestCase):
     def test_a_path_named_in_a_message_is_never_offered_for_download(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             secret = Path(tmp) / "id_rsa"
-            secret.write_text("private")
+            secret.write_text("private", encoding="utf-8")
             outside = Path(tmp) / "loro_api_file_x.txt"  # right name, wrong folder
-            outside.write_text("x")
+            outside.write_text("x", encoding="utf-8")
             raw = f"hola\n\n[Files/images attached on the server to inspect: {secret}, {outside}]"
             registry: dict[str, Path] = {}
             with patch("loro_api.engine_messages.get_temp_dir", return_value=Path(tmp) / "uploads"):

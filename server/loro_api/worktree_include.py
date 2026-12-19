@@ -220,10 +220,48 @@ def _copy(source: Path, target: Path) -> None:
         shutil.copy2(source, target)
 
 
+def is_junction(path: str | Path) -> bool:
+    """A Windows directory junction: a reparse point that is not a symbolic link (`shutil.rmtree` refuses it and leaves it behind)."""
+    if sys.platform != "win32":
+        return False
+    try:
+        attributes = os.lstat(path).st_file_attributes
+    except (OSError, AttributeError):
+        return False
+    return bool(attributes & 0x400) and not os.path.islink(path)  # FILE_ATTRIBUTE_REPARSE_POINT
+
+
+def release_links(root: Path) -> None:
+    """Windows: remove the junctions under `root` (the ones `copy.shared` makes) themselves, never following them, so that deleting
+    the copy afterwards cannot touch the original folder they point to and does not leave them behind."""
+    if sys.platform != "win32" or is_junction(root):
+        return  # a root that is itself a junction would be walked into its target: leave it alone
+    pending = [str(root)]
+    while pending:
+        try:
+            entries = list(os.scandir(pending.pop()))
+        except OSError:
+            continue
+        for entry in entries:
+            if is_junction(entry.path):
+                try:
+                    os.rmdir(entry.path)
+                except OSError:
+                    pass
+            elif entry.is_dir(follow_symlinks=False) and entry.name != ".git":
+                pending.append(entry.path)
+
+
 def _remove(target: Path) -> None:
-    if target.is_symlink() or target.is_file():
+    if is_junction(target):
+        try:
+            os.rmdir(target)  # the junction itself, not what it points to
+        except OSError:
+            pass
+    elif target.is_symlink() or target.is_file():
         target.unlink(missing_ok=True)
     elif target.is_dir():
+        release_links(target)
         shutil.rmtree(target, ignore_errors=True)
 
 
@@ -268,7 +306,7 @@ def bring(project_root: Path, copy_root: Path, *, only_missing: bool = False) ->
         if target is None:
             done.skipped.append((relative, OUTSIDE))
             continue
-        if target.exists() or target.is_symlink():
+        if target.exists() or target.is_symlink() or is_junction(target):  # a broken junction does not «exist»
             if not only_missing:
                 done.skipped.append((relative, FAILED))
             continue

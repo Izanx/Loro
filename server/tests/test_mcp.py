@@ -6,6 +6,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from posix_only import posix_only
+
 from loro_api import mcp_server
 from loro_api.knowledge_service import KnowledgeService
 from loro_api.knowledge_store import KnowledgeStore
@@ -37,13 +39,14 @@ class McpServerProtocolTests(unittest.TestCase):
 
 
 class McpGrantTests(unittest.TestCase):
+    @posix_only("0600 permission bits")
     def test_files_are_private_and_removed(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             grants = McpGrants(Path(tmp) / "mcp")
             g = grants.open(engine="claude", workdir=tmp, turn_id="a" * 32, api_url="http://127.0.0.1:9")
             self.assertEqual(stat.S_IMODE(g.grant_path.stat().st_mode), 0o600)
-            self.assertEqual(json.loads(g.grant_path.read_text())["token"], g.token)
-            self.assertNotIn(g.token, g.claude_config_path.read_text())  # token only in the grant file
+            self.assertEqual(json.loads(g.grant_path.read_text(encoding="utf-8"))["token"], g.token)
+            self.assertNotIn(g.token, g.claude_config_path.read_text(encoding="utf-8"))  # token only in the grant file
             self.assertIs(grants.get(g.token), g)
             self.assertIsNone(grants.get("otro"))
             grants.close(g)

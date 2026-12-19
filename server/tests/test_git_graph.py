@@ -63,7 +63,7 @@ class RepositoryEndpointTests(unittest.TestCase):
         return subprocess.run(["git", "-C", str(self.repo), *args], check=True, capture_output=True, text=True).stdout
 
     def commit(self, name: str, text: str, message: str) -> None:
-        (self.repo / name).write_text(text)
+        (self.repo / name).write_text(text, encoding="utf-8")
         self.git("add", name)
         self.git("commit", "-q", "-m", message)
 

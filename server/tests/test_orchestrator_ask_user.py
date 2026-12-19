@@ -104,7 +104,7 @@ class AskUserListingTests(unittest.TestCase):
             self.assertIn("loro_ask_user", listed())
             self.assertIn("loro_delegate", listed())
             self.assertNotIn("loro_git", listed())  # the user's own choices still apply
-            self.assertEqual(json.loads(grant.grant_path.read_text())["url"], "http://127.0.0.1:1")
+            self.assertEqual(json.loads(grant.grant_path.read_text(encoding="utf-8"))["url"], "http://127.0.0.1:1")
             grants.close(grant)
 
     def test_principal_instructions_ask_with_the_tool(self) -> None:

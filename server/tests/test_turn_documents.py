@@ -12,13 +12,13 @@ class TurnDocumentsTests(unittest.TestCase):
     def test_only_new_documents_are_listed(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / "README.md").write_text("old")
+            (root / "README.md").write_text("old", encoding="utf-8")
             before = turn_documents.snapshot(root)
-            (root / "informe.md").write_text("new")
+            (root / "informe.md").write_text("new", encoding="utf-8")
             (root / "docs").mkdir()
-            (root / "docs" / "plan.html").write_text("<p>plan</p>")
-            (root / "main.py").write_text("code is not a document")
-            (root / "README.md").write_text("changed, not new")
+            (root / "docs" / "plan.html").write_text("<p>plan</p>", encoding="utf-8")
+            (root / "main.py").write_text("code is not a document", encoding="utf-8")
+            (root / "README.md").write_text("changed, not new", encoding="utf-8")
             found = turn_documents.created(before, turn_documents.snapshot(root), root)
             self.assertEqual(sorted(Path(p).name for p in found), ["informe.md", "plan.html"])
 
@@ -28,7 +28,7 @@ class TurnDocumentsTests(unittest.TestCase):
             suffixes = turn_documents.suffixes_for(["csv", "svg", "nonsense"])
             before = turn_documents.snapshot(root, suffixes)
             for name in ("datos.csv", "dibujo.svg", "nota.md", "x.json"):
-                (root / name).write_text("x")
+                (root / name).write_text("x", encoding="utf-8")
             found = turn_documents.created(before, turn_documents.snapshot(root, suffixes), root)
             self.assertEqual(sorted(Path(p).name for p in found), ["datos.csv", "dibujo.svg"])
         self.assertEqual(turn_documents.suffixes_for([]), frozenset())
@@ -46,15 +46,15 @@ class TurnDocumentsTests(unittest.TestCase):
             before = turn_documents.snapshot(root)
             for folder in (".git", "node_modules", "build", ".kotlin"):
                 (root / folder).mkdir()
-                (root / folder / "notes.md").write_text("x")
-            (root / ".secret.md").write_text("x")
+                (root / folder / "notes.md").write_text("x", encoding="utf-8")
+            (root / ".secret.md").write_text("x", encoding="utf-8")
             self.assertEqual(turn_documents.created(before, turn_documents.snapshot(root), root), [])
 
     def test_a_folder_that_is_too_big_gives_up_instead_of_listing_everything(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             for i in range(5):
-                (root / f"a{i}.txt").write_text("x")
+                (root / f"a{i}.txt").write_text("x", encoding="utf-8")
             old = turn_documents.MAX_ENTRIES
             turn_documents.MAX_ENTRIES = 3
             try:

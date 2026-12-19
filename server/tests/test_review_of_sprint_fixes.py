@@ -68,14 +68,14 @@ class PatchExcludesNoiseTests(unittest.TestCase):
             project = Path(tmp).resolve() / "proyecto"
             (project / "src").mkdir(parents=True)
             (project / "node_modules" / "lib").mkdir(parents=True)
-            (project / "src" / "a.txt").write_text("viejo\n")
-            (project / "node_modules" / "lib" / "x.js").write_text("original\n")
+            (project / "src" / "a.txt").write_text("viejo\n", encoding="utf-8")
+            (project / "node_modules" / "lib" / "x.js").write_text("original\n", encoding="utf-8")
             subprocess.run(["git", "init", "-q", str(project)], check=True)
             git("add", "-f", "-A", cwd=project)
             git("commit", "-qm", "i", cwd=project)
             tree = worktrees.create(project, Path(tmp) / "trees", "w1")
-            (tree.root / "src" / "a.txt").write_text("nuevo\n")                      # the real work
-            (tree.root / "node_modules" / "lib" / "x.js").write_text("manipulado\n")  # a tracked noise file
+            (tree.root / "src" / "a.txt").write_text("nuevo\n", encoding="utf-8")                      # the real work
+            (tree.root / "node_modules" / "lib" / "x.js").write_text("manipulado\n", encoding="utf-8")  # a tracked noise file
             (tree.root / "src" / "__pycache__").mkdir()
             (tree.root / "src" / "__pycache__" / "a.cpython-312.pyc").write_bytes(b"\0\1")
             (tree.root / ".DS_Store").write_bytes(b"\0")
@@ -84,7 +84,7 @@ class PatchExcludesNoiseTests(unittest.TestCase):
             self.assertEqual(files_outside_scope(worktrees.changed_files(patch), ["src"]), [])
             ok, _ = worktrees.apply(project, patch)
             self.assertTrue(ok)
-            self.assertEqual((project / "src" / "a.txt").read_text(), "nuevo\n")
-            self.assertEqual((project / "node_modules" / "lib" / "x.js").read_text(), "original\n")  # before: overwritten
+            self.assertEqual((project / "src" / "a.txt").read_text(encoding="utf-8"), "nuevo\n")
+            self.assertEqual((project / "node_modules" / "lib" / "x.js").read_text(encoding="utf-8"), "original\n")  # before: overwritten
             self.assertFalse((project / "src" / "__pycache__").exists())
             worktrees.remove(tree)

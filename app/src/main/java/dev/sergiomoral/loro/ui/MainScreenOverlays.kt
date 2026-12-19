@@ -248,6 +248,7 @@ internal fun MainScreenOverlays(
             loading = state.inboxLoading,
             onOpen = viewModel::openInboxItem,
             onDismissItem = viewModel::dismissInboxItem,
+            onDecideAdjustment = viewModel::decideInboxAdjustment,
             onDeliver = viewModel::deliverInboxReport,
             onAnswerTeam = { item, answer -> viewModel.answerTeamQuestion(item.conversationId.orEmpty(), item.questionId.orEmpty(), answer) },
             onDismiss = viewModel::closeInbox,
@@ -633,7 +634,6 @@ internal fun MainScreenOverlays(
             selectedPath = state.diffSelectedPath,
             isLoading = state.diffLoading,
             onSelectFile = { path -> viewModel.files.openDiffViewer(path) },
-            onRefresh = { viewModel.files.openDiffViewer(state.diffSelectedPath, gitScope = state.gitDiffScope) },
             onOpenWorktree = viewModel::openWorktree,
             onOpenFile = { reference ->
                 workspaceReference = reference
@@ -646,7 +646,6 @@ internal fun MainScreenOverlays(
             terminalRunning = state.terminalRunning,
             onRunCommand = { cmd -> viewModel.runTerminalCommand(cmd) },
             onCancelTerminal = { viewModel.cancelTerminalCommand() },
-            onClearTerminal = { viewModel.clearTerminalOutput() },
             gitCommitTitle = state.gitCommitTitle,
             gitCommitDescription = state.gitCommitDescription,
             gitGeneratingCommit = state.gitGeneratingCommit,

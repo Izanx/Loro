@@ -37,7 +37,7 @@ class RecipeTests(unittest.TestCase):
     def test_never_searches_above_the_repository(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             outer = Path(tmp).resolve()
-            (outer / ".loro.json").write_text(json.dumps({"actions": {"lint": "echo fuera"}}))
+            (outer / ".loro.json").write_text(json.dumps({"actions": {"lint": "echo fuera"}}), encoding="utf-8")
             inner = outer / "repo"
             (inner / ".git").mkdir(parents=True)
             self.assertIsNone(resolve_action(inner, "lint"))
@@ -45,9 +45,9 @@ class RecipeTests(unittest.TestCase):
     def test_saving_keeps_other_keys_and_empty_removes(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root, _ = self.repo(tmp)
-            (root / ".loro.json").write_text(json.dumps({"otro": 1, "actions": {"test": "a", "build": "b"}}))
+            (root / ".loro.json").write_text(json.dumps({"otro": 1, "actions": {"test": "a", "build": "b"}}), encoding="utf-8")
             write_recipes(root, {"test": "", "build": "c", "borrar": "x"})
-            data = json.loads((root / ".loro.json").read_text())
+            data = json.loads((root / ".loro.json").read_text(encoding="utf-8"))
             self.assertEqual(data, {"otro": 1, "actions": {"build": "c"}})
             sources = {a["action"]: a["source"] for a in describe_project(root)["actions"]}
             self.assertEqual(sources["build"], "receta")
@@ -55,10 +55,10 @@ class RecipeTests(unittest.TestCase):
     def test_broken_file_is_not_overwritten(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root, _ = self.repo(tmp)
-            (root / ".loro.json").write_text("{ roto")
+            (root / ".loro.json").write_text("{ roto", encoding="utf-8")
             with self.assertRaises(ValueError):
                 write_recipes(root, {"lint": "x"})
-            self.assertEqual((root / ".loro.json").read_text(), "{ roto")
+            self.assertEqual((root / ".loro.json").read_text(encoding="utf-8"), "{ roto")
 
     def test_timeout_is_bounded(self) -> None:
         self.assertEqual((clamp_timeout(1), clamp_timeout(10_000), clamp_timeout("x")), (30, 900, 240))

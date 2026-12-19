@@ -379,6 +379,35 @@
         if (waiting) waiting.innerHTML = waitingRows();
       };
       const refresh = () => loadItems().catch(() => {});
+      /** Apply or ignore a proposed team adjustment from the activity list; it goes from both places. */
+      const sameAdjustment = (a, b) => JSON.stringify(a.action) === JSON.stringify(b.action);
+      async function decideAdjustment(item, apply, button) {
+        if (item.deciding) return;  // Apply and Ignore of one row are never both in flight
+        item.deciding = true;
+        const row = button.closest('article');
+        const rowButtons = row ? [...row.querySelectorAll('button')] : [button];
+        rowButtons.forEach(b => { b.disabled = true; });
+        const { type, ...fields } = item.action;
+        const base = type === 'capability' ? '/orchestrator/suggestions/capability' : '/orchestrator/suggestions';
+        button.disabled = true;
+        try {
+          const res = await apiFetch(`${base}/${apply ? 'apply' : 'dismiss'}`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(apply || type === 'capability' ? fields : { executor_id: fields.executor_id, area: fields.area }),
+          });
+          if (!res.ok) throw new Error(String(res.status));
+        } catch (_) {
+          item.deciding = false;
+          rowButtons.forEach(b => { b.disabled = false; });
+          LoroToast.show({ icon: 'error', message: LoroI18n.t('Could not complete') });
+          refresh();  // it may be decided elsewhere or belong to another team: show what is waiting now
+          return;
+        }
+        items = items.filter(other => !sameAdjustment(other, item));  // a refresh may have replaced the object meanwhile
+        render();
+        apiFetch('/inbox/count', { cache: 'no-store' }).then(res => res.ok ? res.json() : null)
+          .then(count => updatePendingProposalsBadge(count?.pending_proposals)).catch(() => {});
+      }
       openInboxRefresh = refresh;
       panel.dialog.addEventListener('close', () => {
         if (openInboxRefresh === refresh) openInboxRefresh = null;
@@ -409,8 +438,9 @@
                 : item.detail ? `<p class="font-body text-[12.5px] text-on-surface-variant truncate">${LoroSafe.esc(item.detail)}</p>` : ''}
             </div>
             <span class="flex gap-2 shrink-0">
+              ${item.action ? `<button type="button" data-adjust-ignore="${i}" class="${ui.secondary}">${LoroI18n.t('Ignore')}</button>` : ''}
               ${item.run_id ? `<button type="button" data-dismiss="${i}" class="${ui.secondary}">${item.kind === 'background' ? LoroI18n.t('Stop') : item.kind === 'team_question' ? LoroI18n.t('Leave for later') : LoroI18n.t('Discard')}</button>` : ''}
-              <button type="button" data-inbox="${i}" class="${ui.primary}">${LoroSafe.esc(labelFor[item.kind] || LoroI18n.t('Open'))}</button>
+              <button type="button" data-inbox="${i}" class="${ui.primary}">${LoroSafe.esc(item.apply_label || labelFor[item.kind] || LoroI18n.t('Open'))}</button>
             </span>
           </article>`).join('') : `<p class="${ui.note('')}">${LoroI18n.t('Nothing is waiting for you.')}</p>`;
       }
@@ -449,6 +479,12 @@
           }
           return;
         }
+        const ignore = event.target.closest('[data-adjust-ignore]');
+        if (ignore) {
+          const item = items[Number(ignore.dataset.adjustIgnore)];
+          decideAdjustment(item, false, ignore);
+          return;
+        }
         const dismiss = event.target.closest('[data-dismiss]');
         if (dismiss) {
           const item = items[Number(dismiss.dataset.dismiss)];
@@ -472,6 +508,10 @@
         const button = event.target.closest('[data-inbox]');
         if (!button) return;
         const item = items[Number(button.dataset.inbox)];
+        if (item.action) {  // a team adjustment: decided here, the settings show it as done too
+          decideAdjustment(item, true, button);
+          return;
+        }
         if (item.kind === 'proposals') {
           panel.dialog.close();
           if (item.target === 'orchestrator') LoroOrch.openSettings(); else openTool('memory');

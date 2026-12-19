@@ -66,7 +66,7 @@ class OrchestraAdapter:
                 yield {"type": "error", "message": "Rate limit exceeded (429)"}
                 return
             target = Path(kw["workdir"]) / "hecho.txt"
-            target.write_text("ok")
+            target.write_text("ok", encoding="utf-8")
             yield {"type": "status", "state": "tool", "tool_name": "edit_file", "detail": str(target), "paths": [str(target)]}
             yield {"type": "delta", "text": "Creado hecho.txt y comprobado."}
             yield {"type": "done", "conversation_id": "executor-1", "response": "Creado hecho.txt y comprobado."}
@@ -127,7 +127,7 @@ class DelegationParsingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             subprocess.run(["git", "init", "-q", tmp], check=True)
             before = workdir_snapshot(tmp)
-            (Path(tmp) / "nuevo.txt").write_text("hola")
+            (Path(tmp) / "nuevo.txt").write_text("hola", encoding="utf-8")
             after = workdir_snapshot(tmp)
             changed = {p for p in before.keys() | after.keys() if before.get(p) != after.get(p)}
             self.assertEqual({Path(p).name for p in changed}, {"nuevo.txt"})

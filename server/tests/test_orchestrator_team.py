@@ -328,7 +328,7 @@ class ParallelFlowTests(unittest.TestCase):
         (self.repo / "web").mkdir(parents=True)
         (self.repo / "server").mkdir()
         subprocess.run(["git", "init", "-q", str(self.repo)], check=True)
-        (self.repo / "README.md").write_text("x\n")
+        (self.repo / "README.md").write_text("x\n", encoding="utf-8")
         subprocess.run(["git", "-C", str(self.repo), "-c", "user.name=t", "-c", "user.email=t@t", "add", "-A"], check=True)
         subprocess.run(["git", "-C", str(self.repo), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "i"], check=True)
 
@@ -352,14 +352,14 @@ class ParallelFlowTests(unittest.TestCase):
             if turn.role == "executor" and hard_fail and turn.participant.engine == "claude":
                 target = Path(turn.workdir or self.repo, "web", "parcial.txt")
                 target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_text("a medias\n")
+                target.write_text("a medias\n", encoding="utf-8")
                 yield {"type": "error", "message": "se rompió", "error_kind": "other", "had_effects": True}
                 return
             if turn.role == "executor":
                 folder = "web" if "parte web" in turn.prompt else "server"
                 target = Path(turn.workdir or self.repo, folder, f"{turn.participant.engine}.txt")
                 target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_text("hecho\n")
+                target.write_text("hecho\n", encoding="utf-8")
                 await asyncio.sleep(0.01)  # Simulate work before the executor reports.
                 text = "## Informe\nCambios: un archivo\nComandos: —\nPendiente: —\nRiesgos: —"
             elif turn.prompt.startswith("[Informe"):

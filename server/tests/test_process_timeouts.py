@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 from asgi_client import request
+from posix_only import posix_only
 from test_terminal_socket import process_alive
 
 from loro_api import i18n, protected_paths
@@ -22,7 +23,7 @@ from loro_api.server import create_app
 def read_pid(path: Path, seconds: float = 5.0) -> int:
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
-        text = path.read_text().strip() if path.exists() else ""
+        text = path.read_text(encoding="utf-8").strip() if path.exists() else ""
         if text:
             return int(text)
         time.sleep(0.05)
@@ -38,6 +39,7 @@ def gone(pid: int, seconds: float = 2.0) -> bool:
     return False
 
 
+@posix_only("/bin/sh to fake git")
 class RunGitTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
         folder = tempfile.TemporaryDirectory()
@@ -50,7 +52,7 @@ class RunGitTests(unittest.IsolatedAsyncioTestCase):
         bin_dir = self.root / "bin"
         bin_dir.mkdir()
         script = bin_dir / "git"
-        script.write_text(f"#!/bin/sh\n{body}\n")
+        script.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
         script.chmod(script.stat().st_mode | stat.S_IXUSR)
         patcher = mock.patch.dict(os.environ, {"PATH": f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}"})
         patcher.start()
@@ -80,6 +82,7 @@ class RunGitTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await run_git(self.root, "status", timeout=1), (GIT_TIMED_OUT, "", "Git tardó demasiado (1s)"))
 
 
+@posix_only("process groups")
 class TerminalExecTimeoutTests(unittest.TestCase):
     def setUp(self) -> None:
         folder = tempfile.TemporaryDirectory()
@@ -88,7 +91,7 @@ class TerminalExecTimeoutTests(unittest.TestCase):
         home = root / "home"
         self.project = home / "proy"
         self.project.mkdir(parents=True)
-        for patcher in (mock.patch.dict(os.environ, {"HOME": str(home)}),
+        for patcher in (mock.patch.dict(os.environ, {"HOME": str(home), "USERPROFILE": str(home)}),
                         mock.patch.object(protected_paths, "_extra", []),
                         mock.patch.object(protected_paths, "_allowed", [])):
             patcher.start()

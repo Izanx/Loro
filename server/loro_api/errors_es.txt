@@ -222,3 +222,6 @@ That port belongs to a service that cannot be previewed.=>Ese puerto es de un se
 The download is bigger than expected=>La descarga es más grande de lo esperado
 This installation cannot update itself: run the installer again.=>Esta instalación no puede actualizarse sola: ejecuta otra vez el instalador.
 Loro is up to date.=>Loro está actualizado.
+It needs Node.js. If you do not have it, first run «winget install -e --id OpenJS.NodeJS.LTS», open a new terminal window and then run the command below.=>Necesita Node.js. Si no lo tienes, ejecuta antes «winget install -e --id OpenJS.NodeJS.LTS», abre una ventana de terminal nueva y luego ejecuta la orden de abajo.
+Install it with npm (needs Node.js, from your package manager or nodejs.org).=>Instálalo con npm (necesita Node.js, de tu gestor de paquetes o de nodejs.org).
+The team changed since this suggestion. Reload and review it again.=>El equipo ha cambiado desde esta sugerencia. Vuelve a cargar y revísala de nuevo.

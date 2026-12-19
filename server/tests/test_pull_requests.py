@@ -17,7 +17,7 @@ PR = {"number": 7, "title": "Add x", "state": "OPEN", "url": "https://github.com
 
 def fake_gh(folder: Path, script: str) -> str:
     path = folder / "gh"
-    path.write_text("#!/bin/sh\n" + script)
+    path.write_text("#!/bin/sh\n" + script, encoding="utf-8")
     path.chmod(path.stat().st_mode | stat.S_IEXEC)
     return str(folder)
 

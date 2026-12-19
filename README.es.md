@@ -14,7 +14,7 @@ mientras corren en tu propio ordenador, con tus proyectos y tus cuentas.
 <p><a href="README.md">English</a> | <b>Español</b></p>
 
 [![CI](https://github.com/Izanx/Loro/actions/workflows/ci.yml/badge.svg)](https://github.com/Izanx/Loro/actions/workflows/ci.yml)
-![Versión](https://img.shields.io/badge/versi%C3%B3n-0.8.2%20pre--lanzamiento-orange)
+![Versión](https://img.shields.io/badge/versi%C3%B3n-0.8.3%20pre--lanzamiento-orange)
 ![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue)
 ![Android](https://img.shields.io/badge/Android-Jetpack%20Compose-3ddc84)
 ![Web](https://img.shields.io/badge/web-PWA-5a67d8)
@@ -88,7 +88,7 @@ Loro da a cada agente que lanza un pequeño servidor MCP con 24 herramientas `lo
 - **Trabajo en equipo:** el agente principal del orquestador delega, lee informes y te hace preguntas con botones; los ejecutores preguntan al principal, dejan notas al equipo y esperan respuestas.
 - **Tu proyecto:** Git seguro (estado, diff, historial, ramas, commits), las acciones de lint, pruebas, compilación y despliegue que hayas definido, otras conversaciones del proyecto, estado y cuotas de los motores, enviarte un archivo al móvil y avisos de progreso hablados.
 
-Cada turno recibe un acceso propio y de corta vida: atado a ese motor, conversación y proyecto, guardado en un archivo privado (nunca en la línea de comandos) y retirado al terminar el turno. Los turnos en modo plan son de solo lectura, y subir cambios o desplegar solo se permite con permiso completo y fuera del modo seguro. Puedes apagar cualquier herramienta para todos los agentes en **Ajustes → MCP**, e instalar servidores MCP de terceros desde *Descubrir* tras leer su análisis. La lista completa está en el [manual de usuario](docs/user-guide.md) (apartado 5.2) y el diseño en [`docs/architecture.md`](docs/architecture.md).
+Cada turno recibe un acceso propio y de corta vida: atado a ese motor, conversación y proyecto, guardado en un archivo privado (nunca en la línea de comandos) y retirado al terminar el turno. Los turnos en modo plan son de solo lectura, y subir cambios o desplegar solo se permite con permiso completo y fuera del modo seguro. Puedes apagar cualquier herramienta para todos los agentes en **Ajustes → MCP**, e instalar servidores MCP de terceros desde *Descubrir* tras leer su análisis. La lista completa está en el [manual de usuario](docs/user-guide.es.md) (apartado 5.2) y el diseño en [`docs/architecture.es.md`](docs/architecture.es.md).
 
 ### Hazlo tuyo
 
@@ -108,7 +108,7 @@ Cada turno recibe un acceso propio y de corta vida: atado a ese motor, conversac
 <details>
 <summary><b>Comandos con barra</b></summary>
 
-Loro tiene comandos locales que no gastan turno del agente (como `/estado`, `/tests`, `/lint`, `/run`) y cada motor añade los suyos. Escribe `/ayuda` en un chat para ver los de ese motor; la lista completa está en el manual de usuario (`docs/user-guide.md`).
+Loro tiene comandos locales que no gastan turno del agente (como `/estado`, `/tests`, `/lint`, `/run`) y cada motor añade los suyos. Escribe `/ayuda` en un chat para ver los de ese motor; la lista completa está en el manual de usuario (`docs/user-guide.es.md`).
 </details>
 
 ## Tu máquina, tus reglas
@@ -123,14 +123,27 @@ Loro tiene comandos locales que no gastan turno del agente (como `/estado`, `/te
 
 ```mermaid
 flowchart LR
-    A[App Android] --> B
-    W[Web / PWA] --> B
-    B[Puente Loro<br/>en tu ordenador] --> C[Claude Code]
-    B --> X[Codex CLI]
-    B --> G[Antigravity]
-    B --> O[OpenCode]
-    C & X & G & O --> P[(Tus proyectos)]
+    subgraph Clientes
+        A[App Android]
+        W[Web / PWA]
+    end
+    subgraph PC[Tu ordenador]
+        B[Puente Loro<br/>FastAPI]
+        K[(Ajustes, historial,<br/>copias de trabajo)]
+        T[Orquestador de equipo<br/>principal + ejecutores]
+        B <--> K
+        B <--> T
+        B --> C[Claude Code]
+        B --> X[Codex CLI]
+        B --> G[Antigravity]
+        B --> O[OpenCode]
+        C & X & G & O --> P[(Tus proyectos)]
+        C & X & G & O -. herramientas MCP .-> B
+    end
+    A & W -->|tu red o Tailscale,<br/>clave o token de dispositivo| B
 ```
+
+Nada pasa por una nube de Loro: el móvil habla directo con el puente y los agentes funcionan con tus propias cuentas. Más detalle en la [visión general de la arquitectura](docs/architecture-overview.md).
 
 La interfaz está en español e inglés (y sigue al navegador por defecto), pero la traducción es parcial. El servidor se usa a diario en macOS; Linux y Windows están soportados y comprobados en la integración continua (instaladores y pruebas en máquinas reales), pero han tenido menos uso diario.
 
@@ -138,6 +151,7 @@ La interfaz está en español e inglés (y sigue al navegador por defecto), pero
 
 - **Python 3.11 o más reciente** en el ordenador que ejecutará Loro (el instalador lo comprueba).
 - **Al menos una CLI de agente**, instalada y con la sesión iniciada en ese ordenador, con tu propia cuenta: [Claude Code](https://docs.anthropic.com/en/docs/claude-code), [Codex CLI](https://github.com/openai/codex), [Antigravity](https://antigravity.google/docs/cli/install) (`agy`; basta la línea de comandos) u [OpenCode](https://opencode.ai). La orden de instalación de cada una está en [Configurar cada motor](#inicio-rápido). Para repartir trabajo entre motores distintos hacen falta dos o más.
+- **Ligero.** En Apple Silicon la página de bienvenida carga en unos 0,7 s y el servidor en reposo usa unos 90 MB de memoria; la app de Mac son 36 MB de descarga y 83 MB en disco.
 - **Git** es opcional pero recomendable: las copias de trabajo, los diffs y los parches lo necesitan.
 
 ## Inicio rápido
@@ -173,6 +187,10 @@ python server/main.py
 ```
 
 Abre `http://127.0.0.1:8765/setup` en ese ordenador y escanea el código QR con la app (o abre el cliente web).
+
+### ¿Algo no funciona?
+
+Mira los [primeros pasos](docs/getting-started.md) y la [resolución de problemas](docs/troubleshooting.md) (en inglés). Ejecuta `loro doctor`: imprime un informe (cómo está instalado Loro, si está en marcha y dónde, qué agentes y herramientas encuentra y los últimos avisos de su registro) que puedes pegar en un [issue](https://github.com/Izanx/Loro/issues/new/choose). No lleva claves, tokens ni contenido de archivos, y tu carpeta personal sale como `~`. `loro doctor --no-network` se salta la única conexión que hace (comprobar si se llega a GitHub).
 
 ### Actualizar
 
@@ -257,9 +275,14 @@ Para añadir un motor nuevo (por ejemplo `gemini.py`), implementa `AgentAdapter`
 
 </details>
 
+## Documentación
+
+- El [manual de usuario](docs/user-guide.es.md) (también en [inglés](docs/user-guide.md)) y el [documento técnico](docs/architecture.es.md) (también en [inglés](docs/architecture.md)).
+- En inglés: [primeros pasos](docs/getting-started.md), [uso básico](docs/using-loro.md), [resolución de problemas](docs/troubleshooting.md), [resumen de arquitectura](docs/architecture-overview.md) y [conectores](docs/conectores/README.es.md) (también en español).
+
 ## Contribuir y seguridad
 
-Mira [CONTRIBUTING.md](CONTRIBUTING.md) para ayudar y [SECURITY.md](SECURITY.md) para saber qué protege Loro y cómo avisar de una vulnerabilidad. El software y las tipografías de terceros están en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Mira [CONTRIBUTING.md](CONTRIBUTING.md) para ayudar y [SECURITY.md](SECURITY.es.md) para saber qué protege Loro y cómo avisar de una vulnerabilidad. El software y las tipografías de terceros están en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.es.md).
 
 ## Comunidad
 

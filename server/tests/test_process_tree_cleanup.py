@@ -38,13 +38,13 @@ class ProcessTreeTest(unittest.TestCase):
             async def scenario() -> int:
                 proc = await asyncio.create_subprocess_exec(sys.executable, "-c", leader, **process_group_kwargs())
                 for _ in range(100):
-                    if pidfile.exists() and pidfile.read_text():
+                    if pidfile.exists() and pidfile.read_text(encoding="utf-8"):
                         break
                     await asyncio.sleep(0.05)
                 if leader_exits:
                     await proc.wait()  # the leader is gone, the stubborn child is still there
                 await terminate_process_tree(proc, grace_seconds=0.5)
-                return int(pidfile.read_text())
+                return int(pidfile.read_text(encoding="utf-8"))
 
             pid = asyncio.run(scenario())
             for _ in range(40):
@@ -61,6 +61,38 @@ class ProcessTreeTest(unittest.TestCase):
 
     def test_a_child_that_outlives_the_leader_is_killed(self) -> None:
         self.assertEqual(self.run_case(leader_exits=True), 0)
+
+
+def windows_alive(pid: int) -> bool:
+    import subprocess
+
+    out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True, check=False).stdout
+    return str(pid) in out
+
+
+@unittest.skipUnless(sys.platform == "win32", "taskkill /T is Windows")
+class WindowsProcessTreeTest(unittest.TestCase):
+    def test_stopping_an_agent_also_stops_what_it_started(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            pidfile = Path(tmp) / "child.pid"
+            child = f"import time,os;open({str(pidfile)!r},'w').write(str(os.getpid()));time.sleep(60)"
+            leader = f"import subprocess,sys,time;subprocess.Popen([sys.executable,'-c',{child!r}]);time.sleep(60)"
+
+            async def scenario() -> int:
+                proc = await asyncio.create_subprocess_exec(sys.executable, "-c", leader, **process_group_kwargs())
+                for _ in range(100):
+                    if pidfile.exists() and pidfile.read_text(encoding="utf-8"):
+                        break
+                    await asyncio.sleep(0.05)
+                await terminate_process_tree(proc, grace_seconds=1)
+                return int(pidfile.read_text(encoding="utf-8"))
+
+            pid = asyncio.run(scenario())
+            for _ in range(40):
+                if not windows_alive(pid):
+                    break
+                time.sleep(0.1)
+            self.assertFalse(windows_alive(pid))
 
 
 if __name__ == "__main__":

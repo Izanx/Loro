@@ -86,7 +86,7 @@ class WorktreeKeyTest(unittest.TestCase):
             run("worktree", "add", "-q", str(real))
             hostile = root / "hostile"
             hostile.mkdir()
-            (hostile / ".git").write_text(f"gitdir: {repo}/.git/worktrees/wt\n")  # points at the repo's admin folder
+            (hostile / ".git").write_text(f"gitdir: {repo}/.git/worktrees/wt\n", encoding="utf-8")  # points at the repo's admin folder
             self.assertEqual(project_secrets._key(real), repo)
             self.assertEqual(project_secrets._key(hostile), hostile)
 

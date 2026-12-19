@@ -25,7 +25,7 @@ class OrphanCopiesTests(unittest.TestCase):
             _git(base, "init", "-q", "-b", "main", str(repo))
             _git(repo, "config", "user.email", "t@example.com")
             _git(repo, "config", "user.name", "T")
-            (repo / "a.txt").write_text("a\n")
+            (repo / "a.txt").write_text("a\n", encoding="utf-8")
             _git(repo, "add", "-A")
             _git(repo, "commit", "-q", "-m", "init")
             trees = base / "trees"

@@ -13,14 +13,14 @@ class ConnectorSafetyTest(unittest.TestCase):
     def test_own_private_file_is_fine(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "a.py"
-            path.write_text("x = 1\n")
+            path.write_text("x = 1\n", encoding="utf-8")
             path.chmod(0o600)
             self.assertFalse(plugins._writable_by_others(path))
 
     def test_group_writable_other_owner_and_links_are_refused(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "a.py"
-            path.write_text("x = 1\n")
+            path.write_text("x = 1\n", encoding="utf-8")
             path.chmod(0o620)
             self.assertTrue(plugins._writable_by_others(path))
             path.chmod(0o600)

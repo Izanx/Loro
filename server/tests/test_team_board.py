@@ -218,7 +218,7 @@ class TeamStatusToolTests(unittest.TestCase):
 
 class BackgroundTeamTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
-        folder = tempfile.TemporaryDirectory()
+        folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # Windows: the app still holds its databases open
         self.addCleanup(folder.cleanup)
         root = Path(folder.name).resolve()
         self.project = root / "repo"

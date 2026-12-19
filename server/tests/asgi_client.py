@@ -26,8 +26,13 @@ async def wait_for_stream(events: list[dict[str, Any]], stream: str, *kinds: str
     )
 
 
-def request(app: Any, method: str, url: str, *, token: str = "", cookie: str = "", body: Any = None,
-            ip: str = "203.0.113.7", headers: dict[str, str] | None = None) -> tuple[int, Any, dict[str, str]]:
+def request(app: Any, method: str, url: str, **options: Any) -> tuple[int, Any, dict[str, str]]:
+    return asyncio.run(arequest(app, method, url, **options))
+
+
+async def arequest(app: Any, method: str, url: str, *, token: str = "", cookie: str = "", body: Any = None,
+                   ip: str = "203.0.113.7", headers: dict[str, str] | None = None) -> tuple[int, Any, dict[str, str]]:
+    """The same call inside a running loop: several at once (`asyncio.gather`) share the app's loop, as in production."""
     parts = urlsplit(url)
     sent_headers = {"host": "loro.local", **(headers or {})}
     if token:
@@ -65,7 +70,7 @@ def request(app: Any, method: str, url: str, *, token: str = "", cookie: str = "
         elif message["type"] == "http.response.body":
             chunks.extend(message.get("body", b""))
 
-    asyncio.run(asyncio.wait_for(app(scope, receive, send), timeout=30))
+    await asyncio.wait_for(app(scope, receive, send), timeout=30)
     try:
         data: Any = json.loads(chunks.decode())
     except ValueError:

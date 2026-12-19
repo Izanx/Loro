@@ -12,6 +12,8 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
+from posix_only import posix_only
+
 from loro_api import protected_paths
 from loro_api.config import ConfigManager
 from loro_api.server import create_app
@@ -79,7 +81,7 @@ class TerminalSocketTests(unittest.IsolatedAsyncioTestCase):
         self.elsewhere = root / "otra"
         for path in (self.project, self.elsewhere):
             path.mkdir(parents=True)
-        for patcher in (mock.patch.dict(os.environ, {"HOME": str(home)}),
+        for patcher in (mock.patch.dict(os.environ, {"HOME": str(home), "USERPROFILE": str(home)}),
                         mock.patch.object(protected_paths, "_extra", []),
                         mock.patch.object(protected_paths, "_allowed", [])):
             patcher.start()
@@ -92,6 +94,8 @@ class TerminalSocketTests(unittest.IsolatedAsyncioTestCase):
 
     async def asyncTearDown(self) -> None:
         await self.socket.close()
+
+    @posix_only("sh")
 
     async def test_cancel_stops_a_long_command_and_its_children_at_once(self) -> None:
         self.socket.send({"type": "exec", "command": "sh -c 'sleep 30 & echo $!; wait'"})
@@ -106,6 +110,8 @@ class TerminalSocketTests(unittest.IsolatedAsyncioTestCase):
         self.assertLess(time.monotonic() - started, 2.0)
         self.assertTrue(await wait_dead(child), "the command's child survived the cancel")
 
+    @posix_only("sh")
+
     async def test_a_second_command_waits_for_the_first(self) -> None:
         self.socket.send({"type": "exec", "command": "echo ready; sleep 30"})
         self.assertEqual(await self.socket.receive(), {"type": "stdout", "text": "ready\n"})
@@ -117,6 +123,8 @@ class TerminalSocketTests(unittest.IsolatedAsyncioTestCase):
         self.socket.send({"type": "exec", "command": "echo hola"})
         self.assertEqual(await self.socket.receive(), {"type": "stdout", "text": "hola\n"})
         self.assertEqual(await self.socket.receive(), {"type": "done", "returncode": 0})
+
+    @posix_only("sh")
 
     async def test_a_line_over_the_reader_limit_does_not_block_the_command(self) -> None:
         # SEC-06: 200 KB without a newline used to raise in the reader and leave the process stuck on a full pipe.

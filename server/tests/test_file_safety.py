@@ -9,6 +9,8 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
+from posix_only import posix_only
+
 from loro_api import workspace
 from loro_api.adapters.codex_changes import CodexChanges, read_rollout_patches
 from loro_api.protected_paths import is_protected
@@ -93,12 +95,13 @@ class WorkspaceFileTests(TempProject):
         with self.assertRaises(FileNotFoundError):
             workspace.list_entries(self.root, "b.txt", "", False, 0, 5)
 
+    @posix_only("0600 permission bits")
     def test_saving_keeps_permissions_and_detects_conflicts(self) -> None:
         path = self.write("run.sh", "echo 1\n")
         path.chmod(0o755)
         revision = workspace.read_text(path)["revision"]
         new = workspace.save_text(path, "echo 2\n", revision)["revision"]
-        self.assertEqual(path.read_text(), "echo 2\n")
+        self.assertEqual(path.read_text(encoding="utf-8"), "echo 2\n")
         self.assertEqual(mode(path), 0o755)
         with self.assertRaises(workspace.WorkspaceConflict):
             workspace.save_text(path, "echo 3\n", revision)
@@ -169,17 +172,38 @@ class RejectAgentChangesTests(TempProject):
         path = self.write("a.sh", "uno\nDOS\n")
         path.chmod(0o755)
         self.reject("a.sh", change("a.sh", "update", "@@ -1,2 +1,2 @@\n uno\n-dos\n+DOS\n"))
-        self.assertEqual((path.read_text(), mode(path)), ("uno\ndos\n", 0o755))
+        self.assertEqual((path.read_text(encoding="utf-8"), mode(path)), ("uno\ndos\n", 0o755))
 
     def test_a_new_file_is_removed_even_after_being_edited(self) -> None:
         path = self.write("n.txt", "B\n")
         self.reject("n.txt", change("n.txt", "add", "a\n"), change("n.txt", "update", "@@ -1 +1 @@\n-a\n+B\n"))
         self.assertFalse(path.exists())
 
+    def test_a_file_with_windows_line_endings_is_reverted_and_keeps_them(self) -> None:
+        path = self.root / "w.txt"
+        path.write_bytes(b"uno\r\nDOS\r\n")
+        self.reject("w.txt", change("w.txt", "update", "@@ -1,2 +1,2 @@\n uno\n-dos\n+DOS\n"))
+        self.assertEqual(path.read_bytes(), b"uno\r\ndos\r\n")
+        added = self.root / "n.txt"
+        added.write_bytes(b"a\r\n")
+        self.reject("n.txt", change("n.txt", "add", "a\n"))
+        self.assertFalse(added.exists())
+
+    def test_a_file_with_both_kinds_of_line_ending_never_has_other_lines_changed(self) -> None:
+        path = self.root / "m.txt"
+        original = b"uno\r\nDOS\nfin\r\n"
+        path.write_bytes(original)
+        try:
+            self.reject("m.txt", change("m.txt", "update", "@@ -1,2 +1,2 @@\n uno\n-dos\n+DOS\n"))
+        except ValueError:
+            self.assertEqual(path.read_bytes(), original)  # refused, and left as it was
+        else:
+            self.assertTrue(path.read_bytes().endswith(b"fin\r\n"))  # the lines outside the patch keep their endings
+
     def test_a_deleted_file_comes_back_with_its_folder(self) -> None:
         self.reject("borrado/dentro.txt", change("borrado/dentro.txt", "delete", "hola\n"))
         restored = self.root / "borrado" / "dentro.txt"
-        self.assertEqual((restored.read_text(), mode(restored)), ("hola\n", 0o644))
+        self.assertEqual((restored.read_text(encoding="utf-8"), mode(restored)), ("hola\n", 0o644))
 
     def test_the_users_later_edits_are_never_overwritten(self) -> None:
         path = self.write("a.txt", "otra cosa\n")
@@ -187,7 +211,7 @@ class RejectAgentChangesTests(TempProject):
                       change("a.txt", "delete", "uno\n")):
             with self.assertRaises(ValueError, msg=patch["kind"]["type"]):
                 self.reject("a.txt", patch)
-            self.assertEqual(path.read_text(), "otra cosa\n")
+            self.assertEqual(path.read_text(encoding="utf-8"), "otra cosa\n")
 
     def test_outside_paths_links_and_renames_are_refused(self) -> None:
         with self.assertRaises(ValueError):
@@ -196,7 +220,7 @@ class RejectAgentChangesTests(TempProject):
         (self.root / "l.txt").symlink_to(self.root / "real.txt")
         with self.assertRaises(ValueError):
             self.reject("l.txt", change("l.txt", "add", "x\n"))
-        self.assertEqual((self.root / "real.txt").read_text(), "x\n")
+        self.assertEqual((self.root / "real.txt").read_text(encoding="utf-8"), "x\n")
         self.write("nuevo.txt")
         with self.assertRaises(ValueError):
             self.reject("viejo.txt", change("viejo.txt", "update", "@@ -1 +1 @@\n-a\n+b\n", "nuevo.txt"))

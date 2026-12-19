@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or help installing / Pregunta o ayuda con la instalación
+    url: https://github.com/Izanx/Loro/discussions
+    about: Ask in Discussions before opening an issue. / Pregunta en Discussions antes de abrir un issue.
+  - name: Security problem / Problema de seguridad
+    url: https://github.com/Izanx/Loro/blob/main/SECURITY.md
+    about: Do not report it in public; see SECURITY.md. / No lo publiques; mira SECURITY.md.

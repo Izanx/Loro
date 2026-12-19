@@ -21,21 +21,21 @@ class OwnerGitConfigTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
             config = base / "gitconfig"
-            config.write_text("[diff]\n\tnoprefix = true\n\tmnemonicPrefix = true\n")
+            config.write_text("[diff]\n\tnoprefix = true\n\tmnemonicPrefix = true\n", encoding="utf-8")
             repo = base / "repo"
             repo.mkdir()
             with patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": str(config)}):
                 _git(base, "init", "-q", "-b", "main", str(repo))
                 _git(repo, "config", "user.email", "t@example.com")
                 _git(repo, "config", "user.name", "T")
-                (repo / "a.txt").write_text("a\n")
+                (repo / "a.txt").write_text("a\n", encoding="utf-8")
                 _git(repo, "add", "-A")
                 _git(repo, "commit", "-q", "-m", "init")
                 tree = worktrees.create(repo, base / "trees", "w1", branch="loro/encargo-w1")
                 self.addCleanup(worktrees.remove, tree)
                 (tree.root / "src").mkdir()
-                (tree.root / "src" / "b.py").write_text("print(1)\n")
-                (tree.root / "new.txt").write_text("new\n")
+                (tree.root / "src" / "b.py").write_text("print(1)\n", encoding="utf-8")
+                (tree.root / "new.txt").write_text("new\n", encoding="utf-8")
                 patch_bytes = worktrees.collect(tree)
                 self.assertEqual(sorted(worktrees.changed_files(patch_bytes)), ["new.txt", "src/b.py"])
                 result = worktrees.merge(tree, [])

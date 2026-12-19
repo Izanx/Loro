@@ -28,7 +28,7 @@ class Env:
         subprocess.run(["git", "init", "-q", str(self.repo)], check=True)
         for key, value in (("user.name", "Test"), ("user.email", "test@example.com")):  # a clean machine has no identity
             subprocess.run(["git", "-C", str(self.repo), "config", key, value], check=True)
-        (self.repo / "a.txt").write_text("uno\n")
+        (self.repo / "a.txt").write_text("uno\n", encoding="utf-8")
         git(self.repo, "add", "-A")
         git(self.repo, "commit", "-qm", "inicio")
         self.grants = McpGrants(self.root / "mcp")
@@ -42,9 +42,9 @@ class CommitTests(unittest.TestCase):
     def test_a_commit_only_takes_the_files_that_were_checked(self) -> None:
         env = Env()
         with env.tmp:
-            (env.repo / ".env").write_text("TOKEN=secreto\n")
+            (env.repo / ".env").write_text("TOKEN=secreto\n", encoding="utf-8")
             git(env.repo, "add", "-f", ".env")  # staged earlier by someone else
-            (env.repo / "a.txt").write_text("dos\n")
+            (env.repo / "a.txt").write_text("dos\n", encoding="utf-8")
             result = _run_git_tool_sync(env.grant(), {"action": "commit", "message": "cambio", "files": ["a.txt"]})
             self.assertIn("cambio", result)
             committed = git(env.repo, "show", "--name-only", "--format=", "HEAD").split()
@@ -54,8 +54,8 @@ class CommitTests(unittest.TestCase):
     def test_a_commit_without_a_list_skips_secrets_and_leftovers(self) -> None:
         env = Env()
         with env.tmp:
-            (env.repo / ".env").write_text("TOKEN=secreto\n")
-            (env.repo / "b.txt").write_text("nuevo\n")
+            (env.repo / ".env").write_text("TOKEN=secreto\n", encoding="utf-8")
+            (env.repo / "b.txt").write_text("nuevo\n", encoding="utf-8")
             git(env.repo, "add", "-f", ".env")
             _run_git_tool_sync(env.grant(), {"action": "commit", "message": "todo"})
             self.assertEqual(git(env.repo, "show", "--name-only", "--format=", "HEAD").split(), ["b.txt"])
@@ -63,7 +63,7 @@ class CommitTests(unittest.TestCase):
 
 class ProjectActionTests(unittest.TestCase):
     def write_recipe(self, env: Env, action: str, command: str) -> None:
-        (env.repo / ".loro.json").write_text(json.dumps({"actions": {action: command}}))
+        (env.repo / ".loro.json").write_text(json.dumps({"actions": {action: command}}), encoding="utf-8")
 
     def test_a_read_only_turn_does_not_run_custom_commands_or_build(self) -> None:
         env = Env()

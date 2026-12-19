@@ -19,8 +19,8 @@ class RestoreSymlinkTest(unittest.TestCase):
             git(root, "init", "-q")
             git(root, "config", "user.email", "a@b.c")
             git(root, "config", "user.name", "t")
-            (root / "real.txt").write_text("keep\n")
-            (root / "old.txt").write_text("x\n")
+            (root / "real.txt").write_text("keep\n", encoding="utf-8")
+            (root / "old.txt").write_text("x\n", encoding="utf-8")
             git(root, "add", ".")
             git(root, "commit", "-qm", "init")
             zero = turn_changes.snapshot(root)
@@ -31,7 +31,7 @@ class RestoreSymlinkTest(unittest.TestCase):
             turn_changes.save(Path(data_dir), "c1", zero[0], zero[1], one[1])
             turn_changes.restore(Path(data_dir), "c1", root, 0)
             self.assertFalse((root / "link.txt").is_symlink())
-            self.assertEqual((root / "real.txt").read_text(), "keep\n")
+            self.assertEqual((root / "real.txt").read_text(encoding="utf-8"), "keep\n")
 
 
 class PreviewDeniedPortsTest(unittest.TestCase):
@@ -66,12 +66,12 @@ class DeleteSaysWhereItWentTest(unittest.TestCase):
         from loro_api import workspace
         with tempfile.TemporaryDirectory() as folder:
             target = Path(folder) / "a.txt"
-            target.write_text("x")
+            target.write_text("x", encoding="utf-8")
             with mock.patch.object(workspace, "move_to_trash", return_value=False):
                 self.assertFalse(workspace.delete(target))
             self.assertFalse(target.exists())
             other = Path(folder) / "b.txt"
-            other.write_text("y")
+            other.write_text("y", encoding="utf-8")
             with mock.patch.object(workspace, "move_to_trash", return_value=True):
                 self.assertTrue(workspace.delete(other))
 

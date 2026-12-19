@@ -13,8 +13,8 @@ class GitSecretsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             (root / ".git" / "hooks").mkdir(parents=True)
-            (root / ".git" / "config").write_text("[remote]\n url = https://u:tok@github.com/x/y\n")
-            (root / ".git" / "hooks" / "pre-commit").write_text("#!/bin/sh\n")
+            (root / ".git" / "config").write_text("[remote]\n url = https://u:tok@github.com/x/y\n", encoding="utf-8")
+            (root / ".git" / "hooks" / "pre-commit").write_text("#!/bin/sh\n", encoding="utf-8")
             for rel in (".git/config", ".GIT/CONFIG", ".git/credentials", ".git/hooks/pre-commit", "sub/.git/config"):
                 with self.assertRaises((WorkspaceForbidden, ValueError), msg=rel):
                     workspace_path(root, rel)
@@ -23,8 +23,8 @@ class GitSecretsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             (root / ".git").mkdir()
-            (root / "config").write_text("x")
-            (root / "src.config").write_text("x")
+            (root / "config").write_text("x", encoding="utf-8")
+            (root / "src.config").write_text("x", encoding="utf-8")
             self.assertEqual(workspace_path(root, "config"), root / "config")
             self.assertEqual(workspace_path(root, ".git"), root / ".git")
             self.assertTrue(hasattr(workspace, "list_entries"))

@@ -74,6 +74,8 @@ CATALOG: dict[str, dict[str, Any]] = {
         "summary": "OpenAI's coding agent. It uses your ChatGPT account (Plus, Pro or Team) or an API key. It works inside a sandbox that limits what it can touch.",
         "install": {
             "explain": "Install it with Homebrew or npm (needs Node.js).",
+            "explain_windows": "It needs Node.js. If you do not have it, first run «winget install -e --id OpenJS.NodeJS.LTS», open a new terminal window and then run the command below.",
+            "explain_linux": "Install it with npm (needs Node.js, from your package manager or nodejs.org).",
             "command": "brew install --cask codex",
             "command_windows": "npm install -g @openai/codex",
             "command_linux": "npm install -g @openai/codex",
@@ -151,6 +153,7 @@ CATALOG: dict[str, dict[str, Any]] = {
         "summary": "OpenCode's coding agent. It uses your own OpenCode account and settings (free models included) and works inside the project folder.",
         "install": {
             "explain": "Install it with the official installer. Loro reuses your existing OpenCode and its settings.",
+            "explain_windows": "It needs Node.js. If you do not have it, first run «winget install -e --id OpenJS.NodeJS.LTS», open a new terminal window and then run the command below.",
             "command": "curl -fsSL https://opencode.ai/install | bash",
             "command_windows": "npm install -g opencode-ai",
             "url": "https://opencode.ai/docs",
@@ -193,7 +196,9 @@ def catalog_entry(engine_id: str) -> dict[str, Any]:
         system = {"Windows": "command_windows", "Linux": "command_linux"}.get(platform.system(), "")
         if system and install.get(system):
             install["command"] = install[system]  # the command of this computer's system, not the macOS one
-        for key in ("command_windows", "command_linux"):
+        if system and install.get(system.replace("command", "explain")):
+            install["explain"] = install[system.replace("command", "explain")]  # and its text (Node.js is not on a clean Windows)
+        for key in ("command_windows", "command_linux", "explain_windows", "explain_linux"):
             install.pop(key, None)
         entry["install"] = install
         return entry

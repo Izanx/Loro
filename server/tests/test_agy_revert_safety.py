@@ -26,13 +26,13 @@ class RevertTests(unittest.TestCase):
         _git(self.root, "init", "-q", "-b", "main", str(self.project))
         _git(self.project, "config", "user.email", "t@example.com")
         _git(self.project, "config", "user.name", "T")
-        (self.project / "config.py").write_text("DEBUG = False\n")
+        (self.project / "config.py").write_text("DEBUG = False\n", encoding="utf-8")
         _git(self.project, "add", "-A")
         _git(self.project, "commit", "-q", "-m", "init")
         self.transcript = self.root / "transcript.jsonl"
 
     def run_revert(self, calls: list[dict], target: Path, **patches: object) -> tuple[bool, str]:
-        self.transcript.write_text("\n".join(json.dumps({"tool_calls": [c]}) for c in calls))
+        self.transcript.write_text("\n".join(json.dumps({"tool_calls": [c]}) for c in calls), encoding="utf-8")
         with mock.patch.object(changes, "_find_transcript_path", return_value=self.transcript):
             return changes.revert_session_file_changes("c1", str(target), str(self.project))
 
@@ -41,22 +41,22 @@ class RevertTests(unittest.TestCase):
 
     def test_a_rewritten_file_goes_back_to_what_is_committed_and_is_not_deleted(self) -> None:
         target = self.project / "config.py"
-        target.write_text("DEBUG = True\n")  # what agy wrote over it
+        target.write_text("DEBUG = True\n", encoding="utf-8")  # what agy wrote over it
         ok, message = self.run_revert([self.write_call(target, "DEBUG = True\n")], target)
         self.assertTrue(ok, message)
-        self.assertEqual(target.read_text(), "DEBUG = False\n")
+        self.assertEqual(target.read_text(encoding="utf-8"), "DEBUG = False\n")
 
     def test_the_diff_of_a_rewritten_file_is_a_modification_not_a_new_file(self) -> None:
         target = self.project / "config.py"
-        target.write_text("DEBUG = True\n")
-        self.transcript.write_text(json.dumps({"tool_calls": [self.write_call(target, "DEBUG = True\n")]}))
+        target.write_text("DEBUG = True\n", encoding="utf-8")
+        self.transcript.write_text(json.dumps({"tool_calls": [self.write_call(target, "DEBUG = True\n")]}), encoding="utf-8")
         with mock.patch.object(changes, "_find_transcript_path", return_value=self.transcript):
             result = changes.get_session_changes("c1", str(self.project))
         self.assertEqual(result["files"][0]["status"], "M")
 
     def test_a_new_file_goes_to_the_trash_never_a_hard_delete(self) -> None:
         target = self.project / "new.py"
-        target.write_text("x = 1\n")
+        target.write_text("x = 1\n", encoding="utf-8")
         with mock.patch.object(changes, "move_to_trash", return_value=False):
             ok, _ = self.run_revert([self.write_call(target, "x = 1\n")], target)
         self.assertFalse(ok)
@@ -68,7 +68,7 @@ class RevertTests(unittest.TestCase):
 
     def test_a_path_outside_the_project_is_not_touched(self) -> None:
         outside = self.root / "outside.txt"
-        outside.write_text("mine\n")
+        outside.write_text("mine\n", encoding="utf-8")
         ok, _ = self.run_revert([self.write_call(outside, "x\n")], outside)
         self.assertFalse(ok)
         self.assertTrue(outside.exists())

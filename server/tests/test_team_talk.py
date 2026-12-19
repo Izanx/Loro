@@ -315,11 +315,11 @@ class TeamToolsTests(unittest.IsolatedAsyncioTestCase):
         plain = self.grant()
         with self.assertRaises(mcp_tools.ToolError):
             await self.call(plain, "loro_team_note", {"text": "hi"})
-        listed = json.loads(plain.grant_path.read_text())["disabled"]
+        listed = json.loads(plain.grant_path.read_text(encoding="utf-8"))["disabled"]
         self.assertTrue(set(EXECUTOR_ONLY_TOOLS) | set(PRINCIPAL_ONLY_TOOLS) <= set(listed))
         executor = self.grant()
         self.grants.make_executor(executor, self.oid, D1)
-        listed = json.loads(executor.grant_path.read_text())["disabled"]
+        listed = json.loads(executor.grant_path.read_text(encoding="utf-8"))["disabled"]
         self.assertFalse(set(EXECUTOR_ONLY_TOOLS) & set(listed))
         self.assertTrue(set(PRINCIPAL_ONLY_TOOLS) <= set(listed))
         await self.talk.join(self.oid, D1, "codex-1", 1)

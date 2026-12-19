@@ -10,18 +10,18 @@ class TaskNoticeTest {
 
     @Test
     fun a_permission_or_a_question_is_announced_by_its_kind() {
-        assertEquals("Loro necesita aprobación", pendingNotice("permission", "")?.first)
-        assertEquals("Loro tiene una pregunta", pendingNotice("question", "")?.first)
+        assertEquals("Loro necesita aprobación", pendingNotice("permission")?.first)
+        assertEquals("Loro tiene una pregunta", pendingNotice("question")?.first)
     }
 
     @Test
     fun the_older_status_text_still_counts_as_a_permission() {
-        assertEquals("Loro necesita aprobación", pendingNotice("permission", "")?.first)
+        assertEquals("Loro necesita aprobación", pendingNotice("permission")?.first)
     }
 
     @Test
     fun nothing_pending_means_no_notice() {
-        assertNull(pendingNotice("none", "Pensando…"))
+        assertNull(pendingNotice("none"))
     }
 
     @Test

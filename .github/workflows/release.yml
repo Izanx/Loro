@@ -1,0 +1,48 @@
+# Release builds: when a release is published (or by hand for an existing tag), build the packaged app on each system and
+# attach `Loro-<version>-<os>-<arch>.zip` and its `.sha256` to it. The update of the packaged app downloads those two files
+# (`server/loro_api/app_update.py`); installations made with the installer update from the source of the tag and do not use them.
+name: Release builds
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to attach the builds to (for example v0.8.3)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false  # one system failing must not stop the others
+      matrix:
+        os: [macos-15, macos-15-intel, windows-latest, ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r server/requirements.txt pyinstaller
+
+      - name: Build and zip
+        run: python scripts/package_release.py
+
+      - name: Attach to the release
+        shell: bash
+        run: gh release upload "$TAG" release/*.zip release/*.sha256 --clobber

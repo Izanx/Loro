@@ -15,8 +15,8 @@ class WorkspaceExplorerTests(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name).resolve()
         (self.root / "dir").mkdir()
-        (self.root / "b.txt").write_text("larguísimo contenido")
-        (self.root / "a.txt").write_text("x")
+        (self.root / "b.txt").write_text("larguísimo contenido", encoding="utf-8")
+        (self.root / "a.txt").write_text("x", encoding="utf-8")
 
     def names(self, sort: str) -> list[str]:
         return [e["name"] for e in workspace.list_entries(self.root, "", "", False, 0, 20, sort)["entries"]]
@@ -34,7 +34,7 @@ class WorkspaceExplorerTests(unittest.TestCase):
         self.assertTrue((copied / "enlace").is_symlink())
 
     def test_deleting_goes_to_the_trash_and_without_one_keeps_full_folders(self) -> None:
-        (self.root / "dir" / "dentro").write_text("x")
+        (self.root / "dir" / "dentro").write_text("x", encoding="utf-8")
         with mock.patch.object(workspace, "move_to_trash", return_value=True) as trash:
             workspace.delete(self.root / "dir")
         trash.assert_called_once_with(self.root / "dir")
@@ -48,9 +48,9 @@ class WorkspaceExplorerTests(unittest.TestCase):
         target = self.root / "a.txt"
         with self.assertRaises(FileExistsError):
             workspace.upload_file(target, io.BytesIO(b"nuevo"))
-        self.assertEqual(target.read_text(), "x")
+        self.assertEqual(target.read_text(encoding="utf-8"), "x")
         workspace.upload_file(target, io.BytesIO(b"nuevo"), replace=True)
-        self.assertEqual(target.read_text(), "nuevo")
+        self.assertEqual(target.read_text(encoding="utf-8"), "nuevo")
         self.assertEqual(workspace.free_name(target).name, "a (2).txt")
 
 

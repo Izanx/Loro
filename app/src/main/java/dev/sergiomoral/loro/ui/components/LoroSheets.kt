@@ -554,6 +554,7 @@ fun InboxSheet(
     onDismissItem: (dev.sergiomoral.loro.data.InboxItem) -> Unit,
     onDismiss: () -> Unit,
     onDeliver: (dev.sergiomoral.loro.data.InboxItem) -> Unit = {},
+    onDecideAdjustment: (dev.sergiomoral.loro.data.InboxItem, Boolean) -> Unit = { _, _ -> },
     onAnswerTeam: (dev.sergiomoral.loro.data.InboxItem, String) -> Unit = { _, _ -> },
     history: List<dev.sergiomoral.loro.data.ActivityEntry> = emptyList(),
     historyFailed: Boolean = false,
@@ -574,6 +575,7 @@ fun InboxSheet(
         }
         // CAP-13: the team's question the owner is answering.
         var answering by remember { mutableStateOf<dev.sergiomoral.loro.data.InboxItem?>(null) }
+        var decided by remember { mutableStateOf(setOf<dev.sergiomoral.loro.data.InboxAction>()) }
         answering?.let { item ->
             TeamAnswerDialog(item.question ?: item.detail, item.options,
                 onSend = { answer -> if (answer.isNotBlank()) onAnswerTeam(item, answer) }, onDismiss = { answering = null })
@@ -595,7 +597,18 @@ fun InboxSheet(
                 item.title,
                 item.detail.ifBlank { label },
             ) { onOpen(item) }
-            if (item.kind == "team_question" && item.questionId != null) {
+            if (item.action != null) {
+                // A team adjustment: apply or ignore it here; the orchestrator's settings show it decided too.
+                // Once one is sent the row's buttons are off, so Apply and Ignore never cross.
+                val sent = decided.contains(item.action)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LoroTextButton(
+                        onClick = { decided = decided + item.action; onDecideAdjustment(item, true) },
+                        enabled = !sent, style = LoroButtonStyle.Primary,
+                    ) { Text(if (item.action.type == "capability") "Mark «Yes»" else "Apply") }
+                    LoroTextButton(onClick = { decided = decided + item.action; onDecideAdjustment(item, false) }, enabled = !sent) { Text("Ignore") }
+                }
+            } else if (item.kind == "team_question" && item.questionId != null) {
                 // CAP-13: a question of the team only the owner can answer: reply now or leave it for later.
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     LoroTextButton(onClick = { answering = item }, style = LoroButtonStyle.Primary) { Text("Reply") }

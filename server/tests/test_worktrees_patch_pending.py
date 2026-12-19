@@ -33,9 +33,9 @@ class PatchPendingTests(unittest.IsolatedAsyncioTestCase):
         self.repo = self.root / "project"
         self.repo.mkdir()
         self.git("init", "-q")
-        (self.repo / ".gitignore").write_text("local.properties\nother.properties\n")
+        (self.repo / ".gitignore").write_text("local.properties\nother.properties\n", encoding="utf-8")
         self.module = "sdk [v1].py"
-        (self.repo / self.module).write_text("READY = False\n" + "\n" * 10)
+        (self.repo / self.module).write_text("READY = False\n" + "\n" * 10, encoding="utf-8")
         self.git("add", ".")
         self.git("-c", "user.name=Tester", "-c", "user.email=test@example.com", "commit", "-qm", "Initial state")
 
@@ -81,11 +81,11 @@ class PatchPendingTests(unittest.IsolatedAsyncioTestCase):
                 copy = Path(turn.workdir)
                 if all_held:  # an in-scope edit to the same line after the copy was created
                     current = self.repo / self.module
-                    current.write_text(current.read_text().replace("False", "'local'"))
+                    current.write_text(current.read_text(encoding="utf-8").replace("False", "'local'"), encoding="utf-8")
                 else:
-                    (copy / "api.py").write_text(f"SDK_MODULE = {self.module!r}\n")
+                    (copy / "api.py").write_text(f"SDK_MODULE = {self.module!r}\n", encoding="utf-8")
                 module = copy / self.module
-                module.write_text(module.read_text().replace("False", "True"))
+                module.write_text(module.read_text(encoding="utf-8").replace("False", "True"), encoding="utf-8")
                 if executor_status == "error":
                     yield {"type": "error", "message": "Executor crashed"}
                     return
@@ -147,15 +147,15 @@ class PatchPendingTests(unittest.IsolatedAsyncioTestCase):
         prompt = next(event["text"] for event in events if event["type"] == "_principal_prompt")
         self.assertIn("Estado: terminado con parche pendiente", prompt)
         self.assertIn("Aplicado a medias", prompt)
-        self.assertIn(self.module, (self.repo / "api.py").read_text())
-        self.assertIn("READY = False", (self.repo / self.module).read_text())
+        self.assertIn(self.module, (self.repo / "api.py").read_text(encoding="utf-8"))
+        self.assertIn("READY = False", (self.repo / self.module).read_text(encoding="utf-8"))
         command = report["text"].split("aplica el parche con `", 1)[1].split("`", 1)[0]
         args = shlex.split(command)
         self.assertEqual(args[:2], ["git", "apply"])
         self.assertTrue(args[2].startswith("--include="))
         subprocess.run(args, cwd=self.repo, check=True, capture_output=True)
-        self.assertIn("READY = True", (self.repo / self.module).read_text())
-        self.assertIn("# local work", (self.repo / self.module).read_text())
+        self.assertIn("READY = True", (self.repo / self.module).read_text(encoding="utf-8"))
+        self.assertIn("# local work", (self.repo / self.module).read_text(encoding="utf-8"))
 
     async def test_check_runs_even_if_the_entire_change_stays_in_the_patch(self) -> None:
         events, reports, launched, checks = await self.run_chain("done", all_held=True)

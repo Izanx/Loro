@@ -14,7 +14,7 @@ while they run on your own computer, with your projects and your accounts.
 <p><b>English</b> | <a href="README.es.md">Español</a></p>
 
 [![CI](https://github.com/Izanx/Loro/actions/workflows/ci.yml/badge.svg)](https://github.com/Izanx/Loro/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-0.8.2%20pre--release-orange)
+![Version](https://img.shields.io/badge/version-0.8.3%20pre--release-orange)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 ![Android](https://img.shields.io/badge/Android-Jetpack%20Compose-3ddc84)
 ![Web](https://img.shields.io/badge/web-PWA-5a67d8)
@@ -123,14 +123,27 @@ Loro has local commands that spend no agent turn (such as `/estado`, `/tests`, `
 
 ```mermaid
 flowchart LR
-    A[Android app] --> B
-    W[Web / PWA] --> B
-    B[Loro bridge<br/>on your computer] --> C[Claude Code]
-    B --> X[Codex CLI]
-    B --> G[Antigravity]
-    B --> O[OpenCode]
-    C & X & G & O --> P[(Your projects)]
+    subgraph Clients
+        A[Android app]
+        W[Web / PWA]
+    end
+    subgraph PC[Your computer]
+        B[Loro bridge<br/>FastAPI]
+        K[(Settings, history,<br/>working copies)]
+        T[Team orchestrator<br/>lead + executors]
+        B <--> K
+        B <--> T
+        B --> C[Claude Code]
+        B --> X[Codex CLI]
+        B --> G[Antigravity]
+        B --> O[OpenCode]
+        C & X & G & O --> P[(Your projects)]
+        C & X & G & O -. MCP tools .-> B
+    end
+    A & W -->|your network or Tailscale,<br/>key or device token| B
 ```
+
+Nothing goes through a Loro cloud: the phone talks straight to the bridge, and the agents run with your own accounts. More detail in the [architecture overview](docs/architecture-overview.md).
 
 The interface is available in Spanish and English (and follows the browser by default), but the translation is partial. The server is used daily on macOS; Linux and Windows are supported and checked in CI (installers and tests on real machines), but they have had less everyday use.
 
@@ -138,6 +151,7 @@ The interface is available in Spanish and English (and follows the browser by de
 
 - **Python 3.11 or newer** on the computer that will run Loro (the installer checks it).
 - **At least one agent CLI**, installed and signed in on that computer, with your own account: [Claude Code](https://docs.anthropic.com/en/docs/claude-code), [Codex CLI](https://github.com/openai/codex), [Antigravity](https://antigravity.google/docs/cli/install) (`agy`, the command line is enough) or [OpenCode](https://opencode.ai). Each one's install command is under [Setting up each engine](#quick-start). Two or more engines are needed to split work between different ones.
+- **Light on resources.** On Apple Silicon the welcome page loads in about 0.7 s and the idle server uses about 90 MB of memory; the Mac app is 36 MB to download and 83 MB on disk.
 - **Git** is optional but recommended: working copies, diffs and patches need it.
 
 ## Quick start
@@ -175,6 +189,10 @@ python server/main.py
 ```
 
 Open `http://127.0.0.1:8765/setup` on that computer, then scan the QR code with the app (or open the web client).
+
+### Something not working?
+
+See [Getting started](docs/getting-started.md) for the first ten minutes step by step and [Troubleshooting](docs/troubleshooting.md) for the usual problems. Run `loro doctor`: it prints a report (how Loro is installed, whether it is running and where, which agents and tools it finds, the last warnings of its log) that you can paste in an [issue](https://github.com/Izanx/Loro/issues/new/choose). It has no keys, tokens or file contents, and your home folder shows as `~`. `loro doctor --no-network` skips the one connection it makes (to test whether GitHub is reachable).
 
 ### Update
 
@@ -286,6 +304,14 @@ To add a new agent engine (e.g., `gemini.py`), implement `AgentAdapter` and regi
 - Android: `./gradlew testPlayDebugUnitTest detekt`.
 
 </details>
+
+## Documentation
+
+- [Getting started](docs/getting-started.md): from install to your first conversation.
+- [Using Loro](docs/using-loro.md): modes, Activity, the orchestrator, working copies.
+- [Troubleshooting](docs/troubleshooting.md) and `loro doctor`.
+- [Architecture overview](docs/architecture-overview.md), and your own [connectors](docs/conectores/README.md).
+- The complete [user guide](docs/user-guide.md) (also in [Spanish](docs/user-guide.es.md)) and [technical document](docs/architecture.md) (also in [Spanish](docs/architecture.es.md)).
 
 ## Contributing and security
 

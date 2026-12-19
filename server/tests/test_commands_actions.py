@@ -18,11 +18,11 @@ class LocalActionTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name).resolve()
-        (self.root / "gradlew").write_text("")
+        (self.root / "gradlew").write_text("", encoding="utf-8")
         (self.root / "app").mkdir()
-        (self.root / "app" / "build.gradle.kts").write_text('create("play")')
+        (self.root / "app" / "build.gradle.kts").write_text('create("play")', encoding="utf-8")
         (self.root / "server" / "tests").mkdir(parents=True)
-        (self.root / "server" / "requirements.txt").write_text("")
+        (self.root / "server" / "requirements.txt").write_text("", encoding="utf-8")
         self.ran: list[str] = []
 
     def execute(self, command: str, saved: dict | None = None) -> dict:
@@ -67,7 +67,7 @@ class ShellActionTests(unittest.TestCase):
                 code, _ = await commands._run_shell_action(
                     folder, f'(sleep 1; touch "{marker}") & echo $! > "{pid_file}"; wait', timeout=0.3,
                 )
-                self.assertTrue(await wait_dead(int(pid_file.read_text())), "the shell action's child survived the timeout")
+                self.assertTrue(await wait_dead(int(pid_file.read_text(encoding="utf-8"))), "the shell action's child survived the timeout")
                 return code
 
             self.assertEqual(asyncio.run(scenario()), 124)

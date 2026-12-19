@@ -1,0 +1,28 @@
+name: Feature request / Idea
+description: Something Loro could do. / Algo que Loro podría hacer.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem or what you want to do / El problema o lo que quieres hacer
+      description: "Start with your situation, not with the solution. / Empieza por tu situación, no por la solución."
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How you imagine it / Cómo lo imaginas
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you do today instead / Qué haces hoy en su lugar
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Where it would matter / Dónde importaría
+      options:
+        - label: Web
+        - label: Android
+        - label: Server / Servidor
+        - label: A new agent or connector / Un agente o conector nuevo

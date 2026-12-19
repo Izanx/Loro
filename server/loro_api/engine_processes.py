@@ -76,6 +76,19 @@ def _group_alive(pgid: int) -> bool:
     return True
 
 
+async def _kill_tree_windows(pid: int) -> None:
+    """`taskkill /T /F`: the process and everything it started (Windows has no process groups to signal)."""
+    try:
+        killer = await asyncio.create_subprocess_exec(
+            "taskkill", "/PID", str(pid), "/T", "/F",
+            stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
+            **subprocess_kwargs(),
+        )
+        await asyncio.wait_for(killer.wait(), timeout=10)
+    except (OSError, TimeoutError):
+        pass  # the caller falls back to killing the leader
+
+
 async def terminate_process_tree(proc: asyncio.subprocess.Process, grace_seconds: float = 3.0) -> None:
     """Terminate an agent process and its child process group cleanly across OSes.
 
@@ -83,7 +96,7 @@ async def terminate_process_tree(proc: asyncio.subprocess.Process, grace_seconds
     running after the leader exits, and one that ignores SIGTERM gets SIGKILL after the grace period (ORC-15)."""
     if os.name != "posix":
         if proc.returncode is None:
-            proc.terminate()
+            await _kill_tree_windows(proc.pid)  # the agent's children too: terminate() would leave them running
             try:
                 await asyncio.wait_for(proc.wait(), timeout=grace_seconds)
             except TimeoutError:

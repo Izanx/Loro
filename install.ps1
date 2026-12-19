@@ -181,9 +181,7 @@ function Install-Loro {
         } catch { }
         return $null
     }
-    $python = $null
-    if ($pythonPath) { $python = Test-Python $pythonPath @() }
-    else {
+    function Find-Python {
         # A Python installed a minute ago (winget, python.org) is not on the PATH of this window yet: read the PATH again from Windows.
         $freshPath = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
         foreach ($dir in ($freshPath -split ';')) {
@@ -192,22 +190,39 @@ function Install-Loro {
         foreach ($candidate in @(@('py', '-3.13'), @('py', '-3.12'), @('py', '-3.11'), @('python'), @('python3'))) {
             if (-not (Get-Command $candidate[0] -ErrorAction SilentlyContinue)) { continue }
             $prefix = @(); if ($candidate.Count -gt 1) { $prefix = @($candidate[1]) }
-            $python = Test-Python $candidate[0] $prefix
-            if ($python) { break }
+            $found = Test-Python $candidate[0] $prefix
+            if ($found) { return $found }
         }
         # Still nothing: look in the places where the Windows installers put Python, whatever the PATH says.
-        if (-not $python) {
-            $roots = @((Join-Path $env:LOCALAPPDATA 'Programs\Python'), $env:ProgramFiles, ${env:ProgramFiles(x86)}, 'C:\')
-            foreach ($root in $roots) {
-                if (-not $root -or -not (Test-Path $root)) { continue }
-                $folders = Get-ChildItem -Path $root -Directory -Filter 'Python3*' -ErrorAction SilentlyContinue | Sort-Object Name -Descending
-                foreach ($folder in $folders) {
-                    $exe = Join-Path $folder.FullName 'python.exe'
-                    if (Test-Path $exe) { $python = Test-Python $exe @() }
-                    if ($python) { break }
-                }
-                if ($python) { break }
+        $roots = @((Join-Path $env:LOCALAPPDATA 'Programs\Python'), $env:ProgramFiles, ${env:ProgramFiles(x86)}, 'C:\')
+        foreach ($root in $roots) {
+            if (-not $root -or -not (Test-Path $root)) { continue }
+            $folders = Get-ChildItem -Path $root -Directory -Filter 'Python3*' -ErrorAction SilentlyContinue | Sort-Object Name -Descending
+            foreach ($folder in $folders) {
+                $exe = Join-Path $folder.FullName 'python.exe'
+                if (Test-Path $exe) { $found = Test-Python $exe @(); if ($found) { return $found } }
             }
+        }
+        return $null
+    }
+    $python = $null
+    if ($pythonPath) { $python = Test-Python $pythonPath @() } else { $python = Find-Python }
+    if (-not $python -and -not $pythonPath -and (Get-Command winget -ErrorAction SilentlyContinue)) {
+        # Windows 10 and 11 bring winget: offer to install Python so nobody has to copy a command, close the window and start again.
+        # Asked only with a person at the keyboard, or with --yes; a script without --yes keeps the old message below.
+        $answer = 'n'
+        if ($assumeYes) { $answer = 'y' }
+        elseif ([Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
+            $answer = Read-Host ((T 'Python 3.11 or newer was not found. Install Python 3.12 now with winget? (Y/n)' 'No se ha encontrado Python 3.11 o m\u00e1s reciente. \u00bfInstalo Python 3.12 ahora con winget? (S/n)'))
+            $answer = ([string]$answer).Trim()
+            if ($answer -eq '') { $answer = 'y' }
+        }
+        if ($answer -match '^(y|yes|s|si|s\u00ed)$') {
+            Write-Host ('  ' + (T 'Installing Python 3.12 with winget (about a minute)...' 'Instalando Python 3.12 con winget (cerca de un minuto)...'))
+            $wingetLog = Join-Path ([IO.Path]::GetTempPath()) 'loro-winget-python.log'
+            $installer = Start-Process -FilePath 'winget' -ArgumentList 'install -e --id Python.Python.3.12 --silent --accept-package-agreements --accept-source-agreements' -NoNewWindow -Wait -PassThru -RedirectStandardOutput $wingetLog -RedirectStandardError ($wingetLog + '.err')
+            if ($installer.ExitCode -eq 0) { $python = Find-Python }
+            else { Write-Warn (T 'winget could not install Python (code {0}). Output: {1}' 'winget no ha podido instalar Python (c\u00f3digo {0}). Salida: {1}' @($installer.ExitCode, $wingetLog)) }
         }
     }
     if (-not $python) {
@@ -249,6 +264,13 @@ function Install-Loro {
         if ($process.ExitCode -ne 0) {
             Write-Fail $label
             foreach ($file in @($log, $logErr)) { if (Test-Path $file) { Get-Content $file -Tail 15 | ForEach-Object { Write-Host "    $_" } } }
+            $text = ''
+            foreach ($file in @($log, $logErr)) { if (Test-Path $file) { $text += (Get-Content $file -Raw -ErrorAction SilentlyContinue) } }
+            if ($text -match '(?i)could not resolve|getaddrinfo|connection (refused|reset|timed out)|network is unreachable|ssl|certificate|max retries|proxy|timed out') {
+                Write-Host ('    ' + (T 'It looks like a network problem. Check your connection (and proxy or VPN) and run the installer again.' 'Parece un problema de red. Comprueba tu conexi\u00f3n (y el proxy o la VPN) y vuelve a ejecutar el instalador.'))
+            } elseif ($text -match '(?i)permission denied|access is denied|acceso denegado|no space left|not enough space') {
+                Write-Host ('    ' + (T 'It could not write to disk (permissions or no space left). Free some space or use --home with a folder of yours.' 'No ha podido escribir en el disco (permisos o sin espacio). Libera espacio o usa --home con una carpeta tuya.'))
+            }
             Stop-Install (T 'The installation stopped. Full output: {0}' 'La instalaci\u00f3n se ha detenido. Salida completa: {0}' @($log))
         }
         Write-Ok $label

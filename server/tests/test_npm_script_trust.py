@@ -20,7 +20,7 @@ class NpmScriptTrustTest(unittest.TestCase):
         self.trusted: dict[str, str] = {}
 
     def write_test_script(self, body: str) -> None:
-        (self.root / "package.json").write_text(json.dumps({"scripts": {"test": body}}))
+        (self.root / "package.json").write_text(json.dumps({"scripts": {"test": body}}), encoding="utf-8")
 
     def tests(self) -> dict:
         async def fake(_workdir: str, shell: str, timeout: float = 0) -> tuple[int, str]:

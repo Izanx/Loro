@@ -2609,6 +2609,7 @@ window.LoroI18n = (() => {
     document.documentElement.lang = lang();
     try {
       if (document.documentElement.lang !== 'es') return;
+      document.title = t(document.title);
       translate(document.body);
     } finally {
       delete document.documentElement.dataset.i18nPending;

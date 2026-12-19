@@ -115,6 +115,15 @@ def register(app: FastAPI, ctx: ServerContext) -> dict[str, Any]:
 
     # ----- Aptitude suggestions (design doc §16): Loro proposes, the user decides -----
 
+    # Two approvals at once (two clients, or two taps) each read the profile and saved it: the second erased the first.
+    profile_lock = asyncio.Lock()
+
+    async def refuse_other_team(body: dict[str, Any]) -> None:
+        """A suggestion was made for the team that was active then: if another team is active now, it is not applied."""
+        sent = str(body.get("profile_id") or "")
+        if sent and sent != (await asyncio.to_thread(ProfileStore(orchestrator_profile_path).load_state))["active_id"]:
+            raise HTTPException(status_code=409, detail="The team changed since this suggestion. Reload and review it again.")
+
     async def aptitude_data() -> tuple[OrchestratorProfile | None, list[Any]]:
         profile = await asyncio.to_thread(load_profile, orchestrator_profile_path)
         since = (datetime.now(UTC) - timedelta(days=90)).isoformat()
@@ -148,7 +157,13 @@ def register(app: FastAPI, ctx: ServerContext) -> dict[str, Any]:
     async def apply_capability(request: Request) -> dict[str, Any]:
         """The owner accepts a capability that passed its test: «Yes» for this executor (this project only when
         the test depended on its files, as compiling does)."""
-        executor_id, project, capability = capability_target(await json_object(request))
+        body = await json_object(request)
+        executor_id, project, capability = capability_target(body)
+        async with profile_lock:
+            await refuse_other_team(body)
+            return await apply_capability_locked(executor_id, project, capability)
+
+    async def apply_capability_locked(executor_id: str, project: str, capability: str) -> dict[str, Any]:
         profile = await asyncio.to_thread(load_profile, orchestrator_profile_path)
         worker = next((w for w in (profile.executors if profile else []) if w.id == executor_id), None)
         if profile is None or worker is None:
@@ -181,16 +196,18 @@ def register(app: FastAPI, ctx: ServerContext) -> dict[str, Any]:
     @app.post("/orchestrator/suggestions/apply")
     async def apply_aptitude(request: Request) -> dict[str, Any]:
         body = await json_object(request)
-        profile = await asyncio.to_thread(load_profile, orchestrator_profile_path)
-        worker = next((w for w in (profile.executors if profile else []) if w.id == body.get("executor_id")), None)
-        area, value = str(body.get("area") or ""), body.get("value")
-        if profile is None or worker is None or area not in AREAS or type(value) is not int or not 1 <= value <= 5:
-            raise HTTPException(status_code=400, detail="Invalid executor, area or value")
-        worker.aptitudes[area] = value
-        await asyncio.to_thread(save_profile, orchestrator_profile_path, profile)
-        orch_suggestions_cache.clear()
-        metrics.record("ajuste_aptitud", worker.engine, f"{worker.id}:{area}:{value}")
-        return {"profile": profile.as_dict()}
+        async with profile_lock:
+            await refuse_other_team(body)
+            profile = await asyncio.to_thread(load_profile, orchestrator_profile_path)
+            worker = next((w for w in (profile.executors if profile else []) if w.id == body.get("executor_id")), None)
+            area, value = str(body.get("area") or ""), body.get("value")
+            if profile is None or worker is None or area not in AREAS or type(value) is not int or not 1 <= value <= 5:
+                raise HTTPException(status_code=400, detail="Invalid executor, area or value")
+            worker.aptitudes[area] = value
+            await asyncio.to_thread(save_profile, orchestrator_profile_path, profile)
+            orch_suggestions_cache.clear()
+            metrics.record("ajuste_aptitud", worker.engine, f"{worker.id}:{area}:{value}")
+            return {"profile": profile.as_dict()}
 
     @app.post("/orchestrator/suggestions/dismiss")
     async def dismiss_aptitude(request: Request) -> dict[str, bool]:

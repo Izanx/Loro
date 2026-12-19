@@ -28,7 +28,7 @@ class GitScopeTests(unittest.TestCase):
         for folder in (self.proj, self.other):
             folder.mkdir()
             subprocess.run(["git", "init", "-q", str(folder)], check=True)
-            (folder / "a.txt").write_text("hola\n")
+            (folder / "a.txt").write_text("hola\n", encoding="utf-8")
         (self.home / "Library" / "Keychains").mkdir(parents=True)
         self.cfg = ConfigManager(data_dir=self.home / "data")
         self.cfg.update({"default_workdir": str(self.proj), "projects_dirs": [str(self.proj)]})
@@ -60,7 +60,7 @@ class GitScopeTests(unittest.TestCase):
         worktree = self.home / "data" / "worktrees" / "ejecutor-1"
         worktree.mkdir(parents=True)
         subprocess.run(["git", "init", "-q", str(worktree)], check=True)
-        (worktree / "b.txt").write_text("x\n")
+        (worktree / "b.txt").write_text("x\n", encoding="utf-8")
         status, body, _ = request(self.app, "GET", f"/fs/files?workdir={worktree}&q=b", token=self.token)
         self.assertEqual(status, 200)
         self.assertIn("b.txt", str(body))
@@ -88,7 +88,7 @@ class GitScopeTests(unittest.TestCase):
 
     def test_an_imported_subfolder_does_not_expose_a_repository_of_the_personal_folder(self) -> None:
         subprocess.run(["git", "init", "-q", str(self.home)], check=True)
-        (self.home / "secreto.txt").write_text("personal\n")
+        (self.home / "secreto.txt").write_text("personal\n", encoding="utf-8")
         sub = self.home / "suelta"
         sub.mkdir()
         self._antigravity_conversation("importada", sub)
@@ -99,8 +99,8 @@ class GitScopeTests(unittest.TestCase):
         self.assertNotIn("secreto.txt", str(body))
 
     def test_a_long_untracked_file_says_it_is_cut(self) -> None:  # REV-035
-        (self.proj / "new.txt").write_text("".join(f"l{i}\n" for i in range(305)))
-        (self.proj / "short.txt").write_text("a\nb\n")
+        (self.proj / "new.txt").write_text("".join(f"l{i}\n" for i in range(305)), encoding="utf-8")
+        (self.proj / "short.txt").write_text("a\nb\n", encoding="utf-8")
         url = f"/diff?workdir={self.proj}&source=git&git_scope=worktree&path="
         status, body, _ = request(self.app, "GET", url + "new.txt", token=self.token, headers={"x-loro-lang": "en"})
         self.assertEqual(status, 200, body)
@@ -119,7 +119,7 @@ class GitScopeTests(unittest.TestCase):
     def test_diff_with_subdir_of_registered_project_works(self) -> None:
         sub = self.proj / "src"
         sub.mkdir()
-        (sub / "b.py").write_text("x\n")
+        (sub / "b.py").write_text("x\n", encoding="utf-8")
         subprocess.run(["git", "-C", str(self.proj), "add", "."], check=True)
         status, body, _ = request(self.app, "GET", f"/diff?workdir={sub}&source=git&git_scope=combined", token=self.token)
         self.assertEqual(status, 200)
@@ -131,7 +131,7 @@ class GitScopeTests(unittest.TestCase):
 
     def test_personal_folder_is_also_blocked(self) -> None:
         subprocess.run(["git", "init", "-q", str(self.home)], check=True)
-        (self.home / "readme.txt").write_text("personal\n")
+        (self.home / "readme.txt").write_text("personal\n", encoding="utf-8")
         status, _, _ = request(self.app, "GET", f"/git/workspace?workdir={self.home}", token=self.token)
         self.assertEqual(status, 403)
 
@@ -139,7 +139,7 @@ class GitScopeTests(unittest.TestCase):
         proj2 = self.home / "proyecto-sin-registrar"
         proj2.mkdir()
         subprocess.run(["git", "init", "-q", str(proj2)], check=True)
-        (proj2 / "codigo.txt").write_text("fuera\n")
+        (proj2 / "codigo.txt").write_text("fuera\n", encoding="utf-8")
         status, _, _ = request(self.app, "GET", f"/diff?workdir={proj2}&source=git&git_scope=combined", token=self.token)
         self.assertEqual(status, 403)
 

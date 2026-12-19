@@ -440,8 +440,18 @@ class BearerAuthMiddleware:
             return
         # "Local" also needs a loopback `Host` and a same-origin request: otherwise any web page the owner
         # visits could reach the token-free setup routes (DNS rebinding, cross-site forms).
-        is_local = is_direct_local_scope(scope) and is_loopback_host_header(scope) and origin_allowed(scope, extra_hosts)
         is_setup_route = path in ("/setup", "/ui", "/welcome", "/favicon.ico") or path.startswith("/api/setup/")
+        # Changing the connection restarts the server over HTTPS and the welcome page jumps from http:// to https://:
+        # the browser calls that jump cross-site. Opening the page itself (a top-level navigation to its HTML)
+        # reveals nothing to the site that sent the visitor, so it is allowed; everything the page then asks is same-origin.
+        opens_setup_page = (
+            scope["type"] == "http" and scope.get("method") == "GET" and path in ("/setup", "/ui", "/welcome")
+            and _header(scope, b"sec-fetch-mode").lower() == "navigate"
+            and _header(scope, b"sec-fetch-dest").lower() == "document"
+            and not _header(scope, b"origin")
+        )
+        is_local = is_direct_local_scope(scope) and is_loopback_host_header(scope) and (
+            origin_allowed(scope, extra_hosts) or opens_setup_page)
         is_web_shell = path in WEB_SHELL_PATHS or path.startswith("/static/")
 
         # Logging in (`/auth/session`) and pairing (`/pair`) are places to guess tokens/codes: rate-limit failures.

@@ -46,5 +46,69 @@ class LinkDirectoryTests(unittest.TestCase):
         run.assert_not_called()
 
 
+class JunctionRemovalTests(unittest.TestCase):
+    """`shutil.rmtree` refuses a Windows junction and leaves it behind: Loro removes the junction itself and never walks into it."""
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+
+    def test_a_junction_is_told_apart_from_a_symbolic_link_and_from_a_folder(self) -> None:
+        def attributes(value: int):
+            return mock.Mock(st_file_attributes=value)
+
+        with mock.patch.object(sys, "platform", "win32"):
+            with mock.patch.object(worktree_include.os, "lstat", return_value=attributes(0x400)), \
+                    mock.patch.object(worktree_include.os.path, "islink", return_value=False):
+                self.assertTrue(worktree_include.is_junction("x"))
+            with mock.patch.object(worktree_include.os, "lstat", return_value=attributes(0x400)), \
+                    mock.patch.object(worktree_include.os.path, "islink", return_value=True):
+                self.assertFalse(worktree_include.is_junction("x"))  # that is a symbolic link: rmtree handles it
+            with mock.patch.object(worktree_include.os, "lstat", return_value=attributes(0x10)):
+                self.assertFalse(worktree_include.is_junction("x"))  # a plain folder
+        with mock.patch.object(sys, "platform", "linux"):
+            self.assertFalse(worktree_include.is_junction(self.root))
+
+    def test_a_root_that_is_itself_a_junction_is_not_walked_into(self) -> None:
+        inner = self.root / "inner"
+        inner.mkdir()
+        listed: list[str] = []
+        with mock.patch.object(sys, "platform", "win32"), \
+                mock.patch.object(worktree_include, "is_junction", side_effect=lambda path: str(path) == str(self.root)), \
+                mock.patch.object(worktree_include.os, "scandir", side_effect=lambda path: listed.append(str(path)) or iter(())):
+            worktree_include.release_links(self.root)
+        self.assertEqual(listed, [])
+
+    def test_release_links_removes_the_junction_and_does_not_enter_it(self) -> None:
+        (self.root / "src").mkdir()
+        (self.root / "src" / "mine.txt").write_text("a", encoding="utf-8")
+        shared = self.root / "node_modules"
+        shared.mkdir()
+        (shared / "original.txt").write_text("must survive", encoding="utf-8")
+        removed: list[str] = []
+        with mock.patch.object(sys, "platform", "win32"), \
+                mock.patch.object(worktree_include, "is_junction", side_effect=lambda p: Path(p) == shared), \
+                mock.patch.object(worktree_include.os, "rmdir", side_effect=lambda p: removed.append(str(p))):
+            worktree_include.release_links(self.root)
+        self.assertEqual(removed, [str(shared)])
+        self.assertTrue((shared / "original.txt").exists())  # it was not walked into
+
+    def test_remove_takes_a_junction_out_by_itself(self) -> None:
+        target = self.root / "node_modules"
+        target.mkdir()
+        with mock.patch.object(worktree_include, "is_junction", return_value=True), \
+                mock.patch.object(worktree_include.os, "rmdir") as rmdir, \
+                mock.patch.object(worktree_include.shutil, "rmtree") as rmtree:
+            worktree_include._remove(target)
+        rmdir.assert_called_once_with(target)
+        rmtree.assert_not_called()
+
+    def test_elsewhere_release_links_does_nothing(self) -> None:
+        with mock.patch.object(sys, "platform", "linux"), mock.patch.object(worktree_include.os, "scandir") as scan:
+            worktree_include.release_links(self.root)
+        scan.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

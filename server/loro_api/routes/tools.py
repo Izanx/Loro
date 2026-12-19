@@ -12,9 +12,9 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
 
-from .. import __version__, engine_manifests, i18n, self_restart
+from .. import __version__, app_update, engine_manifests, i18n, self_restart
 from ..context_options import clean_override, resolve
-from ..engine_setup import CATALOG, resolve_engine_bin
+from ..engine_setup import catalog_entry, resolve_engine_bin
 from ..mcp_config import TOOL_TITLES, clamp_timeout, describe_project, project_root, write_recipes
 from ..mcp_server import TOOLS as MCP_TOOLS
 from ..mcp_tools import ToolError, conversations_for_project, run_tool
@@ -165,6 +165,15 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
             raise HTTPException(status_code=409, detail="This installation cannot update itself: run the installer again.")
         if slots.busy() or queue_waiting():
             raise HTTPException(status_code=409, detail="A task is running; update when it finishes.")
+        if app_update.is_packaged():  # the packaged app: the zip of the release, swapped in place (`app_update`)
+            async with slots.maintenance:
+                try:
+                    program = await asyncio.to_thread(app_update.stage_and_swap, repository, tag, latest, cfg_mgr.data_dir / "updates")
+                except app_update.UpdateError as exc:
+                    return {"ok": False, "output": str(exc), "version": latest, "restarting": False}
+            logger.info("Loro %s put in place; starting it", latest)
+            asyncio.get_running_loop().call_later(1.5, lambda: app_update.relaunch_and_exit(program))
+            return {"ok": True, "output": "", "version": latest, "restarting": True}
         async with slots.maintenance:  # no agent turn may start while the code is being replaced
             ok, output = await asyncio.to_thread(run_server_update, url)
         if ok:
@@ -191,7 +200,7 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
         repository = update_repository()
         releases, error, error_kind = await asyncio.to_thread(read_releases, repository)
         for engine in engines:
-            info = i18n.localize(CATALOG.get(engine["id"], {}))
+            info = catalog_entry(engine["id"])  # the command of this computer's system
             if not engine["available"]:
                 install = info.get("install", {})
                 engine["help"] = [step(install.get("explain", ""), install.get("command", ""))]

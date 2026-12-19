@@ -21,11 +21,11 @@ class ProjectChangesTests(unittest.TestCase):
                 subprocess.run(["git", "-C", folder, "-c", "user.name=t", "-c", "user.email=t@t", *args],
                                check=True, capture_output=True)
             git("init", "-b", "work")
-            Path(folder, "a.txt").write_text("one\ntwo\n")
+            Path(folder, "a.txt").write_text("one\ntwo\n", encoding="utf-8")
             git("add", "a.txt")
             git("commit", "-m", "first")
-            Path(folder, "a.txt").write_text("one\nthree\nfour\n")
-            Path(folder, "new.txt").write_text("x\n")
+            Path(folder, "a.txt").write_text("one\nthree\nfour\n", encoding="utf-8")
+            Path(folder, "new.txt").write_text("x\n", encoding="utf-8")
             found = project_changes.compute(folder)
             self.assertEqual(found, {"branch": "work", "files": 2, "additions": 3, "deletions": 1})
 
@@ -35,11 +35,11 @@ class ProjectChangesTests(unittest.TestCase):
                 return subprocess.run(["git", "-C", folder, "-c", "user.name=t", "-c", "user.email=t@t", *args],
                                       check=True, capture_output=True, text=True).stdout
             git("init", "-b", "main")
-            Path(folder, "a.txt").write_text("one\ntwo\n")
+            Path(folder, "a.txt").write_text("one\ntwo\n", encoding="utf-8")
             git("add", "a.txt")
             git("commit", "-m", "first")
-            Path(folder, "a.txt").write_text("one\nthree\nfour\n")       # modified: +2 -1
-            Path(folder, "new.txt").write_text("x\ny\n")                  # untracked text: +2
+            Path(folder, "a.txt").write_text("one\nthree\nfour\n", encoding="utf-8")       # modified: +2 -1
+            Path(folder, "new.txt").write_text("x\ny\n", encoding="utf-8")                  # untracked text: +2
             Path(folder, "img.bin").write_bytes(b"\0\1\2")                # untracked binary: a file, no lines
             chip = project_changes.compute(folder)
             # The Repository panel: `git diff HEAD` lines plus the untracked files measured by diffstat.
@@ -64,12 +64,12 @@ if __name__ == "__main__":
                 subprocess.run(["git", "-C", folder, "-c", "user.name=t", "-c", "user.email=t@t", *args],
                                check=True, capture_output=True)
             git("init", "-b", "work")
-            Path(folder, "a.txt").write_text("one\n")
+            Path(folder, "a.txt").write_text("one\n", encoding="utf-8")
             git("add", "a.txt")
             git("commit", "-m", "first")
             project_changes.forget()
             self.assertEqual(project_changes.of(folder)["files"], 0)  # nothing changed yet
-            Path(folder, "b.txt").write_text("x\n")
+            Path(folder, "b.txt").write_text("x\n", encoding="utf-8")
             self.assertEqual(project_changes.of(folder)["files"], 0)  # still the cached figure
             project_changes.forget()  # a turn ended
             self.assertEqual(project_changes.of(folder)["files"], 1)

@@ -19,22 +19,22 @@ class ReadStoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "a.json"
             self.assertIsNone(read_store(path))
-            path.write_text(BROKEN)
+            path.write_text(BROKEN, encoding="utf-8")
             with self.assertRaises(StoreUnreadable):
                 read_store(path)
-            self.assertEqual((Path(tmp) / "a.json.unreadable").read_text(), BROKEN)  # a copy to recover from
+            self.assertEqual((Path(tmp) / "a.json.unreadable").read_text(encoding="utf-8"), BROKEN)  # a copy to recover from
 
 
 class DevicesTests(unittest.TestCase):
     def test_a_broken_devices_file_is_not_wiped_by_the_next_save(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "devices.json"
-            path.write_text(BROKEN)
+            path.write_text(BROKEN, encoding="utf-8")
             store = DeviceStore(path)
             self.assertIsNone(store.authenticate_token("x" * 40))  # nobody gets in
             with self.assertRaises(StoreUnreadable):
                 store.create_session("master", "master")
-            self.assertEqual(path.read_text(), BROKEN)
+            self.assertEqual(path.read_text(encoding="utf-8"), BROKEN)
 
     def test_a_healthy_file_still_works(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -48,10 +48,10 @@ class SecretsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             project_secrets.configure(Path(tmp))
             path = Path(tmp) / "project_secrets.json"
-            path.write_text("{not json")
+            path.write_text("{not json", encoding="utf-8")
             with self.assertRaises(ValueError):
                 project_secrets.set_secret(tmp, "API_KEY", "abc123456")
-            self.assertEqual(path.read_text(), "{not json")
+            self.assertEqual(path.read_text(encoding="utf-8"), "{not json")
             self.assertEqual(project_secrets.names(), {})  # reading stays lenient
 
 
@@ -62,11 +62,11 @@ class NotesTests(unittest.TestCase):
             notes = ConversationNotes(path)
             notes.set_notes("c1", "primera", None)
             notes.set_notes("c2", "segunda", None)
-            good = path.read_text()
-            path.write_text(good[:-5])  # truncated
+            good = path.read_text(encoding="utf-8")
+            path.write_text(good[:-5], encoding="utf-8")  # truncated
             with self.assertRaises(StoreUnreadable):
                 notes.set_notes("c1", "cambiada", None)
-            self.assertEqual(path.read_text(), good[:-5])
+            self.assertEqual(path.read_text(encoding="utf-8"), good[:-5])
             self.assertEqual(notes.get("c1")["notes"], "")  # reading does not fail the screen
 
 

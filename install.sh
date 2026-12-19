@@ -120,6 +120,11 @@ step() {
   else
     fail "$label"
     tail -n 15 "$LOG" >&2
+    if grep -qiE "could not resolve|name or service not known|connection (refused|reset|timed out)|temporary failure|network is unreachable|ssl|certificate|max retries|proxy" "$LOG" 2>/dev/null; then
+      say "    $(t "It looks like a network problem. Check your connection (and proxy or VPN) and run the installer again." "Parece un problema de red. Comprueba tu conexión (y el proxy o la VPN) y vuelve a ejecutar el instalador.")" >&2
+    elif grep -qiE "permission denied|read-only file system|no space left" "$LOG" 2>/dev/null; then
+      say "    $(t "It could not write to disk (permissions or no space left). Free some space or use --home with a folder of yours." "No ha podido escribir en el disco (permisos o sin espacio). Libera espacio o usa --home con una carpeta tuya.")" >&2
+    fi
     trap - EXIT INT TERM  # keep the log: the message below names it
     die "$(t "The installation stopped. Full output: $LOG" "La instalación se ha detenido. Salida completa: $LOG")"
   fi
@@ -175,6 +180,16 @@ uninstall() {
     data_dir=$("$VENV/bin/python" -c 'from loro_api.config import get_default_data_dir; print(get_default_data_dir())' 2>/dev/null || true)
     "$VENV/bin/loro" --uninstall-autostart >/dev/null 2>&1 && ok "$(t "Start at login removed" "Arranque al iniciar sesión quitado")" || true
   fi
+  # The server keeps running after its program is deleted: stop it (its process number is in the data folder's lock file).
+  pid=""
+  if [ -n "$data_dir" ] && [ -f "$data_dir/.loro.lock" ]; then pid=$(tr -dc '0-9' < "$data_dir/.loro.lock" 2>/dev/null || true); fi
+  # Only this installation's own server: a process number the system gave to something else since must stay alone.
+  if [ -n "$pid" ] && ps -p "$pid" -o args= 2>/dev/null | grep -qF "$VENV/"; then
+    kill "$pid" 2>/dev/null || true
+    i=0; while [ "$i" -lt 20 ] && kill -0 "$pid" 2>/dev/null; do sleep 0.5; i=$((i + 1)); done
+    if kill -0 "$pid" 2>/dev/null; then warn "$(t "Loro is still running; quit it from its icon." "Loro sigue abierto; ciérralo desde su icono.")"
+    else ok "$(t "Loro stopped" "Loro parado")"; fi
+  fi
   if [ -L "$BIN_DIR/loro" ] || [ -f "$BIN_DIR/loro" ]; then rm -f "$BIN_DIR/loro"; ok "$(t "Command removed" "Comando quitado"): $BIN_DIR/loro"; fi
   case "$VENV" in
     */venv) if [ -d "$VENV" ]; then rm -rf "$VENV"; ok "$(t "Program removed" "Programa quitado"): $VENV"; fi ;;
@@ -228,8 +243,13 @@ find_python() {
   return 1
 }
 
+REQUESTED_PYTHON=$PYTHON_BIN
 if ! PYTHON_BIN=$(find_python); then
   fail "$(t "Python 3.11 or newer was not found." "No se ha encontrado Python 3.11 o más reciente.")"
+  OLD_PY=$(command -v "${REQUESTED_PYTHON:-python3}" 2>/dev/null || true)
+  if [ -n "$OLD_PY" ]; then
+    say "    $(t "Found only" "Solo hay") Python $("$OLD_PY" -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null || echo "?")  ${DIM}$OLD_PY${RESET}"
+  fi
   if [ "$OS" = Darwin ]; then
     say "    $(t "Install it with Homebrew:" "Instálalo con Homebrew:")  brew install python@3.12"
     say "    $(t "or download it from" "o descárgalo de") https://www.python.org/downloads/"
@@ -258,7 +278,11 @@ fi
 
 # ---------------------------------------------------------------- install
 
-mkdir -p "$LORO_HOME" "$BIN_DIR"
+if ! mkdir -p "$LORO_HOME" "$BIN_DIR" 2>>"$LOG"; then
+  fail "$(t "Could not create $LORO_HOME or $BIN_DIR." "No se ha podido crear $LORO_HOME ni $BIN_DIR.")"
+  say "    $(t "You may not have permission there. Use a folder of yours:" "Puede que no tengas permiso. Usa una carpeta tuya:")  sh install.sh --home \$HOME/loro"
+  exit 1
+fi
 # A venv that is old, or that was left without pip by an earlier failed run, is made again.
 if [ -x "$VENV/bin/python" ] && { ! python_is_ok "$VENV/bin/python" || ! "$VENV/bin/python" -m pip --version >/dev/null 2>&1; }; then rm -rf "$VENV"; fi
 if [ ! -x "$VENV/bin/python" ]; then

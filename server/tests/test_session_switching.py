@@ -19,13 +19,13 @@ class SessionTests(unittest.TestCase):
             self.addCleanup(folder.cleanup)
         data, self.home, self.project = (Path(f.name).resolve() for f in folders)
         # No real conversations or CLIs of this computer: a fake home and fake engine binaries.
-        patcher = mock.patch.dict("os.environ", {"HOME": str(self.home), "CLAUDE_CONFIG_DIR": str(self.home / ".claude")})
+        patcher = mock.patch.dict("os.environ", {"HOME": str(self.home), "USERPROFILE": str(self.home), "CLAUDE_CONFIG_DIR": str(self.home / ".claude")})
         patcher.start()
         self.addCleanup(patcher.stop)
         self.cfg = ConfigManager(data)
         for engine in ("claude", "codex", "opencode", "agy"):
             fake = self.home / f"fake-{engine}"
-            fake.write_text("#!/bin/sh\nexit 0\n")
+            fake.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
             fake.chmod(0o755)
             self.cfg.config.engine(engine).bin = str(fake)
         self.app = create_app(cfg_mgr=self.cfg)
@@ -76,11 +76,11 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(self.post(mode="accept-edits")[0], 400)
 
     def test_new_conversation_resets_the_counters(self) -> None:
-        state = json.loads(self.cfg.state_file.read_text()) if self.cfg.state_file.is_file() else {}
+        state = json.loads(self.cfg.state_file.read_text(encoding="utf-8")) if self.cfg.state_file.is_file() else {}
         self.post(workdir=str(self.project))
-        state = json.loads(self.cfg.state_file.read_text())
+        state = json.loads(self.cfg.state_file.read_text(encoding="utf-8"))
         state.update(conversation_id="abc", turns=9, total_tokens=500)
-        self.cfg.state_file.write_text(json.dumps(state))
+        self.cfg.state_file.write_text(json.dumps(state), encoding="utf-8")
         _, session = self.post(new_session=True)
         self.assertEqual((session["conversation_id"], session["turns"], session["total_tokens"]), (None, 0, 0))
 
