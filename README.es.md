@@ -20,11 +20,13 @@ mientras corren en tu propio ordenador, con tus proyectos y tus cuentas.
 ![Web](https://img.shields.io/badge/web-PWA-5a67d8)
 ![Servidor](https://img.shields.io/badge/servidor-Python%20%2F%20FastAPI-009688)
 
+**🦜 [El futuro de Loro — Equipos de IA que evolucionan contigo →](../../discussions/8#espanol)**
+
 <img src="docs/screenshots/01-hero.png" width="900" alt="La misma conversación en el escritorio y en el móvil" />
 
 > **Versión 0.8, pre-lanzamiento.** Loro se usa a diario en macOS y ha pasado una revisión a fondo, pero todavía no es la 1.0: puedes encontrar pequeños fallos de maquetación y detalles sin pulir en la interfaz y en algunos comportamientos, sobre todo en Windows y Linux (los instaladores y las pruebas se ejecutan en máquinas reales de Windows, macOS y Linux en la integración continua, pero el uso diario ha sido en macOS) y en algunos tamaños de pantalla. Si encuentras uno, [abre una incidencia](../../issues).
 
-[Inicio rápido](#inicio-rápido) · [Funciones](#qué-puedes-hacer) · [Requisitos](#requisitos) · [La app Android](#la-app-android) · [Seguridad](#tu-máquina-tus-reglas) · [Comunidad](#comunidad)
+[Inicio rápido](#inicio-rápido) · [Funciones](#qué-puedes-hacer) · [Requisitos](#requisitos) · [La app Android](#la-app-android) · [Seguridad](#tu-máquina-tus-reglas) · [Comunidad](#comunidad) · [El futuro](../../discussions/8#espanol)
 
 </div>
 

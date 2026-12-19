@@ -20,11 +20,13 @@ while they run on your own computer, with your projects and your accounts.
 ![Web](https://img.shields.io/badge/web-PWA-5a67d8)
 ![Server](https://img.shields.io/badge/server-Python%20%2F%20FastAPI-009688)
 
+**🦜 [The Future of Loro — AI teams that evolve with you →](../../discussions/8)**
+
 <img src="docs/screenshots/01-hero.png" width="900" alt="The same conversation on desktop and phone" />
 
 > **Version 0.8, pre-release.** Loro is used every day on macOS and has been through a full review, but it is not 1.0 yet: you may still find small layout glitches and rough edges in the interface and in some behaviours, most of all on Windows and Linux (the installers and the tests run on real Windows, macOS and Linux machines in CI, but day-to-day use has been on macOS) and on some screen sizes. If you find one, please [open an issue](../../issues).
 
-[Quick start](#quick-start) · [Features](#what-you-can-do) · [Requirements](#requirements) · [Get the app](#get-the-android-app) · [Security](#your-machine-your-rules) · [Community](#community)
+[Quick start](#quick-start) · [Features](#what-you-can-do) · [Requirements](#requirements) · [Get the app](#get-the-android-app) · [Security](#your-machine-your-rules) · [Community](#community) · [The future](../../discussions/8)
 
 </div>
 
