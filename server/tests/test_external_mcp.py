@@ -160,6 +160,17 @@ class GrantTests(unittest.TestCase):
         self.assertFalse(any("ext_files" in a for a in args))  # a remote with headers cannot go on a command line
         self.assertEqual(McpGrants.external_environment(grant), {"WEATHER_KEY": "sk-secret-123"})
 
+    def test_the_servers_are_not_preapproved_when_the_owner_asked_to_be_asked_first(self) -> None:
+        """SEC84-02: «ask me first» also covers the tools of the owner's other servers (they may write or send)."""
+        grant = self.open()
+        self.assertTrue(any("default_tools_approval_mode" in a for a in McpGrants.codex_arguments(grant)))
+        grant.ask_first = True
+        self.assertFalse(any("default_tools_approval_mode" in a for a in McpGrants.codex_arguments(grant)))
+
+    def test_a_turn_with_read_tools_only_loads_none_of_them(self) -> None:
+        grant = self.open(with_external=False)
+        self.assertEqual(grant.external, [])
+
     def test_a_turn_that_only_reads_gets_none(self) -> None:
         grant = self.open(read_only=True)
         self.assertEqual(grant.external, [])

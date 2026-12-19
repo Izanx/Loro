@@ -76,7 +76,7 @@ class OpenedFoldersOnlyTests(unittest.TestCase):
 
     def test_opening_credentials_or_the_disk_root_as_a_project_is_refused(self) -> None:
         self.assertEqual(self.code("POST", "/session", {"workdir": str(self.home / ".ssh")}), 403)
-        self.assertEqual(self.code("POST", "/session", {"workdir": "/"}), 403)
+        self.assertEqual(self.code("POST", "/session", {"workdir": self.home.anchor}), 403)
         self.assertEqual(self.code("POST", "/session", {"workdir": str(self.elsewhere)}), 200)
 
 

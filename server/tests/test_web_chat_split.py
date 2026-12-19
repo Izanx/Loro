@@ -20,7 +20,7 @@ def run(expression: str):
         + SCRIPT
         + f"\nconst core = window.LoroChatSplit.core;\nconsole.log(JSON.stringify({expression}));"
     )
-    return json.loads(subprocess.run([NODE, "-e", code], capture_output=True, text=True, check=True).stdout)
+    return json.loads(subprocess.run([NODE, "-"], input=code, capture_output=True, text=True, encoding="utf-8", check=True).stdout)
 
 
 @unittest.skipUnless(shutil.which("node") or __import__("os").path.exists(NODE), "node is not installed")

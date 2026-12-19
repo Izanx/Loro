@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 from asgi_client import request
+from fakes import python_program
 
 from loro_api.config import ConfigManager
 from loro_api.server import create_app
@@ -24,9 +25,7 @@ class SessionTests(unittest.TestCase):
         self.addCleanup(patcher.stop)
         self.cfg = ConfigManager(data)
         for engine in ("claude", "codex", "opencode", "agy"):
-            fake = self.home / f"fake-{engine}"
-            fake.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
-            fake.chmod(0o755)
+            fake = python_program(self.home, f"fake-{engine}", "pass\n")  # (a `.cmd` on Windows: `#!` lines do nothing there)
             self.cfg.config.engine(engine).bin = str(fake)
         self.app = create_app(cfg_mgr=self.cfg)
 

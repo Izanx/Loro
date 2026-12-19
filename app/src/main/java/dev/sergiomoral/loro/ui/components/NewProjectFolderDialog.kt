@@ -8,6 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -21,8 +22,8 @@ fun NewProjectFolderDialog(
     onDismiss: () -> Unit,
     onCreate: (name: String, git: Boolean, failed: (String) -> Unit) -> Unit,
 ) {
-    var name by remember { mutableStateOf("") }
-    var git by remember { mutableStateOf(true) }
+    var name by rememberSaveable { mutableStateOf("") }
+    var git by rememberSaveable { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     LoroAlertDialog(
@@ -34,7 +35,7 @@ fun NewProjectFolderDialog(
                     placeholder = { Text("Name") })
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Text("Start Git in it")
-                    LoroSwitch(git, { git = it })
+                    LoroSwitch(git, { git = it }, label = "Start Git in it")
                 }
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
             }

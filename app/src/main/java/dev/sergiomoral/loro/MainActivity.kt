@@ -2,7 +2,7 @@ package dev.sergiomoral.loro
 
 import dev.sergiomoral.loro.ui.addSharedContent
 import dev.sergiomoral.loro.ui.onSystemSpeechResult
-import dev.sergiomoral.loro.ui.selectConversation
+import dev.sergiomoral.loro.ui.selectConversationWhenReady
 import dev.sergiomoral.loro.ui.startLiveWhenReady
 import dev.sergiomoral.loro.ui.i18n.tr
 import android.Manifest
@@ -161,7 +161,7 @@ class MainActivity : ComponentActivity() {
         intent.removeExtra(NotificationHelper.EXTRA_OPEN_CONVERSATION)
         // ADR-17: the activity is exported (the share), so any app can send this extra: only the ids Loro itself writes pass.
         if (!Regex("[A-Za-z0-9._-]{1,128}").matches(conversationId)) return
-        viewModel.selectConversation(conversationId)
+        viewModel.selectConversationWhenReady(conversationId)
     }
 
     private fun handleIncomingShare(intent: Intent?) {

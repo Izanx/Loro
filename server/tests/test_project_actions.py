@@ -7,6 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from posix_only import posix_only
+
 from loro_api.mcp_config import write_recipes
 from loro_api.project_actions import (
     detect_project_actions,
@@ -99,6 +101,7 @@ class ProjectActionsTests(unittest.TestCase):
                 "deploy": {"command": "./d.sh", "confirm": True}, "Semillas": "./seed.sh", "lint": "ruff check .",
             })
 
+    @posix_only(".venv/bin/python (it is .venv\\Scripts\\python.exe)")
     def test_detection_has_no_personal_paths_and_matches_whole_words(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

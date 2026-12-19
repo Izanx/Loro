@@ -15,7 +15,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest import mock
 
-from fakes import ScriptedRegistry
+from fakes import ScriptedRegistry, python_program
 from starlette.requests import Request
 
 from loro_api import server
@@ -92,7 +92,7 @@ class AsksPermission:
                 ctx.runtime["running"] = False
 
     async def executor(self, ctx: Any, folder: Path) -> Any:
-        proc = await asyncio.create_subprocess_exec("sleep", "60", start_new_session=True)
+        proc = await asyncio.create_subprocess_exec(sys.executable, "-c", "import time; time.sleep(60)", start_new_session=True)
         answered = asyncio.Event()
         ctx.runtime.update(active_proc=proc, active_stdin=Stdin(), pending_permission_id="perm-1",
                            permission_answered=answered.set)
@@ -246,9 +246,7 @@ class AgySilenceTests(unittest.IsolatedAsyncioTestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         folder = Path(tmp.name)
-        script = folder / "agy"
-        script.write_text(f"#!{sys.executable}\n{FAKE_AGY}", encoding="utf-8")
-        script.chmod(0o755)
+        script = python_program(folder, "agy", FAKE_AGY)
         cfg = ConfigManager(data_dir=folder / "data").config
         cfg.default_workdir = str(folder)
         settings = cfg.engine("agy")

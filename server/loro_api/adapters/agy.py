@@ -18,7 +18,7 @@ from typing import Any
 
 from .. import i18n, project_secrets, subagents
 from ..config import ServerConfig
-from ..engine_processes import option_value
+from ..engine_processes import cmd_script_unsafe, option_value
 from ..engines import (
     agy_env,
     agy_question_items,
@@ -33,6 +33,7 @@ from ..engines import (
     subprocess_kwargs,
     terminate_process_tree,
 )
+from ..quota_errors import classify_error
 from .base import AgentCapabilities, AgentRunContext
 
 AGY_PRINT_TIMEOUT_SECONDS = 7 * 24 * 3600
@@ -603,6 +604,9 @@ class AgyAdapter:
         cfg = ctx.cfg
         runtime = ctx.runtime
         async with ctx.exec_lock:
+            if runtime.get("cancel_requested"):  # SRV84-01: Stop came in while the turn was still being prepared
+                yield {"type": "cancelled", "message": i18n.t("Run cancelled")}
+                return
             runtime["cancel_requested"] = False
             async with ctx.state_lock:
                 state = ctx.load_state()
@@ -671,6 +675,10 @@ class AgyAdapter:
                 cmd.append("--sandbox")
             if conv_id and option_value(conv_id):
                 cmd.extend(["--conversation", conv_id])
+
+            if cmd_script_unsafe(cmd):  # `agy.cmd` would run what the text says (MP84-05)
+                yield {"type": "error", "message": i18n.t("This Antigravity is a .cmd launcher, which cannot receive the message safely. Install the agy.exe version.")}
+                return
 
             # stderr goes to a file, not a pipe nobody reads until the end: a chatty agy would fill the pipe and stall.
             stderr_file = tempfile.TemporaryFile()  # noqa: SIM115 -- closed in the `finally` below
@@ -936,8 +944,10 @@ class AgyAdapter:
                         result_cid = res.get("conversation_id") or result_cid
                         final_usage = res.get("usage") or {}
                         resp_text = (res.get("response") or accumulated_text).strip()
-                        if res.get("status") == "ERROR" and not resp_text:
-                            yield {"type": "error", "message": res.get("error") or "Error en agy"}
+                        failure = str(res.get("error") or "")
+                        # A limit or an expired login ends the turn even after some words: the card says what to do.
+                        if res.get("status") == "ERROR" and (not resp_text or classify_error(failure) in {"quota", "auth"}):
+                            yield {"type": "error", "message": failure or "Error en agy"}
                         else:
                             async with ctx.state_lock:
                                 st = ctx.load_state()

@@ -71,7 +71,7 @@ class PlanWriter(Writer):
 
 class BusyProjectTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
-        folder = tempfile.TemporaryDirectory()
+        folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name).resolve()
         self.project = self.root / "repo"
@@ -288,7 +288,7 @@ class BusyProjectTests(unittest.IsolatedAsyncioTestCase):
 
 class SendNowRuleTests(unittest.IsolatedAsyncioTestCase):
     async def test_an_orchestration_is_only_stopped_when_confirmed(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             cancelled: list[str] = []
 
             async def cancel(item: dict[str, Any]) -> bool:

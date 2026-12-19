@@ -87,7 +87,7 @@ class DeviceStore:
         atomic_write_text(self.path, json.dumps(doc, indent=2, ensure_ascii=False), mode=0o600)
 
     def create_pairing_code(self, *, scope: str = "full", name_hint: str = "") -> dict[str, Any]:
-        clean_scope = scope if scope in VALID_SCOPES else "full"
+        clean_scope = scope if scope in VALID_SCOPES else "readonly"  # an unknown scope must never widen access
         code = secrets.token_hex(4).upper()
         expires_at = time.monotonic() + PAIRING_TTL_SECONDS
         with self._lock:

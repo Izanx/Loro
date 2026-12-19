@@ -83,8 +83,17 @@
       sidebar.inert = !open || document.querySelector('.chat-main').inert;
       document.getElementById('sb-backdrop').classList.toggle('hidden', !open);
       document.getElementById('sidebar-toggle').setAttribute('aria-expanded', String(open));
+      if (open) [...sidebar.querySelectorAll('button, a[href], input')].find((el) => !el.disabled && el.offsetParent !== null)?.focus();  // WEB84-08: the focus goes into the menu (the first visible control)
       setUiPreference('sidebar_open', open);
     }
+
+    // WEB84-08: on the phone the open menu closes with Escape.
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !sidebarDocked.matches && document.getElementById('sidebar').classList.contains('open') && !document.querySelector('dialog[open]')) {
+        toggleSidebar(false);
+        document.getElementById('sidebar-toggle')?.focus();
+      }
+    });
 
     // A search hit may belong to another engine: switch to it first, then open the conversation.
     async function openSearchResult(cid, engine) {
@@ -907,6 +916,7 @@
       return [
         ...compactMenuItem(),
         { icon: 'swap_horiz', label: LoroI18n.t('Continue with another agent'), run: () => LoroRelay.open() },
+        { icon: 'notifications', label: LoroI18n.t('Recent notices'), run: () => LoroToast.openHistory() },
         { icon: 'tune', label: LoroI18n.t('What is sent to the agent'), run: () => LoroContext.edit() },
         { icon: 'tune', label: LoroI18n.t('What is sent by default'), run: () => LoroContext.edit({ general: true }) },
         { icon: 'download', label: LoroI18n.t('Export conversation (.md)'), run: () => exportChatMarkdown(), divider: true },

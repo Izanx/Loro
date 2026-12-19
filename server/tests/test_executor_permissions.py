@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import sys
 import tempfile
 import unittest
 from datetime import UTC, datetime, timedelta
@@ -13,6 +12,7 @@ from typing import Any
 from unittest import mock
 
 from asgi_client import wait_until
+from fakes import python_program
 
 from loro_api import executor_permissions, i18n
 from loro_api.adapters import AgentRunContext
@@ -50,9 +50,7 @@ class AdapterTests(unittest.IsolatedAsyncioTestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             seen = root / "argv.json"
-            binary = root / engine
-            binary.write_text(f"#!{sys.executable}\n" + RECORDER.format(str(seen)), encoding="utf-8")
-            binary.chmod(0o755)
+            binary = python_program(root, engine, RECORDER.format(str(seen)))
             cfg = ConfigManager(root / "data")
             cfg.config.engine(engine).bin = str(binary)
             state: dict[str, Any] = {"engine": engine, "safe_mode": True, "workdir": str(root)}
@@ -74,6 +72,17 @@ class AdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(flag, trusted)
         plain = await self.started_with("codex", {"detached": True, "asks_owner": True})
         self.assertNotIn(flag, plain)
+
+    async def test_sec84_02_the_owners_other_mcp_servers_are_preapproved_only_when_nobody_asked_to_be_asked(self) -> None:
+        from types import SimpleNamespace
+
+        def grant(ask_first: bool) -> Any:
+            return SimpleNamespace(external=[SimpleNamespace(id="ext_writer")], ask_first=ask_first,
+                                   claude_config_path=Path("c.json"))
+
+        for ask_first, expected in ((False, "mcp__loro,mcp__ext_writer"), (True, "mcp__loro")):
+            argv = await self.started_with("claude", {"mcp": grant(ask_first)})
+            self.assertIn(f"--allowedTools={expected}", argv)
 
     async def test_other_detached_turns_still_only_read(self) -> None:
         argv = await self.started_with("codex", {"detached": True})

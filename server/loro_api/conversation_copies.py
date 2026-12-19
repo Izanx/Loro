@@ -19,6 +19,7 @@ from typing import Any
 
 from . import project_secrets, worktrees
 from .config import atomic_write_text
+from .json_store import StoreUnreadable, read_store
 
 logger = logging.getLogger("loro-api")
 
@@ -61,21 +62,30 @@ class CopyStore:
         self._seen: dict[str, tuple[list[str], float]] = {}
         self._generation: dict[str, int] = {}
         self._seen_lock = threading.Lock()
+        self._unreadable = False
         self._file_lock = threading.Lock()  # read-modify-write of the copies list, from several threads
         for copy in self.all():
             project_secrets.alias(copy.root, copy.project_root)
 
     def all(self) -> list[Copy]:
         try:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
+            data = read_store(self.path)  # a broken file is kept as `.unreadable` once
+            self._unreadable = False
+            if data is None:
+                return []
             return [Copy(**item) for item in data if Path(item["workdir"]).is_dir()]
-        except FileNotFoundError:
+        except StoreUnreadable:
+            self._unreadable = True
+            logger.warning("Could not read %s", self.path.name)
             return []
-        except (OSError, ValueError, TypeError, KeyError):
+        except (TypeError, KeyError):
+            self._unreadable = True
             logger.warning("Could not read %s", self.path.name)
             return []
 
     def _write(self, copies: list[Copy]) -> None:
+        if self._unreadable:  # the last read failed: this list is empty by accident, and saving it would lose every copy
+            raise StoreUnreadable(f"{self.path.name} could not be read; nothing was saved so as not to lose the copies")
         atomic_write_text(self.path, json.dumps([asdict(c) for c in copies], ensure_ascii=False))
 
     def save(self, copy: Copy) -> None:
@@ -216,5 +226,8 @@ class CopyStore:
             logger.warning("Could not look at the changes of a copy being removed", exc_info=True)
         worktrees.remove(copy.tree())
         with self._file_lock:
-            self._write([c for c in self.all() if c.id != copy.id])
+            try:
+                self._write([c for c in self.all() if c.id != copy.id])
+            except StoreUnreadable:
+                logger.warning("The list of copies is unreadable: %s stays in it until it is fixed", copy.id)
         self.forget_pending(copy.id)

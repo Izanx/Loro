@@ -15,6 +15,7 @@ review a conversation's changes with Git; their current branch and files are nev
 
 from __future__ import annotations
 
+import logging
 import os
 import posixpath
 import re
@@ -26,6 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import i18n, worktree_include
+from .git_safe import local_overrides
 
 GIT_TIMEOUT = 60
 # Making a copy must never run the repository's own scripts (hooks, file system monitor).
@@ -44,7 +46,7 @@ class WorktreeError(RuntimeError):
 def _git(cwd: Path, *args: str, stdin: bytes | None = None, check: bool = True,
          index: str | None = None) -> subprocess.CompletedProcess[bytes]:
     env = {**os.environ, "GIT_INDEX_FILE": index} if index else None
-    result = subprocess.run(["git", "-C", str(cwd), *_SAFE, *_DIFF_SHAPE, *args], input=stdin, capture_output=True,
+    result = subprocess.run(["git", "-C", str(cwd), *_SAFE, *local_overrides(cwd), *_DIFF_SHAPE, *args], input=stdin, capture_output=True,
                             timeout=GIT_TIMEOUT, env=env)
     if check and result.returncode != 0:
         raise WorktreeError(result.stderr.decode(errors="replace").strip() or i18n.t("git {} failed", ' '.join(args)))
@@ -311,10 +313,11 @@ def _patch_sections(patch: bytes) -> list[tuple[str, bytes]]:
     return [(path, section) for path, section in _sections(patch) if path is not None]
 
 
-def _blob(cwd: Path, blob_id: str) -> bytes | None:
+def _blob(cwd: Path, blob_id: str, path: str) -> bytes | None:
     if not blob_id or not blob_id.strip("0"):
         return None
-    shown = _git(cwd, "cat-file", "blob", blob_id, check=False)
+    # `--filters` gives the file as the folder has it (CRLF with core.autocrlf), so the three versions line up (FAB84-17).
+    shown = _git(cwd, "cat-file", "--filters", f"--path={path}", blob_id, check=False)
     return shown.stdout if shown.returncode == 0 else None
 
 
@@ -327,7 +330,7 @@ def _conflict(project_root: Path, path: str, section: bytes) -> Conflict:
     target = project_root / path
     current = (os.readlink(target).encode() if target.is_symlink()
                else target.read_bytes() if target.is_file() else None)
-    return Conflict(path, _blob(project_root, old), _blob(project_root, new), current)
+    return Conflict(path, _blob(project_root, old, path), _blob(project_root, new, path), current)
 
 
 def _merge_three_way(
@@ -516,7 +519,7 @@ def _merge_patch(
 ) -> MergeResult:
     if patch.strip() and not files:  # a patch whose files cannot be read must never count as applied
         return MergeResult(False, i18n.t("the changes could not be read"), files, patch)
-    outside = files_outside_scope(files, scope)
+    outside = files_outside_scope(files, rooted(tree, scope))
     dirty = uncommitted_paths(tree.project_root) if outside else set()
     kept_files = [f for f in outside if f in dirty or _under(f, busy)]
     to_apply, held = split_patch(patch, kept_files)
@@ -600,7 +603,24 @@ def remove(tree: Worktree) -> None:
         _git(tree.project_root, "branch", "-D", tree.branch, check=False)
 
 
-def discard_orphans(base_dir: Path, keep: Iterable[str | Path] = ()) -> int:
+def _rescue_patch(folder: Path, dest_dir: Path) -> bool:
+    """SRV84-02: save what a copy changed without committing before it is thrown away, as `<name>.patch` in `dest_dir`.
+
+    The branch of a copy keeps its commits, but the work still in the folder was lost with a restart or an update."""
+    try:
+        _git(folder, "add", "-A", check=False)
+        patch = _git(folder, "diff", "--cached", "--binary", "--no-renames", "--no-ext-diff", "--no-textconv", "HEAD", "--", ".",
+                     *_NOISE_PATHSPECS, check=False).stdout
+        if not patch.strip():
+            return False
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        (dest_dir / f"{folder.name}.patch").write_bytes(patch)
+        return True
+    except (OSError, subprocess.SubprocessError, WorktreeError):
+        return False
+
+
+def discard_orphans(base_dir: Path, keep: Iterable[str | Path] = (), rescue_dir: Path | None = None) -> int:
     """Remove the copies in `base_dir` nobody can come back for (a restart ends the runs that used them).
 
     A copy in `keep` (the ones of versions still waiting for the owner to choose) stays untouched. The others
@@ -620,7 +640,10 @@ def discard_orphans(base_dir: Path, keep: Iterable[str | Path] = ()) -> int:
             continue
         project_root, branch = _owner_of(folder) if folder.is_dir() else (None, "")
         if folder.is_dir():
-            worktree_include.release_links(folder)
+            worktree_include.release_links(folder)  # first: the patch must not follow a link into the owner's folders
+            if rescue_dir is not None and project_root is not None and _rescue_patch(folder, rescue_dir):
+                logging.getLogger("loro-api").warning(
+                    "A restart left work without committing in %s: saved as %s", folder.name, rescue_dir / f"{folder.name}.patch")
         if project_root is not None:
             _git(project_root, "worktree", "remove", "--force", str(folder), check=False)
         if folder.is_dir() and not folder.is_symlink():
@@ -652,7 +675,7 @@ def scopes_overlap(a: list[str], b: list[str]) -> bool:
     """Two delegations may run in parallel only with declared, disjoint scopes."""
     if not a or not b:
         return True  # an undeclared scope may touch anything
-    norm = [[str(Path(p)).strip("/") for p in group] for group in (a, b)]
+    norm = [[posixpath.normpath(p.strip()).strip("/") for p in group] for group in (a, b)]  # always «/»: Windows turns Path into «\»
     return any(x == y or x.startswith(y + "/") or y.startswith(x + "/") or x in {"", "."} or y in {"", "."}
                for x in norm[0] for y in norm[1])
 
@@ -682,6 +705,21 @@ _NOISE_PATHSPECS = (
 def _is_noise(path: str) -> bool:
     parts = path.split("/")
     return any(part in _NOISE_PARTS for part in parts) or path.endswith(".pyc")
+
+
+def rooted(tree: Worktree, paths: Sequence[str]) -> list[str]:
+    """Paths relative to the project's folder, as paths relative to the repository root (FAB84-04).
+
+    A project opened on a subfolder of its repository (`repo/server`) declares scopes like `src`, while the
+    patch names `server/src/k.py`: without this every change of an executor would count as outside its scope.
+    """
+    try:
+        prefix = Path(tree.workdir).relative_to(tree.root).as_posix()
+    except (ValueError, TypeError, AttributeError):  # not a real copy (a test double): nothing to add
+        prefix = ""
+    if prefix in ("", "."):
+        return [p for p in paths]
+    return [posixpath.normpath(posixpath.join(prefix, p.strip())) if p.strip() else p for p in paths]
 
 
 def files_outside_scope(files: Sequence[str], scope: Sequence[str]) -> list[str]:

@@ -54,6 +54,15 @@ def protect_data_dir(data_dir: Path) -> None:
         allow(data_dir / name)
 
 
+def is_home_or_above(folder: Path) -> bool:
+    """True for the personal folder, anything above it, and the root of any drive (FAB84-16: `D:\\` is not above `C:\\Users`)."""
+    try:
+        resolved = folder.resolve()
+        return Path.home().resolve().is_relative_to(resolved) or resolved.parent == resolved
+    except OSError:
+        return False
+
+
 def is_within(child: Path, root: Path) -> bool:
     """True when `child` is `root` or lives below it (a real path test, not a string prefix)."""
     try:

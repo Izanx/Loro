@@ -810,6 +810,10 @@ async def run_orchestration(
                 principal_prompt = reason
                 executor_blocked = True
                 continue
+        if cancel_event is not None and cancel_event.is_set():  # FAB84-03: the owner pressed Stop while the principal prepared
+            yield {"type": "cancelled", "message": i18n.t("Run cancelled"), "agent_role": "principal", "orchestration_id": oid}
+            await save(store.add_message, oid, "error", "(Cancelled)", {"role": "principal"})
+            return
         round_no += 1
         delegation_id = request.planned_id or uuid.uuid4().hex[:16]
         if visible.strip():

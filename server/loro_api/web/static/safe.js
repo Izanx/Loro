@@ -21,7 +21,27 @@ window.LoroSafe = (() => {
     const claimed = shown.split('/')[0].toLowerCase();
     return real === claimed || real.endsWith(`.${claimed}`) ? '' : ` (${real})`;
   };
-  return { esc, jsArg, safeHttpUrl, misleadingLinkNote };
+  /** Copies text and says whether it worked. `navigator.clipboard` only exists on https and localhost: on a plain-http
+   *  address of the local network the old `execCommand('copy')` is the way (WEB84-03). Never claims success it did not get. */
+  const copy = async (text) => {
+    const value = String(text ?? '');
+    try {
+      if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(value); return true; }
+    } catch (_) { /* fall back below */ }
+    const area = document.createElement('textarea');
+    area.value = value;
+    area.setAttribute('readonly', '');
+    area.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
+    document.body.appendChild(area);
+    const focused = document.activeElement;
+    area.select();
+    let done = false;
+    try { done = document.execCommand('copy'); } catch (_) { done = false; }
+    area.remove();
+    if (focused && focused.focus) focused.focus();
+    return done;
+  };
+  return { esc, jsArg, safeHttpUrl, misleadingLinkNote, copy };
 })();
 
 /** Numbered help with copyable commands, as sent by the server (setup_help.py). */
@@ -33,5 +53,8 @@ window.voxHelp = (steps) => (steps || []).filter((s) => s.text || s.command).map
 document.addEventListener('click', (event) => {
   const button = event.target.closest('[data-copy]');
   if (!button) return;
-  navigator.clipboard?.writeText(button.dataset.copy).then(() => { button.textContent = window.LoroI18n ? LoroI18n.t('Copied') : 'Copied'; }, () => {});
+  window.LoroSafe.copy(button.dataset.copy).then((done) => {
+    if (done) button.textContent = window.LoroI18n ? LoroI18n.t('Copied') : 'Copied';
+    else button.textContent = window.LoroI18n ? LoroI18n.t('Could not copy') : 'Could not copy';
+  });
 });

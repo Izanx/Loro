@@ -280,14 +280,18 @@ class RunService:
             view.keep_mode = True
             slot = slots.reserve(place, engine_id, mine, view, direct, read_only=True)
         if slot is not None and copy is not None:
-            if not copy.conversation_id and conversation:
-                copy.conversation_id, copy.engine = conversation, engine_id
-                await asyncio.to_thread(copies.save, copy)
-            elif copy.conversation_id:
-                try:
-                    await asyncio.to_thread(copies.refresh, copy)
-                except (worktrees.WorktreeError, OSError, subprocess.SubprocessError):
-                    logger.warning("Could not bring the copy of a conversation up to date", exc_info=True)
+            try:
+                if not copy.conversation_id and conversation:
+                    copy.conversation_id, copy.engine = conversation, engine_id
+                    await asyncio.to_thread(copies.save, copy)
+                elif copy.conversation_id:
+                    try:
+                        await asyncio.to_thread(copies.refresh, copy)
+                    except (worktrees.WorktreeError, OSError, subprocess.SubprocessError):
+                        logger.warning("Could not bring the copy of a conversation up to date", exc_info=True)
+            except BaseException:  # the caller left (a dropped HTTP stream): the project must not stay reserved
+                slots.release(slot)
+                raise
         return slot
 
     async def refusal_of(self, engine: str, workdir: str, conversation: str | None, mode: str) -> dict[str, Any]:
@@ -530,7 +534,10 @@ class RunService:
         slot.cancel_event.set()  # an orchestration stops delegating
         cancelled = first and not slot.direct
         for state in slot.runtimes():  # parallel delegations stop too
-            if await cancel_runtime_proc(state):
+            # SRV84-01: a turn that is still being prepared has no process yet. The order stays pending and the adapter
+            # reads it before it starts the engine (it used to run the whole turn, and say it had stopped).
+            state["cancel_requested"] = True
+            if await cancel_runtime_proc(state) or first:
                 cancelled = True
         return cancelled
 

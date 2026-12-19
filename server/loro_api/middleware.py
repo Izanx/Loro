@@ -550,7 +550,7 @@ class BearerAuthMiddleware:
         # Only the owner (master token, or the Mac itself) manages devices and the server settings. The
         # `/api/setup/...` aliases count too: a paired phone must not be able to mint pairing codes, revoke
         # other devices, change the network settings or regenerate the token through them.
-        if (path.startswith(("/devices", "/api/setup/")) or path in ("/pair/code", "/audit")) and dev_scope != "master" and (needs_owner or not is_local):
+        if (path.startswith(("/devices", "/api/setup/", "/notices/new-device")) or path in ("/pair/code", "/audit")) and dev_scope != "master" and (needs_owner or not is_local):
             await self._reject(scope, send_with_security_headers, 403, "Only the owner can manage devices")
             return
         # Paired phones may read the logs; emptying them or changing what gets recorded (and whether secrets

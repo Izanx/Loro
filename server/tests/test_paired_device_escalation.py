@@ -114,3 +114,53 @@ class PairedDeviceEscalationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReadOnlyDeviceHidesSecretsTests(PairedDeviceEscalationTests):
+    """SEC84-03/04/05/07 and FAB84-10: a device that only looks gets no secrets and changes nothing of the owner's."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        proj = self.home / "proj"
+        (proj / ".env").write_text("TOKEN=secreto-env", encoding="utf-8")
+        (proj / "tls.pem").write_text("secreto-pem", encoding="utf-8")
+        subprocess.run(["git", "init", "-q", str(proj)], check=True)
+        (proj / ".git" / "config").write_text("[remote]\n url = https://u:secreto-git@h/r\n", encoding="utf-8")
+
+    def test_readonly_cannot_read_env_or_keys_but_full_and_owner_can(self) -> None:
+        reader, phone = self.pair("readonly"), self.pair("full")
+        proj = self.home / "proj"
+        for name in (".env", "tls.pem"):
+            self.assertEqual(request(self.app, "GET", f"/workspace/text?project={proj}&path={name}", token=reader)[0], 403)
+            self.assertEqual(request(self.app, "GET", f"/workspace/download?project={proj}&path={name}", token=reader)[0], 403)
+            self.assertEqual(request(self.app, "GET", f"/workspace/text?project={proj}&path={name}", token=phone)[0], 200)
+        status, body, _ = request(self.app, "GET", f"/workspace/search?project={proj}&q=secreto&text=true", token=reader)
+        self.assertEqual(status, 200)
+        self.assertNotIn("secreto", str(body))
+
+    def test_readonly_zip_leaves_secrets_out(self) -> None:
+        with tempfile.TemporaryDirectory() as out:
+            archive = Path(out) / "a.zip"
+            workspace.make_archive(self.home, ["proj"], archive, hide_secrets=True)
+            names = zipfile.ZipFile(archive).namelist()
+        self.assertFalse(any(name.endswith((".env", ".pem")) for name in names), names)
+        self.assertTrue(any(name.endswith("README.md") for name in names), names)
+
+    def test_artifact_never_serves_git_config(self) -> None:
+        reader = self.pair("readonly")
+        path = self.home / "proj" / ".git" / "config"
+        for token in (reader, self.master):
+            status, body, _ = request(self.app, "GET", f"/fs/artifact?path={path}", token=token)
+            self.assertEqual(status, 403)
+            self.assertNotIn("secreto-git", str(body))
+
+    def test_unknown_pairing_scope_is_read_only_and_says_so(self) -> None:
+        _, code, _ = request(self.app, "POST", "/pair/code", token=self.master, body={"scope": "read-only"})
+        self.assertEqual(code["scope"], "readonly")
+
+    def test_a_full_device_cannot_silence_the_new_device_alert(self) -> None:
+        phone = self.pair("full")
+        _, listing, _ = request(self.app, "GET", "/devices", token=self.master)
+        device_id = listing["devices"][-1]["id"]
+        self.assertEqual(request(self.app, "POST", f"/notices/new-device/{device_id}/ack", token=phone)[0], 403)
+        self.assertEqual(request(self.app, "POST", f"/notices/new-device/{device_id}/ack", token=self.master)[0], 200)

@@ -23,6 +23,13 @@ updates:
     groups:
       tailwind:
         patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /tools/editor-bundle
+    schedule:
+      interval: monthly
+    groups:
+      editor:
+        patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

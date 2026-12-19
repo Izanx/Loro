@@ -454,7 +454,8 @@ window.LoroRelay = (() => {
   }
 
   /** Text proposed to continue an interrupted turn: the user reviews and sends it. */
-  const continuation = (run) => `El turno anterior se interrumpió porque se reinició el servidor de Loro${run.had_effects ? LoroI18n.t(' after running commands or editing files') : ''}. Revisa primero el estado real de los archivos y continúa desde ahí, sin repetir lo que ya esté hecho. La petición era: ${run.prompt}`;
+  const continuation = (run) => LoroI18n.t('The previous turn was interrupted because the Loro server restarted{}. First check the real state of the files and continue from there, without repeating what is already done. The request was: {}')
+    .replace('{}', run.had_effects ? LoroI18n.t(' after running commands or editing files') : '').replace('{}', () => run.prompt);
 
   /** Banner for turns cut off by a server restart (design doc §5): never replayed automatically. */
   async function showInterrupted() {

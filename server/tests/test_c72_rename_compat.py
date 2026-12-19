@@ -64,7 +64,8 @@ class DataFolderTests(unittest.TestCase):
         (self.base / VN / "config.json").write_text("{}", encoding="utf-8")
         self.assertEqual(config.migrate_legacy_data_dir(self.base, "Loro", VN), "moved")
         self.assertTrue((self.base / "Loro" / "config.json").is_file())
-        self.assertTrue((self.base / VN).is_symlink())
+        link = self.base / VN
+        self.assertTrue(link.is_symlink() or (sys.platform == "win32" and os.path.isjunction(link)))  # a junction without the symlink privilege
         self.assertEqual((self.base / VN).resolve(), (self.base / "Loro").resolve())
         self.assertTrue((self.base / VN / "config.json").is_file())  # the old app still finds its data
         self.assertEqual(config.migrate_legacy_data_dir(self.base, "Loro", VN), "linked")  # second start
@@ -367,6 +368,7 @@ class ScriptCacheTests(unittest.TestCase):
         return subprocess.run(["sh", "-c", script], env={**os.environ, "HOME": str(self.home)},
                               capture_output=True, text=True, check=True).stdout.strip()
 
+    @posix_only("the shell scripts (scripts/cache_dir.sh)")
     def test_the_old_environment_is_used_while_there_is_no_new_one(self) -> None:
         from cache_paths import cache_dir
 
@@ -405,7 +407,9 @@ class ConnectorTests(unittest.TestCase):
         example = (REPO / "docs" / "conectores" / "ejemplo_eco.py").read_text(encoding="utf-8")
         old = re.sub(r"\b(loro|" + V + r")_api\b", V + "_api", example)
         self.assertIn(f"from {V}_api.adapters.cli import", old)
-        (data / "connectors" / "eco_viejo.py").write_text(old, encoding="utf-8")
+        connector = data / "connectors" / "eco_viejo.py"
+        connector.write_text(old, encoding="utf-8")
+        connector.chmod(0o600)  # a umask of 002 (the default of some Linux users) would leave it group-writable, which Loro refuses
         self.addCleanup(plugins.reset)
         plugins.load(data)
         self.assertIsInstance(plugins._loaded.get("eco"), CliAgentAdapter)

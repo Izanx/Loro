@@ -30,9 +30,10 @@ class RunLimitTests(unittest.TestCase):
             asyncio.run(_collect(_Stream([b"a\n"], delay=0.5), 0.1))
 
     def test_a_run_that_keeps_writing_is_never_cut_for_taking_long(self) -> None:
-        # Fifteen times longer than the silence limit, and it all arrives.
-        lines = asyncio.run(_collect(_Stream([b"x\n"] * 75, delay=0.02), 0.1))
-        self.assertEqual(len(lines), 75)
+        # Several times longer than the silence limit, and it all arrives. (Margins of ten to one: Windows clocks tick every
+        # 15 ms and a busy machine can delay a wake-up by more than a tenth of a second.)
+        lines = asyncio.run(_collect(_Stream([b"x\n"] * 60, delay=0.03), 0.5))
+        self.assertEqual(len(lines), 60)
 
 
 if __name__ == "__main__":

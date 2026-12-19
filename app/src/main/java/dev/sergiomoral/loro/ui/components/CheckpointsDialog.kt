@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -34,7 +35,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun CheckpointsDialog(workspace: LoroApiClient.Workspace, conversationId: String, onDismiss: () -> Unit) {
     var found by remember { mutableStateOf<CheckpointList?>(null) }
-    var message by remember { mutableStateOf("") }
+    var message by rememberSaveable { mutableStateOf("") }
     var pending by remember { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
     suspend fun load() {

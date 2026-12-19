@@ -99,23 +99,26 @@
     function copyMsg(idx, btn) {
       const m = messages[idx];
       if (!m || !m.text) return;
-      navigator.clipboard?.writeText(m.text).catch(() => {});
-      const ic = btn.querySelector('.material-symbols-outlined');
-      if (ic) {
-        ic.textContent = 'check';
-        setTimeout(() => { ic.textContent = 'content_copy'; }, 1500);
-      }
+      LoroSafe.copy(m.text).then((done) => {
+        const ic = btn.querySelector('.material-symbols-outlined');
+        if (ic) {
+          ic.textContent = done ? 'check' : 'error';
+          setTimeout(() => { ic.textContent = 'content_copy'; }, 1500);
+        }
+        if (!done) window.LoroToast?.show({ icon: 'error', message: LoroI18n.t('Could not copy') });
+      });
     }
 
     function copyCodeBlock(btn) {
       const pre = btn.closest('.code-card')?.querySelector('code');
       if (!pre) return;
-      navigator.clipboard?.writeText(pre.textContent).catch(() => {});
-      const lbl = btn.querySelector('.copy-lbl');
-      if (lbl) {
-        lbl.textContent = LoroI18n.t('Copied');
-        setTimeout(() => { lbl.textContent = LoroI18n.t('Copy'); }, 1500);
-      }
+      LoroSafe.copy(pre.textContent).then((done) => {
+        const lbl = btn.querySelector('.copy-lbl');
+        if (lbl) {
+          lbl.textContent = LoroI18n.t(done ? 'Copied' : 'Could not copy');
+          setTimeout(() => { lbl.textContent = LoroI18n.t('Copy'); }, 1500);
+        }
+      });
     }
 
     /** Loro's own blocks at the end of an answer (name, memory, skill), also while it is still being written. */
@@ -132,7 +135,7 @@
         const idx = blocks.length;
         let rich = null;
         if ((lang || '').toLowerCase() === 'mermaid') {
-          blocks.push(`<div class="my-2 rounded-xl bg-[#090A0E] border border-outline-variant p-3 overflow-x-auto"><div class="mermaid">${esc(code.trim())}</div></div>`);
+          blocks.push(`<div class="my-2 rounded-xl bg-surface-container-high border border-outline-variant p-3 overflow-x-auto"><div class="mermaid">${esc(code.trim())}</div></div>`);
         } else if (window.LoroRich && LoroRich.isRich(lang) && (rich = LoroRich.render(lang, code, LoroI18n.t))) {
           blocks.push(rich); // CAP-22: a chart or buttons drawn by Loro; the block's text stays in the message
         } else {

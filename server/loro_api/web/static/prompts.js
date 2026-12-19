@@ -38,7 +38,7 @@ window.LoroPrompts = (() => {
     const muted = 'font-body text-[13px] text-on-surface-variant';
     const badge = 'rounded-btn bg-surface-container-high px-2 py-0.5 font-label text-[11px] text-on-surface-variant';
     const header = `<div class="flex items-center justify-between gap-3 mb-3">
-      <p class="${muted}">${items.length ? `${items.length} ${items.length === 1 ? 'prompt disponible' : 'prompts disponibles'}` : LoroI18n.t('You have no saved prompts yet.')}</p>
+      <p class="${muted}">${items.length ? `${items.length} ${LoroI18n.t(items.length === 1 ? 'prompt available' : 'prompts available')}` : LoroI18n.t('You have no saved prompts yet.')}</p>
       <button type="button" data-action="new" class="${ui.primary}">${LoroI18n.t('New prompt')}</button>
     </div>`;
     if (loading) {

@@ -14,7 +14,7 @@ from typing import Any
 from weakref import WeakValueDictionary
 
 from .. import i18n, task_stops
-from ..worktrees import files_outside_scope
+from ..worktrees import files_outside_scope, rooted
 from .chains import DONE, DONE_WITH_PATCH_PENDING, status_text
 from .markers import RATING_INSTRUCTION
 from .models import ENGINE_NAMES, MAX_REPORT_TO_PRINCIPAL, Delegation, Executor, OrchestratorProfile
@@ -351,7 +351,7 @@ async def _run_parallel_batch(
             did = state["delegation_id"]
             # Paths another task owns: its declared scope (in this batch or another one running on the same
             # folder) and what the tasks merged before this one changed.
-            busy = [path for other, scope in running_scopes.items() if other != did for path in scope]
+            busy = [path for other, scope in running_scopes.items() if other != did for path in rooted(trees[index], scope)]
             busy += [path for other, files_of in merged_files.items() if other != did for path in files_of]
             kwargs: dict[str, Any] = {}
             if "scope" in finish_params:
@@ -387,7 +387,7 @@ async def _run_parallel_batch(
                 text = i18n.t("The executor failed: {}", failure.get('message') or 'error')
             else:
                 text = str((state["done"] or {}).get("response") or state["report"])
-            outside = files_outside_scope(files, request.scope)
+            outside = files_outside_scope(files, rooted(trees[index], request.scope))
             if cancelled and failure is None:
                 note = (i18n.t("The batch was cancelled before integration. Changes were saved to a patch in {}.", kept)
                         if kept else i18n.t("The batch was cancelled before integration."))

@@ -8,7 +8,7 @@ import unittest
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from loro_api import capability_probe
+from loro_api import capability_probe, worktree_include
 from loro_api.capability_probe import (
     BUILD_TOOLS,
     ProbeResult,
@@ -161,7 +161,7 @@ class RouteTests(unittest.TestCase):
             self.assertEqual(request(app, "POST", "/orchestrator/suggestions/capability/apply", token=token,
                                      body=target)[0], 200)
             worker = next(w for w in load_profile(path).executors if w.id == "haiku-1")  # type: ignore[union-attr]
-            self.assertEqual(worker.project_capabilities["/p"]["build_and_test"].status, "yes")
+            self.assertEqual(worker.project_capabilities[str(Path("/p").resolve())]["build_and_test"].status, "yes")  # the profile keeps resolved folders
             self.assertEqual(request(app, "POST", "/orchestrator/suggestions/capability/dismiss", token=token,
                                      body={**target, "executor_id": "sonnet"})[0], 200)
             _, body, _ = request(app, "GET", "/orchestrator/suggestions", token=token)
@@ -172,7 +172,7 @@ class RouteTests(unittest.TestCase):
             # A folder reached through a link (macOS /var → /private/var) is saved resolved, not refused.
             real = Path(tmp).resolve() / "proyecto"
             real.mkdir()
-            (Path(tmp) / "enlace").symlink_to(real)
+            worktree_include._link_directory(real, Path(tmp) / "enlace")  # a junction on Windows (no symlink privilege)
             linked = str(Path(tmp) / "enlace")
             store.record("haiku-1", linked, "build_and_test", "claude", "haiku", "auto", ProbeResult("passed"))
             self.assertEqual(request(app, "POST", "/orchestrator/suggestions/capability/apply", token=token,

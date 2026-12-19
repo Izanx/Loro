@@ -27,7 +27,7 @@ from ..engines import get_session_changes, revert_session_file_changes
 from ..git_extras import PLAIN_DIFF
 from ..git_workspace import commit_rows, status_files
 from ..project_access import workspace_call
-from ..protected_paths import is_protected
+from ..protected_paths import is_home_or_above, is_protected
 from ..schemas import (
     GitBranchAtRequest,
     GitBranchDeleteRequest,
@@ -68,7 +68,7 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
     async def conversation_worked_in(conversation_id: str, directory: Path) -> bool:
         """Reading only (SEG-04): a conversation's changes can be seen even if its folder was never opened here."""
         root = directory.expanduser().resolve()
-        if is_protected(root) or Path.home().resolve().is_relative_to(root):
+        if is_protected(root) or is_home_or_above(root):
             return False
         async with state_lock:
             state = load_state()
@@ -169,7 +169,7 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
         if rc_root == 0:
             toplevel = await _git_toplevel(target_dir)
             # An imported folder must not open up a repository that holds the personal folder or protected data.
-            if imported and (is_protected(toplevel.resolve()) or Path.home().resolve().is_relative_to(toplevel.resolve())):
+            if imported and (is_protected(toplevel.resolve()) or is_home_or_above(toplevel)):
                 rc_root = 1
             else:
                 target_dir = toplevel

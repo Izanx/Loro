@@ -21,7 +21,7 @@ from typing import Any, TypeVar, cast
 
 from . import i18n
 from .config import atomic_write_text
-from .git_safe import safe_args
+from .git_safe import hardened
 from .json_store import StoreUnreadable, read_store
 from .knowledge_context import CONTEXT_CLOSE, CONTEXT_OPEN
 
@@ -55,7 +55,7 @@ def project_fingerprint(project: str) -> str:
     parts = []
     for args in (("rev-parse", "HEAD"), ("status", "--porcelain=v1", "-uall"), ("diff", "HEAD")):
         try:
-            done = subprocess.run(["git", "-C", project, "-c", "core.fsmonitor=false", *safe_args(args)],
+            done = subprocess.run(["git", "-C", project, *hardened(project, args)],
                                   capture_output=True, timeout=10)
         except (OSError, subprocess.SubprocessError):
             return ""
@@ -217,6 +217,7 @@ class ResultStore:
     def __init__(self, path: Path) -> None:
         self.path = path
         self.unreadable = False
+        self._lock = threading.RLock()  # the routes call from several threads: read-modify-write must not interleave
 
     def items(self) -> list[dict[str, Any]]:
         try:
@@ -236,22 +237,25 @@ class ResultStore:
 
     def add(self, title: str, detail: str, conversation_id: str | None, engine: str) -> None:
         # A task that keeps one conversation leaves one note, the latest, not one per day.
-        kept = [item for item in self.items() if not conversation_id or item.get("conversation_id") != conversation_id]
-        self._write([*kept, {"id": uuid.uuid4().hex[:12], "title": title, "detail": detail,
-                             "conversation_id": conversation_id, "engine": engine}])
+        with self._lock:
+            kept = [item for item in self.items() if not conversation_id or item.get("conversation_id") != conversation_id]
+            self._write([*kept, {"id": uuid.uuid4().hex[:12], "title": title, "detail": detail,
+                                 "conversation_id": conversation_id, "engine": engine}])
 
     def dismiss(self, result_id: str) -> bool:
-        items = self.items()
-        kept = [item for item in items if item["id"] != result_id]
-        if len(kept) != len(items):
-            self._write(kept)
-        return len(kept) != len(items)
+        with self._lock:
+            items = self.items()
+            kept = [item for item in items if item["id"] != result_id]
+            if len(kept) != len(items):
+                self._write(kept)
+            return len(kept) != len(items)
 
     def dismiss_conversation(self, conversation_id: str) -> None:
-        items = self.items()
-        kept = [item for item in items if item.get("conversation_id") != conversation_id]
-        if len(kept) != len(items):
-            self._write(kept)
+        with self._lock:
+            items = self.items()
+            kept = [item for item in items if item.get("conversation_id") != conversation_id]
+            if len(kept) != len(items):
+                self._write(kept)
 
 
 QUIET_ANSWERS = ("sin novedades", "no news", "nothing new")

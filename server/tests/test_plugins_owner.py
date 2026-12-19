@@ -6,6 +6,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from posix_only import posix_only
+
 from loro_api import plugins
 
 
@@ -17,6 +19,7 @@ class ConnectorSafetyTest(unittest.TestCase):
             path.chmod(0o600)
             self.assertFalse(plugins._writable_by_others(path))
 
+    @posix_only("group/other permission bits, getuid and unprivileged symlinks")
     def test_group_writable_other_owner_and_links_are_refused(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "a.py"

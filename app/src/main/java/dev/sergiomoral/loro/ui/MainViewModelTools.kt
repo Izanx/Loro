@@ -23,6 +23,7 @@ fun MainViewModel.addSharedContent(sharedText: String?, sharedUris: List<Uri>) {
         _uiState.update { it.copy(bannerMessage = tr("Some shared files were not attached: they could not be read safely.")) }
     }
     if (!sharedText.isNullOrBlank()) {
+        pendingSharedText = sharedText.trim()
         _uiState.update { st ->
             val cur = st.inputText.trim()
             val next = if (cur.isEmpty()) sharedText.trim() else "$cur\n${sharedText.trim()}"
@@ -170,7 +171,7 @@ fun MainViewModel.importDesktopConversation(conversationId: String) {
                         desktopImportingId = null,
                         desktopImportOpen = false,
                         activeWorkdir = res.workdir.ifBlank { it.activeWorkdir },
-                        bannerMessage = "Importada en agy: ${res.title}"
+                        bannerMessage = "${tr("Imported in agy:")} ${res.title}"
                     )
                 }
                 refreshContext()

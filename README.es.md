@@ -14,7 +14,7 @@ mientras corren en tu propio ordenador, con tus proyectos y tus cuentas.
 <p><a href="README.md">English</a> | <b>Español</b></p>
 
 [![CI](https://github.com/Izanx/Loro/actions/workflows/ci.yml/badge.svg)](https://github.com/Izanx/Loro/actions/workflows/ci.yml)
-![Versión](https://img.shields.io/badge/versi%C3%B3n-0.8.3%20pre--lanzamiento-orange)
+![Versión](https://img.shields.io/badge/versi%C3%B3n-0.8.5%20pre--lanzamiento-orange)
 ![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue)
 ![Android](https://img.shields.io/badge/Android-Jetpack%20Compose-3ddc84)
 ![Web](https://img.shields.io/badge/web-PWA-5a67d8)

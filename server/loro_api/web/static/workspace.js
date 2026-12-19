@@ -552,10 +552,8 @@ const LoroWorkspace = (() => {
     if (!entry) return;
     if (choice === 'open') await browse(path);
     if (choice === 'copy-path' || choice === 'copy-full') {
-      try {
-        await navigator.clipboard.writeText(choice === 'copy-path' ? path : `${selectedProject.replace(/\/$/, '')}/${path}`);
-      } catch (_) {}  // no clipboard outside https or localhost
-      showError(LoroI18n.t('Path copied.'));
+      const done = await LoroSafe.copy(choice === 'copy-path' ? path : `${selectedProject.replace(/\/$/, '')}/${path}`);
+      showError(LoroI18n.t(done ? 'Path copied.' : 'Could not copy'));
     }
     if (choice === 'duplicate') {
       await write('duplicate', { path });

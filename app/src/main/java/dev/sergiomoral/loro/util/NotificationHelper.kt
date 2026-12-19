@@ -50,7 +50,7 @@ object NotificationHelper {
             if (mgr.getNotificationChannel(CHANNEL_ID) == null) {
                 val channel = NotificationChannel(
                     CHANNEL_ID,
-                    CHANNEL_NAME,
+                    tr(CHANNEL_NAME),
                     NotificationManager.IMPORTANCE_DEFAULT
                 ).apply {
                     description = tr("Alerts when the agent finishes a background task")
@@ -60,7 +60,7 @@ object NotificationHelper {
             if (mgr.getNotificationChannel(DECISION_CHANNEL_ID) == null) {
                 val channel = NotificationChannel(
                     DECISION_CHANNEL_ID,
-                    DECISION_CHANNEL_NAME,
+                    tr(DECISION_CHANNEL_NAME),
                     NotificationManager.IMPORTANCE_HIGH
                 ).apply {
                     description = tr("Alerts when an agent needs your approval or an answer")

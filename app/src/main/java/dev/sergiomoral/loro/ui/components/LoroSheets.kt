@@ -259,7 +259,7 @@ fun ChatActionsSheet(
                     Text("Safe mode", style = MaterialTheme.typography.titleSmall, color = GeminiText)
                     Text("Ask before sensitive actions", style = MaterialTheme.typography.bodySmall, color = GeminiTextMuted)
                 }
-                LoroSwitch(checked = safeMode, onCheckedChange = { onToggleSafeMode() })
+                LoroSwitch(checked = safeMode, onCheckedChange = { onToggleSafeMode() }, label = "Safe mode")
             }
         }
         listOf("This chat" to chatTiles, "General" to generalTiles).filter { it.second.isNotEmpty() }.forEach { (heading, tiles) ->

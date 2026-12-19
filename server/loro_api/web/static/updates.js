@@ -69,7 +69,7 @@ window.LoroUpdates = (() => {
     const ui = LoroDialog.ui;
     const server = data.server;
     const serverDetail = server.latest
-      ? `${LoroI18n.t('Installed')} ${server.version} · ${LoroI18n.t('published')} ${server.latest}${server.update_available ? LoroI18n.t(' · a new version is available') : LoroI18n.t(' · up to date')}`
+      ? `${LoroI18n.t('Installed')} ${server.version} · ${LoroI18n.t('published')} ${server.latest}${server.update_available ? LoroI18n.t(' · a new version is available') : ` ${LoroI18n.t('· up to date')}`}`
       : `${LoroI18n.t('Installed')} ${server.version}`;
     view.body.innerHTML = `
       ${message ? `<p class="${ui.note(isError ? 'error' : undefined)} whitespace-pre-wrap">${esc(message)}</p>` : ''}
@@ -93,7 +93,7 @@ window.LoroUpdates = (() => {
         <h2 class="font-title text-[14px] font-semibold text-on-surface">${LoroI18n.t('Engines')}</h2>
         ${data.engines.map((e) => row(e.name,
           !e.available ? LoroI18n.t('Not installed')
-            : `${LoroI18n.t('Installed')} ${e.installed || '?'}${e.latest ? LoroI18n.t(` · latest ${e.latest}`) : ''}${e.blocked ? LoroI18n.t(' · blocked: Loro has not tested that major version yet') : e.update_available ? LoroI18n.t(' · update available') : e.latest ? LoroI18n.t(' · up to date') : ''}`,
+            : `${LoroI18n.t('Installed')} ${e.installed || '?'}${e.latest ? ` ${LoroI18n.t('· latest {}').replace('{}', e.latest)}` : ''}${e.blocked ? LoroI18n.t(' · blocked: Loro has not tested that major version yet') : e.update_available ? ` ${LoroI18n.t('· update available')}` : e.latest ? ` ${LoroI18n.t('· up to date')}` : ''}`,
           e.update_available && !e.blocked ? `<button type="button" data-engine="${esc(e.id)}" class="${ui.primary}" ${busy ? 'disabled' : ''}>${LoroI18n.t('Update')}</button>` : '')
           + (e.help ? `<div class="flex flex-col gap-2 pb-2">${voxHelp(e.help)}</div>` : '')).join('')}
       </section>

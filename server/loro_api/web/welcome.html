@@ -43,7 +43,7 @@
           <img src="/static/loro-cabeza.svg" alt="" width="36" height="36" class="lo-logo" />
           <div class="min-w-0">
             <p class="font-headline text-[17px] text-on-surface">Set up Loro</p>
-            <p id="step-caption" class="font-label text-[12px] text-on-surface-variant truncate">Paso 1</p>
+            <p id="step-caption" class="font-label text-[12px] text-on-surface-variant truncate">Step 1</p>
           </div>
         </div>
         <a href="/setup" class="font-label text-[12.5px] text-on-surface-variant hover:text-on-surface shrink-0 whitespace-nowrap">Skip to settings</a>
@@ -63,7 +63,7 @@
         <button type="button" id="back" class="btn btn-ghost btn-sm gap-1">
           <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>Back</button>
         <button type="button" id="next" class="btn btn-primary gap-1.5">
-          <span id="next-label">Empezar</span><span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span></button>
+          <span id="next-label">Start</span><span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span></button>
       </div>
     </footer>
   </div>
@@ -121,7 +121,7 @@
     // ---------- steps ----------
     const STEPS = {
       welcome: {
-        caption: LoroI18n.t('Welcome'), next: 'Empezar',
+        caption: LoroI18n.t('Welcome'), next: LoroI18n.t('Start'),
         render: () => title('waving_hand', LoroI18n.t('Talk to your AI agents from your phone'),
           LoroI18n.t('Loro connects your phone to this computer so you can give work to agents like Claude Code, Codex or Antigravity, by voice or text, wherever you are.')) + `
           <div class="card card-bordered bg-base-100 grid grid-cols-3 items-center gap-2 md:gap-4 p-5 md:p-7 mb-6 text-center">

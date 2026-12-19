@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -120,7 +121,7 @@ class RunTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_each_version_runs_in_its_own_copy_and_none_is_merged(self) -> None:
         # The check is the project's own `test` command; here a harmless one that shows which copy it ran in.
-        with mock.patch.object(team_versions, "check_command", lambda text, workdir: "cat app.py" if text == "test" else None):
+        with mock.patch.object(team_versions, "check_command", lambda text, workdir: ("type app.py" if sys.platform == "win32" else "cat app.py") if text == "test" else None):
             events = await self.run_set(verification="test")
         self.assertEqual(set(self.workdirs), {"codex", "agy"})  # two engines, never two of the same one
         self.assertNotEqual(self.workdirs["codex"], self.workdirs["agy"])

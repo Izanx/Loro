@@ -575,15 +575,15 @@ internal fun MainScreenOverlays(
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Ask the agent for a name when the conversation is new", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = GeminiText)
-                        dev.sergiomoral.loro.ui.components.LoroSwitch(checked = choice.title, onCheckedChange = { choice = choice.copy(title = it) })
+                        dev.sergiomoral.loro.ui.components.LoroSwitch(checked = choice.title, onCheckedChange = { choice = choice.copy(title = it) }, label = "Ask the agent for a name when the conversation is new")
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Let the agent propose memories and skills", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = GeminiText)
-                        dev.sergiomoral.loro.ui.components.LoroSwitch(checked = choice.proposals, onCheckedChange = { choice = choice.copy(proposals = it) })
+                        dev.sergiomoral.loro.ui.components.LoroSwitch(checked = choice.proposals, onCheckedChange = { choice = choice.copy(proposals = it) }, label = "Let the agent propose memories and skills")
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Ask for a short progress line every few steps on long tasks", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = GeminiText)
-                        dev.sergiomoral.loro.ui.components.LoroSwitch(checked = choice.progress, onCheckedChange = { choice = choice.copy(progress = it) })
+                        dev.sergiomoral.loro.ui.components.LoroSwitch(checked = choice.progress, onCheckedChange = { choice = choice.copy(progress = it) }, label = "Ask for a short progress line every few steps on long tasks")
                     }
                 }
             },
@@ -750,7 +750,7 @@ internal fun MainScreenOverlays(
             subtitle = browseData?.currentPath ?: state.activeWorkdir,
             onDismiss = { viewModel.closeFolderBrowser() }
         ) {
-            var newFolderIn by remember { mutableStateOf<String?>(null) }
+            var newFolderIn by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
             newFolderIn?.let { folder ->
                 NewProjectFolderDialog(
                     onDismiss = { newFolderIn = null },

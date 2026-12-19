@@ -33,7 +33,7 @@ GALLERY = [
 ]
 GRID = re.compile(r'      <div class="shots-grid">.*?\n      </div>\n\n(?=      <h2>Orquestador multi-motor)', re.S)
 KNOWLEDGE_GRID = re.compile(r'      <div class="shots-grid" style="grid-template-columns:repeat\(auto-fit,minmax\(260px,1fr\)\);margin-top:0\.8rem">.*?\n      </div>\n\n(?=      <h2>)', re.S)
-HEADING = re.compile(r'<h2>Capturas de la app Android</h2>\s*<p class="muted">.*?</p>', re.S)
+HEADING = re.compile(r'<h2>Capturas de (?:la app Android|Loro)</h2>\s*<p class="muted">.*?</p>', re.S)
 
 
 def data_uri(name: str, width: int) -> str:

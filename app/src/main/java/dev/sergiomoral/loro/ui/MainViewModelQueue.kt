@@ -45,6 +45,7 @@ internal fun MainViewModel.sendPrompt(prompt: String, attachmentsOverride: List<
         if (state.isStreaming || state.activeConversationId == null) {
             _uiState.update { it.copy(bannerMessage = tr(if (state.isStreaming) "Wait for the answer to finish to compact." else "There is no conversation to compact yet.")) }
         } else {
+            pendingSharedText = null
             _uiState.update { it.copy(inputText = "") }
             orchestrator.shortenPrincipal("compact", false)
         }
@@ -598,6 +599,8 @@ internal fun MainViewModel.executePromptNow(prompt: String, attachments: List<Pe
                 lastWsEventAtMs = System.currentTimeMillis()
                 startStreamWatchdog(assistantId)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e  // AND84-04: cancelling a job is not an error to show
         } catch (e: Exception) {
             failActiveAssistant("Error: ${e.localizedMessage}")
         }

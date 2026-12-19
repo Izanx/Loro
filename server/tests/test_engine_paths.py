@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import stat
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -20,6 +21,10 @@ class FindProgramTests(unittest.TestCase):
 
     def make(self, folder: Path, name: str) -> Path:
         folder.mkdir(parents=True, exist_ok=True)
+        if sys.platform == "win32":  # what makes a file a program there is its extension (PATHEXT)
+            program = folder / f"{name}.CMD"  # the spelling PATHEXT gives back
+            program.write_text("@exit /b 0\r\n", encoding="utf-8")
+            return program
         program = folder / name
         program.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         program.chmod(program.stat().st_mode | stat.S_IEXEC)
@@ -96,3 +101,21 @@ class InstallCommandTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WidenPathTests(unittest.TestCase):
+    """FAB84-05: a server started by launchd/systemd launches programs with the folders where their `node` lives."""
+
+    def test_extra_dirs_are_appended_and_the_system_ones_keep_priority(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            brew = Path(tmp) / "brew-bin"
+            brew.mkdir()
+            with mock.patch.object(engine_paths, "extra_dirs", return_value=[brew]), \
+                    mock.patch.dict(os.environ, {"PATH": "/usr/bin"}):
+                engine_paths.widen_path()
+                self.assertEqual(os.environ["PATH"], os.pathsep.join(["/usr/bin", str(brew)]))
+                engine_paths.widen_path()  # twice changes nothing
+                self.assertEqual(os.environ["PATH"].count(str(brew)), 1)
+
+    def test_nvm_versions_sort_by_number(self) -> None:
+        self.assertGreater(engine_paths._version_key("v22.11.0"), engine_paths._version_key("v9.11.2"))

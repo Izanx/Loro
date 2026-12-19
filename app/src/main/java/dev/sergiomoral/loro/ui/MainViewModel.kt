@@ -939,27 +939,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             token = settings.apiToken,
             // The socket reads on OkHttp's thread; the screen state belongs to the main one, in the same order (ADV-03).
             onEvent = { ev -> eventsOnMain.post { handleWsEvent(ev) } },
-            onConnectionChanged = { connected, err ->
-                dev.sergiomoral.loro.util.LocalDiagnostics.log(
-                    "WS",
-                    if (connected) "Conectado a $targetUrl" else "Desconectado: ${err ?: "sin motivo"}"
-                )
-                _uiState.update {
-                    it.copy(isConnected = connected, connectionError = err?.let(::readableError))
-                }
-                if (connected) {
-                    connection.resetBackoff()
-                    connection.cancelReconnect()
-                    refreshContext()
-                    resumeAfterReconnect()
-                    flushOutbox()
-                    tryFlushNextQueuedPrompt()
-                } else {
-                    showLastChatFromCopy()
-                    if (isInForeground && err?.contains("401") != true) connection.scheduleReconnect()
-                }
-            }
+            // The socket reports on OkHttp's thread too: what it changes (the send counter, the outbox, the reading
+            // aloud) belongs to the main one, like the events above (AND84-01).
+            onConnectionChanged = { connected, err -> eventsOnMain.post { handleConnectionChanged(targetUrl, connected, err) } }
         )
+    }
+
+    private fun handleConnectionChanged(targetUrl: String, connected: Boolean, err: String?) {
+        dev.sergiomoral.loro.util.LocalDiagnostics.log(
+            "WS",
+            if (connected) "Conectado a $targetUrl" else "Desconectado: ${err ?: "sin motivo"}"
+        )
+        _uiState.update {
+            it.copy(isConnected = connected, connectionError = err?.let(::readableError))
+        }
+        if (connected) {
+            connection.resetBackoff()
+            connection.cancelReconnect()
+            refreshContext()
+            resumeAfterReconnect()
+            flushOutbox()
+            tryFlushNextQueuedPrompt()
+        } else {
+            showLastChatFromCopy()
+            if (isInForeground && err?.contains("401") != true) connection.scheduleReconnect()
+        }
     }
 
     fun refreshContext() {
@@ -1318,6 +1322,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (saved.length() > MAX_EXPORT_IN_MEMORY) throw java.io.IOException(tr("The file is too large to export from here."))
                 val bytes = saved.readBytes()
                 onDownloaded(file.name, bytes)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e  // AND84-04: cancelling a job is not an error to show
             } catch (e: Exception) {
                 _uiState.update { it.copy(bannerMessage = tr("Download failed: ${e.localizedMessage}")) }
             } catch (_: OutOfMemoryError) {
@@ -1339,6 +1345,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 api.downloadFileToDisk(activeBaseUrl(s), s.apiToken, file.id, cached)
                 _uiState.update { it.copy(bannerMessage = null) }
                 onReadyToOpen(cached)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e  // AND84-04: cancelling a job is not an error to show
             } catch (e: Exception) {
                 _uiState.update { it.copy(bannerMessage = tr("Could not open: ${e.localizedMessage}")) }
             }
@@ -1388,10 +1396,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    internal fun loadDraft(cid: String?): String =
-        draftsPrefs.getString(draftKey(cid), "") ?: ""
+    /**
+     * Text another app shared while the app was starting. The server's state arrives afterwards and puts back each
+     * conversation's draft over the box: without this the shared text was lost (FAB84-08). It stays until the user
+     * types or sends.
+     */
+    internal var pendingSharedText: String? = null
+
+    internal fun loadDraft(cid: String?): String {
+        val draft = draftsPrefs.getString(draftKey(cid), "") ?: ""
+        val shared = pendingSharedText ?: return draft
+        return if (draft.isBlank()) shared else if (draft.contains(shared)) draft else "$draft\n$shared"
+    }
 
     fun onInputTextChange(text: String) {
+        pendingSharedText = null  // from now on the box is what the user has
         saveDraft(_uiState.value.activeConversationId, text)
         _uiState.update { it.copy(inputText = text) }
     }
@@ -1504,6 +1523,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val quote = _uiState.value.quote
         val full = if (quote.isNullOrBlank()) prompt else quotedPrompt(quote, prompt)
         saveDraft(_uiState.value.activeConversationId, "")
+        pendingSharedText = null
         _uiState.update { it.copy(inputText = "", replyTo = null, quote = null) }
         sendPrompt(full)
     }

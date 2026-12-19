@@ -32,7 +32,8 @@ class ReadLimitedTest(unittest.TestCase):
 
 class ShellActionTest(unittest.TestCase):
     def test_a_very_verbose_action_still_reports_its_end(self) -> None:
-        code, text = asyncio.run(commands._run_shell_action(".", f"{sys.executable} -c \"{NOISY}\"", timeout=30))
+        one_line = "import sys;[sys.stdout.write('x'*1000+chr(10)) for _ in range(2000)];print('FIN')"  # no new lines: cmd.exe cannot take them
+        code, text = asyncio.run(commands._run_shell_action(".", f'"{sys.executable}" -c "{one_line}"', timeout=30))
         self.assertEqual(code, 0)
         self.assertTrue(text.endswith("FIN"))
         self.assertLess(len(text), 20000)

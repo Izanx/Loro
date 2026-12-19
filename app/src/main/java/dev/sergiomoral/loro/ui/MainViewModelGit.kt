@@ -324,6 +324,8 @@ fun MainViewModel.startNewSession() {
                     bannerMessage = tr("New conversation started")
                 )
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e  // AND84-04: cancelling a job is not an error to show
         } catch (e: Exception) {
             reportSessionError(e) { startNewSession() }
         }
@@ -336,6 +338,8 @@ fun MainViewModel.compactConversation(conversationId: String? = null) {
         try {
             api.compactSession(activeBaseUrl(s), s.apiToken, conversationId ?: _uiState.value.activeConversationId, engine = myEngine())
             _uiState.update { it.copy(bannerMessage = tr("Conversation compacted")) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e  // AND84-04: cancelling a job is not an error to show
         } catch (e: Exception) {
             _uiState.update { it.copy(bannerMessage = tr("Could not compact: ${e.localizedMessage}")) }
         }
@@ -358,6 +362,8 @@ fun MainViewModel.deleteConversation(conversationId: String) {
                     bannerMessage = tr("Conversation deleted")
                 )
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e  // AND84-04: cancelling a job is not an error to show
         } catch (e: Exception) {
             _uiState.update { it.copy(bannerMessage = tr("Could not delete: ${e.localizedMessage}")) }
         }
@@ -378,6 +384,8 @@ fun MainViewModel.renameConversation(conversationId: String, newTitle: String) {
                     }
                 )
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e  // AND84-04: cancelling a job is not an error to show
         } catch (e: Exception) {
             _uiState.update { it.copy(bannerMessage = tr("Could not rename: ${e.localizedMessage}")) }
         }
@@ -395,6 +403,8 @@ fun MainViewModel.togglePinConversation(conversationId: String, pinned: Boolean)
                 }.sortedBy { if (it.pinned) 0 else 1 }
                 st.copy(conversations = updated)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e  // AND84-04: cancelling a job is not an error to show
         } catch (e: Exception) {
             _uiState.update { it.copy(bannerMessage = tr("Could not pin: ${e.localizedMessage}")) }
         }
@@ -409,6 +419,8 @@ fun MainViewModel.setConversationArchived(conversationId: String, archived: Bool
             _uiState.update { st ->
                 st.copy(conversations = st.conversations.map { if (it.id == conversationId) it.copy(archived = archived) else it })
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e  // AND84-04: cancelling a job is not an error to show
         } catch (e: Exception) {
             _uiState.update { it.copy(bannerMessage = tr("Could not archive: ${e.localizedMessage}")) }
         }

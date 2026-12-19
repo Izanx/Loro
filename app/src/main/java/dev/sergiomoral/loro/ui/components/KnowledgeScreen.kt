@@ -144,6 +144,10 @@ fun KnowledgeScreen(
                     }
                 }.getOrNull()
             }
+            // AND84-10: a file that is too big or cannot be read said nothing before.
+            if (importing == null) {
+                android.widget.Toast.makeText(context, tr("The file could not be read or is over 2 MB."), android.widget.Toast.LENGTH_LONG).show()
+            }
         }
     }
     BackHandler(onBack = { if (state.skill != null) onCloseSkill() else onClose() })
@@ -481,7 +485,7 @@ private fun SkillCard(s: SkillInfo, onToggle: (String, Boolean) -> Unit, onView:
                 }
             }
             Spacer(Modifier.width(10.dp))
-            LoroSwitch(checked = s.enabled, onCheckedChange = { onToggle(s.id, it) })
+            LoroSwitch(checked = s.enabled, onCheckedChange = { onToggle(s.id, it) }, label = s.name)
         }
     }
 }

@@ -23,6 +23,7 @@ from typing import Any
 from . import i18n
 from .config import atomic_write_text
 from .diff_limit import DIFF_LIMIT, truncate_diff
+from .git_safe import hardened
 
 MAX_TURNS = 60
 # At most one look at the project this often while a turn works (each takes a fraction of a second).
@@ -35,7 +36,7 @@ _ID = re.compile(r"^[A-Za-z0-9_-]{1,100}$")
 def _git(root: Path, *args: str, index: str = "") -> str:
     env = {**os.environ, "GIT_INDEX_FILE": index} if index else None
     done = subprocess.run(
-        ["git", "-C", str(root), "-c", "core.quotepath=false", "-c", "core.fsmonitor=false", *args],
+        ["git", "-C", str(root), "-c", "core.quotepath=false", *hardened(root, args)],
         capture_output=True, text=True, errors="replace", timeout=30, check=True, env=env,
     )
     return done.stdout

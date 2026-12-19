@@ -14,7 +14,7 @@ while they run on your own computer, with your projects and your accounts.
 <p><b>English</b> | <a href="README.es.md">Español</a></p>
 
 [![CI](https://github.com/Izanx/Loro/actions/workflows/ci.yml/badge.svg)](https://github.com/Izanx/Loro/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-0.8.3%20pre--release-orange)
+![Version](https://img.shields.io/badge/version-0.8.5%20pre--release-orange)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 ![Android](https://img.shields.io/badge/Android-Jetpack%20Compose-3ddc84)
 ![Web](https://img.shields.io/badge/web-PWA-5a67d8)

@@ -344,7 +344,7 @@ private fun openFileNow(context: Context, file: java.io.File, forceChooser: Bool
     }.onFailure { exc ->
         Toast.makeText(
             context,
-            exc.localizedMessage ?: "No app can open this file",
+            exc.localizedMessage ?: tr("No app can open this file"),
             Toast.LENGTH_LONG
         ).show()
     }

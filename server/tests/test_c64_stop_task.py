@@ -6,6 +6,7 @@ import asyncio
 import json
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -54,7 +55,7 @@ class Team:
                     yield {"type": "delta", "text": "Escribo el informe y lo pruebo."}
                     yield {"type": "status", "state": "tool", "tool_name": "run_command", "step_index": 1,
                            "step_state": "RUNNING", "detail": "make test"}
-                    proc = await asyncio.create_subprocess_exec("sleep", "30", start_new_session=True)
+                    proc = await asyncio.create_subprocess_exec(sys.executable, "-c", "import time; time.sleep(30)", start_new_session=True)
                     ctx.runtime["active_proc"] = proc
                     self.executor_started.set()
                     await proc.wait()

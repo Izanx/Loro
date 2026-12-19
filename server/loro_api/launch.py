@@ -22,10 +22,13 @@ def server_command(*, windowless: bool = False) -> list[str]:
     if windowless and sys.platform == "win32":
         quiet = Path(python).with_name("pythonw.exe")
         python = str(quiet) if quiet.is_file() else python
+    # MP84-03: Windows reads what its tools print (git, node, the shell) with the ANSI code page unless Python runs in UTF-8
+    # mode, so «Á», «Í» and many emojis raised UnicodeDecodeError in Git diffs, pull requests and the changes of a turn.
+    utf8 = ["-X", "utf8"] if sys.platform == "win32" else []
     main_script = Path(__file__).resolve().parent.parent / "main.py"
     if main_script.is_file():
-        return [python, str(main_script)]
-    return [python, "-m", "loro_api"]
+        return [python, *utf8, str(main_script)]
+    return [python, *utf8, "-m", "loro_api"]
 
 
 def working_directory(command: list[str]) -> str:

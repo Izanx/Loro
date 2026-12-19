@@ -114,9 +114,13 @@ class C43ThreeWayTests(MergeCase):
         self.assertEqual((self.repo / "nuevo.py").read_text(encoding="utf-8"), "sin choque\n")
         self.assertEqual(worktrees.changed_files(second.kept_patch), ["app.py"])
         conflict = second.conflicts[0]
-        self.assertEqual(conflict.base, LINES.encode())
-        self.assertIn(b"l\xc3\xadnea 7 de B\n", conflict.executor or b"")
-        self.assertIn(b"l\xc3\xadnea 7 de A\n", conflict.current or b"")
+        # FAB84-17: the three versions have the same line endings (CRLF with core.autocrlf on Windows); compared as text.
+        def lf(data: bytes | None) -> bytes:
+            return (data or b"").replace(b"\r\n", b"\n")
+
+        self.assertEqual(lf(conflict.base), LINES.encode())
+        self.assertIn(b"l\xc3\xadnea 7 de B\n", lf(conflict.executor))
+        self.assertIn(b"l\xc3\xadnea 7 de A\n", lf(conflict.current))
         folder = Path(self.tmp.name) / "parches" / "d2-conflictos"
         worktrees.save_conflicts(second.conflicts, folder)
         self.assertEqual((folder / "base" / "app.py").read_text(encoding="utf-8"), LINES)

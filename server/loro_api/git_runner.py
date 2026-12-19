@@ -7,7 +7,7 @@ from pathlib import Path
 
 from . import i18n
 from .engines import process_group_kwargs, terminate_process_tree
-from .git_safe import NO_FSMONITOR, safe_args
+from .git_safe import NO_FSMONITOR, hardened, safe_args
 
 # Exit codes for what Git itself never returns, as the shell uses them: it could not start, or ran out of time.
 GIT_NOT_STARTED = 127
@@ -19,12 +19,17 @@ async def run_git(target_dir: Path, *git_args: str, timeout: int = 15) -> tuple[
     GIT_NOT_STARTED, and if it ran out of time it is stopped (with whatever it started) and the code is
     GIT_TIMED_OUT. Either way the reason is in stderr."""
     try:
+        # Reading the repository's config is Git too: off the event loop and with a short limit of its own. If it does not
+        # answer, the command goes on with the options that need no reading; the command itself then times out as usual.
+        options = await asyncio.wait_for(asyncio.to_thread(hardened, target_dir, git_args), timeout=min(3.0, timeout / 2))
+    except TimeoutError:
+        options = [*NO_FSMONITOR, *safe_args(git_args)]
+    try:
         proc = await asyncio.create_subprocess_exec(
             "git",
-            *NO_FSMONITOR,
             "-C",
             str(target_dir),
-            *safe_args(git_args),
+            *options,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
             **process_group_kwargs(),  # its own group: ssh or a credential helper go with it on a timeout

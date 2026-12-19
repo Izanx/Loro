@@ -1600,7 +1600,7 @@ Cuatro piezas, para que lo vistoso y la lógica se escriban una sola vez:
   con `… inject`. `test_installer.py` falla si las copias se separan. Solo se dibuja con colores de 24 bits.
 - **Empaquetado con pip**: `pyproject.toml` declara `setuptools` como sistema de compilación, el paquete `loro_api`
   (carpeta `server/`), sus datos (`web`, `builtin_skills`, `*.txt`), la versión de `loro_api.__version__` y las
-  dependencias de `server/requirements.txt`. El instalador usa la propia rueda (`pip wheel` genera `loro_server-0.8.0`).
+  dependencias de `server/requirements.txt`. El instalador usa la propia rueda (`pip wheel` genera `loro_server-<versión>`).
 
 **Probado:** macOS real (instalar, repetir, desinstalar, `--purge`, español e inglés, a 104 y 80 columnas, con
 teclado en una pseudoterminal) y los tests de `test_installer.py`. **Sin ejecutar en un equipo real:** Windows
@@ -2110,15 +2110,18 @@ Cada línea JSON de Claude se clasifica por `type` (`_run`):
 | `assistant` / `thinking` | Añade un paso `thought` y emite `status` con `state: "thinking"`. |
 | `assistant` / `tool_use` | `_tool_started`: `TodoWrite` → `checklist`; `Task`/`Agent` → nuevo subagente (`tracker.start`); los demás → paso `tool` y `status` con `state: "tool"`, `step_state: "RUNNING"`. |
 | `assistant` con `parent_tool_use_id` | Actividad de un subagente (`_feed_subagent`): sus palabras **no** entran en la respuesta. |
-| `user` / `tool_result` | `_tool_finished`: cierra el paso (`DONE` o `FAILED`), con la salida de Bash (hasta 8000 caracteres). Si es el resultado de un `Task`, cierra la tarjeta de subagente. |
+| `assistant` con `error` o `is_api_error_message` | Un error de la API escrito como mensaje (límite del plan, sesión caducada): su texto se guarda como `api_error` y no entra en la respuesta; una respuesta normal posterior lo borra. |
+| `user` / `tool_result` | `_tool_finished`: cierra el paso (`DONE` o `FAILED`), con la salida de Bash (hasta 8000 caracteres). Si es el resultado de un `Task`, cierra la tarjeta de subagente. Si un `SendMessage` despertó a un subagente (`resumedAgentId`), abre una tarjeta con el id de esa llamada. |
+| `user` con un informe devuelto (`origin.handback`, o el texto `<agent-message>`) | Cierra la tarjeta de ese agente con el informe que devolvió. |
 | `rate_limit_event` | Guarda los límites del plan (`_save_rate_limits`) para servirlos entre turnos. |
-| `result` | Guarda el resultado final; si la entrada está abierta, la cierra. |
+| `result` | Guarda el resultado final; si la entrada está abierta, la cierra. Con subagentes aún trabajando en segundo plano, abre el paso `wait_background_subagents` (`BackgroundWait`): Claude Code sigue vivo hasta que acaban y cada fin abre un mini turno propio (más mensajes y más líneas `result`). El paso cuenta los que quedan y se cierra con el último. |
 
 Al terminar el proceso:
 
 - Si hubo cancelación → `cancelled`.
-- Si no hay `result`, o `result.is_error`, o no hay `conversation_id` → `error` con el mensaje del resultado, los
-  `errors`, o las últimas 2000 bytes de `stderr`, en ese orden.
+- Si no hay `result`, o `result.is_error`, o no hay `conversation_id`, o quedó un `api_error` → `error` con ese
+  `api_error`, el mensaje del resultado, los `errors`, o los últimos 2000 bytes de `stderr`, en ese orden (un límite del
+  plan pasa a la tarjeta de cuota por `classify_error`).
 - Si el tiempo de silencio se agota (`TimeoutError`) → `error` «no respondió en N segundos».
 - Si el proceso no arranca (`OSError`, `ValueError`, `KeyError`) → `error` «no se pudo ejecutar».
 
@@ -2447,7 +2450,7 @@ Líneas JSON con campo `event`:
 | `init` | `init` con `conversation_id` (y modelo y carpeta). |
 | `permission_request` | Marca el permiso pendiente y emite `permission_request` con nonce. |
 | `step_update` | Según `step_type`: `agent_response` con `text_delta` → `delta`. Otros pasos → `status` (con `step_state`, `tool_name`, `detail`, `output` de hasta 8000 caracteres, `command`, `paths`, `exit_code`). Además: `update_steps` → `checklist`; `ask_question` → `question`; `invoke_subagent` → `subagent` (id `step:<índice>`); `write_file` de un `.md` dentro de `.gemini` → `artifact`. Los tipos `user_input`, `system_message`, `ephemeral_message`, `checkpoint`, `planner_response` no se muestran. |
-| `result` | Fin del turno: guarda modelo, modo, esfuerzo y carpeta (salvo `detached`), la conversación, el título propuesto (`custom_titles`, con el primer prompt si no hay), el uso (diferencia de la base de datos antes y después, `_decode_…`), y emite `done` con los subagentes actualizados. Si el resultado es `ERROR` sin texto → `error`. |
+| `result` | Fin del turno: guarda modelo, modo, esfuerzo y carpeta (salvo `detached`), la conversación, el título propuesto (`custom_titles`, con el primer prompt si no hay), el uso (diferencia de la base de datos antes y después, `_decode_…`), y emite `done` con los subagentes actualizados. Si el resultado es `ERROR` sin texto, o con texto pero su error es un límite del plan o una sesión caducada (`classify_error`) → `error`. |
 
 Si el proceso termina sin `result`: código distinto de cero → `error` con stderr; código cero → `done` con el texto
 acumulado. Si el silencio supera el límite → se termina el árbol de procesos y `error` «Agotado el tiempo (N s)».
@@ -7167,7 +7170,7 @@ Fuente: `app/build.gradle.kts`, `gradle/libs.versions.toml`, `gradle.properties`
 | `namespace` / `applicationId` | `dev.sergiomoral.loro` | el flavor `foss` añade `.foss` |
 | `compileSdk` / `targetSdk` | 35 / 35 | edge-to-edge obligatorio (ver §18) |
 | `minSdk` | 26 | Android 8.0 |
-| `versionCode` / `versionName` | 1 / `0.8.0` | fijos en el archivo; no hay cálculo automático |
+| `versionCode` / `versionName` | ver `app/build.gradle.kts` | fijos en el archivo; no hay cálculo automático |
 | Java / JVM target | 17 | `compileOptions` y `kotlinOptions` |
 | Compose BOM | 2024.10.01 | Material 3 y `material-icons-extended` |
 | OkHttp | 4.12.0 | toda la red (REST, SSE y WebSocket) |
@@ -8474,7 +8477,7 @@ el emulador o el móvil .
 - **`release`:** `isMinifyEnabled = false` y `proguardFiles(getDefaultProguardFile(…), "proguard-rules.pro")`.
   **`app/proguard-rules.pro` no existe.** Mientras no se active la minificación, el archivo no se usa, pero
   cualquier intento de activarla fallará o quedará sin reglas. Riesgo registrado en §19.
-- **Versión:** `versionCode = 1`, `versionName = "0.8.0"` fijos en el archivo. El flavor `foss` añade `-foss` al nombre.
+- **Versión:** `versionCode` y `versionName` fijos en `app/build.gradle.kts`. El flavor `foss` añade `-foss` al nombre.
 - **Actualizaciones:** `UpdatesScreen` muestra la versión de la app, del servidor y de los CLI de los motores; el permiso `REQUEST_INSTALL_PACKAGES` está declarado. Pendiente de verificar el flujo completo de descarga e instalación (no se han leído
   `UpdatesScreen` ni el servidor de actualizaciones en detalle).
 - **Distribución del dueño:** el APK de `playDebug` se entrega a mano a su móvil.

@@ -31,7 +31,7 @@
               <div class="font-medium text-on-surface truncate">${esc(d.name)} <span class="text-[11px] text-on-surface-variant">(${d.scope === 'readonly' ? LoroI18n.t('Read only') : 'Completo'})</span></div>
               <div class="text-[11px] text-on-surface-variant truncate">${esc(d.last_ip || LoroI18n.t('no IP'))} · ${esc(String(d.last_used_at || '').slice(0, 16).replace('T', ' '))}</div>
             </div>
-            <button type="button" data-revoke-device="${esc(d.id)}" class="btn btn-outline btn-sm text-error shrink-0">Revocar</button>
+            <button type="button" data-revoke-device="${esc(d.id)}" class="btn btn-outline btn-sm text-error shrink-0">${LoroI18n.t('Revoke')}</button>
           </div>
         `).join('');
         box.querySelectorAll('[data-revoke-device]').forEach((btn) => {
@@ -63,7 +63,7 @@
       if (!res.ok) { await LoroDialog.alert({ title: data.detail || LoroI18n.t('Could not create the code.') }); return; }
       const box = $('pair-code-box');
       box.classList.remove('hidden');
-      box.innerHTML = `<div>${LoroI18n.t('One-time code ({}, expires in 2 min):').replace('{}', scope === 'readonly' ? LoroI18n.t('Read only') : LoroI18n.t('Full'))} <strong class="font-code text-primary">${esc(data.code)}</strong></div>`;
+      box.innerHTML = `<div>${LoroI18n.t('One-time code ({}, expires in 2 min):').replace('{}', (data.scope || scope) === 'readonly' ? LoroI18n.t('Read only') : LoroI18n.t('Full'))} <strong class="font-code text-primary">${esc(data.code)}</strong></div>`;
       if (data.qr_data_uri) {
         box.innerHTML += `<img src="${data.qr_data_uri}" alt="${LoroI18n.t('Pairing QR code')}" class="mt-2 w-36 h-36 rounded-lg" />`;
       }
@@ -79,7 +79,7 @@
       const ok = await LoroDialog.confirm({
         title: LoroI18n.t('Switch to the Tailscale certificate?'),
         message: LoroI18n.t('Paired phones will stop connecting and you will have to scan the QR again. It applies when the server restarts.'),
-        ok: 'Cambiar certificado', danger: true,
+        ok: LoroI18n.t('Change certificate'), danger: true,
       });
       if (!ok) return;
       try {
@@ -139,11 +139,11 @@
       input.type = input.type === 'password' ? 'text' : 'password';
       $('token-eye').firstElementChild.textContent = input.type === 'password' ? 'visibility' : 'visibility_off';
     });
-    $('token-copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('token').value); banner(LoroI18n.t('Key copied.')); } catch (_) { $('token').select(); banner(LoroI18n.t('Could not copy: select the key and copy it by hand.')); } });
+    $('token-copy').addEventListener('click', async () => { if (await LoroSafe.copy($('token').value)) banner(LoroI18n.t('Key copied.')); else { $('token').select(); banner(LoroI18n.t('Could not copy: select the key and copy it by hand.')); } });
     $('token-new').addEventListener('click', async () => {
       const answer = await LoroDialog.form({
         title: LoroI18n.t('Generate a new key?'),
-        ok: 'Generar',
+        ok: LoroI18n.t('Generate'),
         fields: [
           { name: 'message', type: 'note', label: LoroI18n.t('The web page you have open will stop working until you scan the QR code again.') },
           { name: 'expel', type: 'checkbox', checked: true, label: LoroI18n.t('Also remove paired phones and computers (closes their open connections)') },

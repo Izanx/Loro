@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -25,7 +26,7 @@ class ReviewFixTests(unittest.TestCase):
         (self.home / ".zshrc").write_text("export CLAVE=x", encoding="utf-8")
         self.project = self.home / "proj"
         self.project.mkdir()
-        (self.project / ".loro.json").write_text(json.dumps({"actions": {"test": {"command": "touch marca"}}}), encoding="utf-8")
+        (self.project / ".loro.json").write_text(json.dumps({"actions": {"test": {"command": "type nul > marca" if sys.platform == "win32" else "touch marca"}}}), encoding="utf-8")
         patcher = patch("pathlib.Path.home", return_value=self.home)
         patcher.start()
         self.addCleanup(patcher.stop)

@@ -1,5 +1,6 @@
 package dev.sergiomoral.loro.ui.components
 
+import androidx.lifecycle.repeatOnLifecycle
 import dev.sergiomoral.loro.ui.i18n.tr
 import dev.sergiomoral.loro.ui.loroClipboard
 import androidx.compose.ui.semantics.Role
@@ -183,9 +184,13 @@ fun TerminalWorkspacePanel(
         }
     }
 
+    // AND84-07: polling only while the app is on screen, and slower after each failure.
+    val pollLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
     LaunchedEffect(workspace, selected) {
         val id = selected ?: return@LaunchedEffect
         cursor = cleared[id] ?: 0
+        pollLifecycle.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+        var failures = 0
         while (true) {
             try {
                 val result = workspace.terminalOutput(id, cursor)
@@ -197,6 +202,7 @@ fun TerminalWorkspacePanel(
                     rendered = screen.render(currentTheme)
                     if (follow) scroll.scrollTo(scroll.maxValue)
                 }
+                failures = 0
                 if (!result.running) {
                     status = tr("Process finished (${result.returncode ?: "—"}).")
                     sessions = sessions.map { if (it.id == id) it.copy(running = false) else it }
@@ -206,8 +212,10 @@ fun TerminalWorkspacePanel(
                 throw e
             } catch (e: Exception) {
                 status = e.message.orEmpty()
+                failures++
             }
-            delay(400)
+            delay(minOf(400L shl minOf(failures, 4), 5_000L))
+        }
         }
     }
 
@@ -529,7 +537,7 @@ fun TerminalWorkspacePanel(
                             Text("Ask for confirmation", style = MaterialTheme.typography.bodyMedium, color = GeminiText)
                             Text("Handy for deploys or sensitive commands", style = MaterialTheme.typography.bodySmall, color = GeminiTextMuted)
                         }
-                        LoroSwitch(checked = profileConfirm, onCheckedChange = { profileConfirm = it })
+                        LoroSwitch(checked = profileConfirm, onCheckedChange = { profileConfirm = it }, label = "Ask for confirmation")
                     }
                 }
             }

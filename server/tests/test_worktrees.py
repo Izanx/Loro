@@ -58,6 +58,20 @@ class WorktreeTests(unittest.TestCase):
         worktrees.remove(a)
         worktrees.remove(b)
 
+    def test_a_project_on_a_subfolder_of_the_repository_keeps_its_scope(self) -> None:
+        # FAB84-04: the scope is relative to the project (`src`), the patch to the repository (`web/src/k.txt`).
+        (self.repo / "web" / "src").mkdir()
+        tree = worktrees.create(self.repo / "web", self.store, "sub")
+        self.assertEqual(worktrees.rooted(tree, ["src", "."]), ["web/src", "web"])
+        (tree.workdir / "src").mkdir(exist_ok=True)
+        (tree.workdir / "src" / "k.txt").write_text("dentro\n", encoding="utf-8")
+        result = worktrees.merge(tree, ["src"])
+        self.assertTrue(result.applied, result)
+        self.assertEqual((self.repo / "web" / "src" / "k.txt").read_text(encoding="utf-8"), "dentro\n")
+        self.assertEqual(worktrees.files_outside_scope(["web/src/k.txt", "server.py"], worktrees.rooted(tree, ["src"])),
+                         ["server.py"])
+        worktrees.remove(tree)
+
     def test_not_a_repository(self) -> None:
         with tempfile.TemporaryDirectory() as plain:
             self.assertIsNone(worktrees.repo_root(plain))

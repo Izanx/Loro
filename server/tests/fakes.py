@@ -7,10 +7,28 @@ from __future__ import annotations
 
 import asyncio
 import re
+import sys
 from pathlib import Path
 from typing import Any
 
 SCENARIOS = {"ok", "edit", "quota_before", "claude_real_quota", "quota_after_edit", "fail_mid", "hang", "memory"}
+
+
+def python_program(folder: Path, name: str, script: str) -> Path:
+    """A fake engine written in Python that the server can start like the real program.
+
+    On macOS and Linux it is the script itself with a `#!python` line. Windows ignores that line, so it gets a `.cmd` that
+    runs the script with this same Python: no `sh`, no `sleep`, nothing the system may lack."""
+    if sys.platform != "win32":
+        program = folder / name
+        program.write_text(f"#!{sys.executable}\n{script}", encoding="utf-8")
+        program.chmod(0o755)
+        return program
+    (folder / f"{name}.py").write_text(script, encoding="utf-8")
+    program = folder / f"{name}.cmd"
+    program.write_text(f'@"{sys.executable}" "{folder / (name + ".py")}" %*\r\n', encoding="utf-8")
+    return program
+
 
 
 class JsonBody:

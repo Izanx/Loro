@@ -47,6 +47,7 @@ import kotlin.math.sin
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.BorderStroke
@@ -276,10 +277,17 @@ private fun Modifier.navigationAndImePadding(): Modifier = this
  * Pill switch in the Vox palette: dark blue track with a check when on.
  *
  * With a null [onCheckedChange] the switch only shows the state: the row that holds it is the control (see
- * `SwitchRow`), so touching the text works and a screen reader reads the title and the state as one thing.
+ * `SwitchRow`), so touching the text works and a screen reader reads the title and the state as one thing. When the
+ * title is a separate Text next to a live switch, pass it as [label] so a screen reader names the control.
  */
 @Composable
-fun LoroSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: Modifier = Modifier, enabled: Boolean = true) {
+fun LoroSwitch(
+    checked: Boolean,
+    onCheckedChange: ((Boolean) -> Unit)?,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    label: String? = null,
+) {
     val offset by androidx.compose.animation.core.animateDpAsState(if (checked) 20.dp else 2.dp, label = "thumb")
     val track by androidx.compose.animation.animateColorAsState(if (checked) GeminiPrimaryContainer else GeminiSurfaceContainer, label = "track")
     val border by androidx.compose.animation.animateColorAsState(if (checked) GeminiBlue else GeminiOutlineVariant, label = "border")
@@ -289,6 +297,8 @@ fun LoroSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier
             if (onCheckedChange != null) {
                 Modifier.minimumInteractiveComponentSize()
                     .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
+                    // The title is a sibling Text: TalkBack would read «switch, on» with no name (FAB84-09).
+                    .then(if (label != null) Modifier.semantics { contentDescription = tr(label) } else Modifier)
             } else {
                 Modifier.clearAndSetSemantics { }
             },

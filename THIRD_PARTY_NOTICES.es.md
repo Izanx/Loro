@@ -15,6 +15,8 @@ Se sirven desde la propia web de Loro y van dentro de la app Android; no se pide
 | Ubuntu | Ubuntu Font Licence 1.0 | <https://ubuntu.com/legal/font-licence> |
 | Material Symbols Outlined (iconos) | Apache-2.0 | [Google Fonts](https://fonts.google.com/icons) |
 
+Los textos completos de las licencias de las fuentes (SIL OFL 1.1, Apache-2.0 y Ubuntu Font Licence 1.0) están en la carpeta `licenses/`.
+
 ## Web y editor (`server/loro_api/web/static/vendor/`)
 
 Versiones, origen y SHA-256 de cada archivo en `server/loro_api/web/static/vendor/README.md`.

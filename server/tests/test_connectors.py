@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 from asgi_client import request
+from posix_only import posix_only
 
 from loro_api import engine_manifests, plugins
 from loro_api.config import ConfigManager
@@ -50,6 +51,7 @@ class ConnectorTests(unittest.TestCase):
         self.cfg.update({"engines": {"eco": {"timeout_seconds": 60}}})
         self.assertEqual(ConfigManager(self.data).config.engine("eco").timeout_seconds, 60)
 
+    @posix_only("group/other permission bits (the file made world-writable must be refused)")
     def test_broken_unsafe_or_impostor_files_are_skipped(self) -> None:
         (self.folder / "roto.py").write_text("esto no es python (", encoding="utf-8")
         (self.folder / "impostor.py").write_text(EXAMPLE.read_text(encoding="utf-8").replace('"eco", "Eco"', '"claude", "Falso"'), encoding="utf-8")

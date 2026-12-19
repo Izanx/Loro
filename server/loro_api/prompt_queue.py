@@ -14,7 +14,7 @@ import sqlite3
 import uuid
 from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -36,7 +36,6 @@ QUOTA_BACK_PERCENT = 5
 STOPPED = "stopped"  # the user stopped a turn, or one failed
 QUOTA = "quota"
 RESTART = "restart"  # nothing goes out by itself after the server restarts
-HELD = "held"  # it came from a client that had kept it for a while
 
 
 class QueuedAttachment(BaseModel):
@@ -172,7 +171,19 @@ class QueueStore:
 
     def unpause_all(self) -> None:
         with self._connection(write=True) as conn:
-            conn.execute("DELETE FROM state")
+            conn.execute("DELETE FROM state WHERE key LIKE 'paused:%'")
+
+    def mark_started(self, item_id: str) -> None:
+        """FAB84-02: remember that this message already started a turn, so a client that resends it (the answer was lost on
+        a bad network) does not make the agent do the same thing twice. Kept for a day."""
+        now = datetime.now(UTC)
+        with self._connection(write=True) as conn:
+            conn.execute("INSERT OR REPLACE INTO state (key, value) VALUES (?, ?)", (f"started:{item_id}", now.isoformat()))
+            conn.execute("DELETE FROM state WHERE key LIKE 'started:%' AND value < ?", ((now - timedelta(days=1)).isoformat(),))
+
+    def was_started(self, item_id: str) -> bool:
+        with self._connection() as conn:
+            return conn.execute("SELECT 1 FROM state WHERE key = ?", (f"started:{item_id}",)).fetchone() is not None
 
 
 class NotYet(Exception):
@@ -244,7 +255,7 @@ class PromptQueue:
             folder = self._folder(item)
             # «behind» comes before the blocker: the second message waits for the first one, which is what
             # the owner reads (the turn in its way is the first message's reason too).
-            reason = self._pause_of(item) or ("held" if item.get("hold") else "") or ("behind" if folder in ahead else "") \
+            reason = self._pause_of(item) or ("held" if item.get("hold") or item.get("paused") else "") or ("behind" if folder in ahead else "") \
                 or self._blocker_reason(item)
             ahead.add(folder)
             reasons.append(reason)
@@ -279,6 +290,8 @@ class PromptQueue:
     # ----- What clients do -----
 
     def add(self, request: QueueRequest) -> dict[str, Any]:
+        if request.id and self.store.was_started(request.id):
+            return self.snapshot()  # FAB84-02: a resend of a message that already left the queue and started
         items = self.store.items()
         if len(items) >= MAX_QUEUED:
             raise HTTPException(status_code=409, detail="The queue is full")
@@ -296,7 +309,7 @@ class PromptQueue:
         elif not any(self._folder(i) == project for i in items):
             self.store.pause("", project)
         if request.hold:
-            self.store.pause(HELD)
+            item["paused"] = True  # FAB84-15: only this message waits; the rest of the queue goes on
         self.store.add(item)
         self._changed()
         self.kick()
@@ -421,6 +434,7 @@ class PromptQueue:
                     continue
                 # Removed only once it started: a stop between the two leaves it in the queue (and the restart
                 # pause asks the owner), never lost without a trace (ORC-13).
+                self.store.mark_started(str(item["id"]))
                 self.store.delete(item["id"])
                 self._tell({"type": "queue_started", "item": item, "_run": run})
                 self._changed()

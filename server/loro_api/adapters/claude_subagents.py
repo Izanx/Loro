@@ -13,11 +13,15 @@ Nothing is written by Loro: the transcript is enough to rebuild the card of the 
 from __future__ import annotations
 
 import json
+import re
+import textwrap
 import time
 from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from .. import i18n
 from ..subagents import ACTIVITY_LIMIT, action_view, clip_report
 
 Describe = Callable[[str, dict[str, Any]], tuple[str, str]]  # (tool name, input) -> (normalised name, detail)
@@ -26,6 +30,78 @@ MAX_FILE_BYTES = 40 * 1024 * 1024
 RUNNING_STATUSES = {"async_launched", "launched", "running", "in_progress"}
 # A subagent with no end in its transcript counts as cut short when nothing was written for this long.
 STALE_SECONDS = 300
+# The step that says the CLI is still alive only because subagents it left in the background are working.
+WAIT_TOOL = "wait_background_subagents"
+# A subagent's final report as the parent session receives it when it is not inside the stream line's `origin`.
+_HANDBACK_RE = re.compile(r'<agent-message from="([^"]+)">\s*\[Subagent hand-back\].*?The report follows:\n(.*?)(?:</agent-message>|\Z)',
+                          re.DOTALL)
+
+
+def resumed_agent(result: Any) -> str:
+    """The agent id a `SendMessage` woke up (its `toolUseResult` says `resumedAgentId`), or ""."""
+    meta = result if isinstance(result, dict) else {}
+    return str(meta.get("resumedAgentId") or meta.get("revivedAgentId") or "") if meta.get("success", True) else ""
+
+
+def handback(entry: dict[str, Any], text: str) -> tuple[str, str] | None:
+    """(agent id, report) when a user line of the main session is the final report a subagent handed back."""
+    origin = entry.get("origin")
+    if isinstance(origin, dict) and origin.get("handback") and origin.get("from"):
+        return str(origin["from"]), str(origin.get("handbackReportText") or "").strip()
+    found = _HANDBACK_RE.search(text)
+    if found is None:
+        return None
+    return found.group(1), textwrap.dedent(found.group(2)).strip()
+
+
+class BackgroundWait:
+    """After Claude Code answers, subagents it launched in the background keep the CLI running (and the turn open)
+    until they end; meanwhile nothing else would show. One step says how many are still working."""
+
+    def __init__(self, steps: list[dict[str, Any]]) -> None:
+        self.steps = steps
+        self.index: int | None = None
+        self.count = 0
+
+    @staticmethod
+    def _detail(count: int) -> str:
+        return i18n.t("One subagent still working") if count == 1 else i18n.t("{} subagents still working", count)
+
+    def _event(self, state: str) -> dict[str, Any]:
+        assert self.index is not None
+        step = self.steps[self.index]
+        event = {"type": "status", "state": "tool", "tool_name": WAIT_TOOL, "detail": step["detail"],
+                 "step_state": state, "step_index": self.index, "started_at": step["started_at"]}
+        if state != "RUNNING":
+            event["ended_at"] = step["ended_at"]
+        return event
+
+    def update(self, running: int) -> list[dict[str, Any]]:
+        """The answer ended (or a subagent did): open the step, change its count, or close it when none is left."""
+        if self.index is None:
+            if running <= 0:
+                return []
+            self.steps.append({"kind": "tool", "tool_name": WAIT_TOOL, "detail": self._detail(running),
+                               "started_at": datetime.now(UTC).isoformat()})
+            self.index, self.count = len(self.steps) - 1, running
+            return [self._event("RUNNING")]
+        if running == self.count or self.steps[self.index].get("step_state"):
+            return []
+        if running <= 0:
+            return self.close(False)
+        self.count = running
+        self.steps[self.index]["detail"] = self._detail(running)
+        return [self._event("RUNNING")]
+
+    def close(self, failed: bool) -> list[dict[str, Any]]:
+        """The turn ended: the step ends with it (failed when the turn was cut)."""
+        if self.index is None or self.steps[self.index].get("step_state"):
+            return []
+        step = self.steps[self.index]
+        step["step_state"] = "FAILED" if failed else "DONE"
+        step["ended_at"] = datetime.now(UTC).isoformat()
+        self.count = 0
+        return [self._event(step["step_state"])]
 
 
 def _object(line: str) -> dict[str, Any]:

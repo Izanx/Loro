@@ -62,8 +62,8 @@ const LoroPalette = (() => {
     if (dialog) return dialog.close();
     const made = LoroDialog.create(LoroI18n.t('Go to…'), 'wide');
     dialog = made.dialog;
-    made.box.innerHTML = `<input data-query autocomplete="off" aria-label="${LoroI18n.t('Go to…')}" placeholder="${LoroI18n.t('Go to…')} (${LoroI18n.t('type > for commands')})" class="input input-bordered w-full">
-      <div data-results data-no-i18n role="listbox" class="mt-2 max-h-[55vh] overflow-y-auto flex flex-col gap-0.5"></div>`;
+    made.box.innerHTML = `<input data-query autocomplete="off" role="combobox" aria-expanded="true" aria-controls="palette-results" aria-autocomplete="list" aria-label="${LoroI18n.t('Go to…')}" placeholder="${LoroI18n.t('Go to…')} (${LoroI18n.t('type > for commands')})" class="input input-bordered w-full">
+      <div data-results id="palette-results" data-no-i18n role="listbox" class="mt-2 max-h-[55vh] overflow-y-auto flex flex-col gap-0.5"></div>`;
     const input = dialog.querySelector('[data-query]');
     const list = dialog.querySelector('[data-results]');
     const all = commands();
@@ -72,12 +72,14 @@ const LoroPalette = (() => {
     let round = 0;
 
     function paint() {
-      list.innerHTML = shown.map((item, index) => `<button type="button" role="option" data-index="${index}" aria-selected="${index === chosen}"
+      list.innerHTML = shown.map((item, index) => `<button type="button" role="option" id="palette-option-${index}" data-index="${index}" aria-selected="${index === chosen}"
         class="btn btn-ghost btn-sm w-full justify-start gap-2 text-left font-normal ${index === chosen ? 'btn-active' : ''}">
         <span class="material-symbols-outlined text-[18px]" aria-hidden="true">${item.icon}</span>
         <span class="min-w-0 flex-1 truncate">${LoroSafe.esc(item.label)}</span><span class="${item.kind === 'action' && item.hint ? 'lo-kbd' : 'text-[11px] opacity-70'}">${LoroSafe.esc(item.hint || '')}</span></button>`).join('')
         || `<p class="p-2 text-sm text-on-surface-variant">${LoroI18n.t('Nothing found.')}</p>`;
       list.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+      if (shown.length) input.setAttribute('aria-activedescendant', `palette-option-${chosen}`);
+      else input.removeAttribute('aria-activedescendant');
     }
 
     async function filter() {

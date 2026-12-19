@@ -255,6 +255,7 @@ class TrayController:
                 cfg_mgr=self.cfg_mgr,
                 on_restart_requested=self.restart_server,
             )
+            self._notify_rescued_work()
             uv_kwargs: dict = {
                 "host": serve_host,
                 "port": cfg.port,
@@ -275,6 +276,25 @@ class TrayController:
                 daemon=True,
             )
             self._server_thread.start()
+
+    def _notify_rescued_work(self) -> None:
+        """A restart saved the unfinished work of some delegated tasks as patches: tell the owner once (it was only in the log)."""
+        folder = self.cfg_mgr.data_dir / "interrupted-tasks"
+        seen = folder / ".seen"
+        try:
+            since = seen.stat().st_mtime if seen.exists() else 0.0
+            fresh = [p for p in folder.glob("*.patch") if p.stat().st_mtime > since]
+            if not fresh:
+                return
+            seen.touch()
+            if self.icon is not None and hasattr(self.icon, "notify"):
+                self.icon.notify(
+                    i18n.t("A restart interrupted {} delegated tasks; their unfinished work was saved in {}.")
+                    .replace("{}", str(len(fresh)), 1).replace("{}", str(folder), 1),
+                    "Loro",
+                )
+        except Exception:
+            pass
 
     def _run_uvicorn(self) -> None:
         self._running = True

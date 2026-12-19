@@ -239,7 +239,15 @@ function Install-Loro {
     $selfDir = ''
     if ($PSCommandPath) { $selfDir = Split-Path -Parent $PSCommandPath }
     if (-not $source -and $selfDir -and (Test-Path (Join-Path $selfDir 'pyproject.toml')) -and (Test-Path (Join-Path $selfDir 'server\loro_api'))) { $source = $selfDir }
-    if (-not $source) { $source = $DefaultSource }
+    if (-not $source) {
+        # The newest published release (pre-releases count), not the development branch; the branch is only the fallback (offline).
+        $source = $DefaultSource
+        try {
+            $releases = Invoke-RestMethod -Uri 'https://api.github.com/repos/Izanx/Loro/releases?per_page=1' -TimeoutSec 15 -UseBasicParsing
+            $tag = @($releases)[0].tag_name
+            if ($tag -match '^v[0-9][0-9A-Za-z._-]*$') { $source = 'https://github.com/Izanx/Loro/archive/refs/tags/' + $tag + '.zip' }
+        } catch { }
+    }
     if (-not $source) {
         Stop-Install (T 'This installer has no download address yet. Pass one with --source or LORO_SOURCE.' 'Este instalador a\u00fan no tiene direcci\u00f3n de descarga. Indica una con --source o LORO_SOURCE.')
     }

@@ -9,10 +9,8 @@
     }
 
     function copyPlain(text) {
-      navigator.clipboard?.writeText(String(text || '')).then(
-        () => window.LoroToast?.show({ icon: 'content_copy', message: LoroI18n.t('Copied') }),
-        () => {},
-      );
+      LoroSafe.copy(text).then((done) => window.LoroToast?.show(
+        done ? { icon: 'content_copy', message: LoroI18n.t('Copied') } : { icon: 'error', message: LoroI18n.t('Could not copy') }));
     }
 
     async function deleteConversation(cid) {

@@ -36,7 +36,14 @@ def register(app: FastAPI, processes: EngineProcesses, slots: RunSlots) -> None:
                 raise HTTPException(409, i18n.t("Wait for active turns to finish before restarting an engine."))
             try:
                 # psutil rechecks identity before signalling. No await between the busy check and the signal.
+                children = row.process.children(recursive=True)
                 row.process.terminate()
+                # A Windows .cmd engine is cmd.exe plus node: ending only the root leaves the engine running.
+                for child in children:
+                    try:
+                        child.terminate()
+                    except psutil.Error:
+                        pass
             except psutil.NoSuchProcess as error:
                 raise HTTPException(404, i18n.t("That engine process is no longer available.")) from error
             except (psutil.Error, OSError) as error:

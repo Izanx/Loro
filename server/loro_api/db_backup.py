@@ -132,28 +132,41 @@ def backup_all(data_dir: Path, *, keep: int = 7) -> list[Path]:
     cipher = _cipher(_backup_key(data_dir))
     stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S-%f")
     made: list[Path] = []
+    failed: list[str] = []
     for db_path in sorted(data_dir.glob("*.sqlite3")):
-        with tempfile.TemporaryDirectory(dir=folder) as tmp:  # the clear copy never outlives this block
-            plain = Path(tmp) / db_path.name
-            source = sqlite3.connect(f"{db_path.as_uri()}?mode=ro", uri=True)
-            target = sqlite3.connect(plain)
-            try:
-                source.backup(target)
-            finally:
-                target.close()
-                source.close()
-            nonce = os.urandom(_NONCE_BYTES)
-            sealed = nonce + cipher.encrypt(nonce, plain.read_bytes(), None)
-            partial = Path(tmp) / "sealed"
-            partial.write_bytes(sealed)
-            os.chmod(partial, 0o600)
-            dest = folder / f"{db_path.name}.{stamp}.enc"
-            os.replace(partial, dest)
+        dest = folder / f"{db_path.name}.{stamp}.enc"
+        try:
+            _seal_copy(db_path, folder, cipher, dest)
+        except (sqlite3.Error, OSError):  # one damaged database must not leave the others without a copy
+            logger.error("Could not back up %s", db_path.name, exc_info=True)
+            failed.append(db_path.name)
+            continue
         made.append(dest)
         for old in sorted(folder.glob(f"{db_path.name}.*.enc"), reverse=True)[keep:]:
             with suppress(OSError):
                 old.unlink()
+    if failed:
+        logger.error("Backup incomplete, no copy of: %s", ", ".join(failed))
     return made
+
+
+def _seal_copy(db_path: Path, folder: Path, cipher: Any, dest: Path) -> None:
+    """Encrypts a consistent copy of the database into `dest`; the clear copy never outlives the call."""
+    with tempfile.TemporaryDirectory(dir=folder) as tmp:
+        plain = Path(tmp) / db_path.name
+        source = sqlite3.connect(f"{db_path.as_uri()}?mode=ro", uri=True)
+        target = sqlite3.connect(plain)
+        try:
+            source.backup(target)
+        finally:
+            target.close()
+            source.close()
+        nonce = os.urandom(_NONCE_BYTES)
+        sealed = nonce + cipher.encrypt(nonce, plain.read_bytes(), None)
+        partial = Path(tmp) / "sealed"
+        partial.write_bytes(sealed)
+        os.chmod(partial, 0o600)
+        os.replace(partial, dest)
 
 
 def backup_if_due(data_dir: Path, every_hours: int) -> list[Path]:

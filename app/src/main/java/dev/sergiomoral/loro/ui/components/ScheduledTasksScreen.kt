@@ -252,11 +252,11 @@ private fun NewTaskDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    LoroSwitch(sameConversation, { sameConversation = it })
+                    LoroSwitch(sameConversation, { sameConversation = it }, label = "Always continue in the same conversation")
                     Text("Always continue in the same conversation", Modifier.weight(1f))
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    LoroSwitch(onlyIfChanged, { onlyIfChanged = it })
+                    LoroSwitch(onlyIfChanged, { onlyIfChanged = it }, label = "Only if the project has changed since the last run")
                     Text("Only if the project has changed since the last run", Modifier.weight(1f))
                 }
             }

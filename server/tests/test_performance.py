@@ -78,7 +78,7 @@ class PerformanceTests(unittest.TestCase):
         self.assertIsNone(other.poll())
 
         _, view, _ = request(self.app, "GET", "/performance", token=self.owner)
-        row, = view["engines"]
+        row = next(r for r in view["engines"] if r["pid"] == child.pid)  # (the venv launcher on Windows adds a child process)
         self.assertEqual(row["conversation_id"], "turn-conversation")
         self.assertTrue(row["in_turn"])
         self.assertFalse(row["can_restart"])
@@ -87,7 +87,7 @@ class PerformanceTests(unittest.TestCase):
 
         runtime["active_proc"] = None
         _, view, _ = request(self.app, "GET", "/performance", token=self.owner)
-        row, = view["engines"]
+        row = next(r for r in view["engines"] if r["pid"] == child.pid)
         self.assertFalse(row["in_turn"])
         self.assertTrue(row["can_restart"])
         self.assertEqual(post(f"{path}?started_at={row['started_at'] - 1}"), 404)

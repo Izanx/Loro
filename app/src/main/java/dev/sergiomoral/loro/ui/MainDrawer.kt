@@ -3,6 +3,7 @@ package dev.sergiomoral.loro.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import dev.sergiomoral.loro.ui.components.ConversationNotesDialog
@@ -15,7 +16,7 @@ import dev.sergiomoral.loro.ui.components.countedQuotaOf
 @Composable
 internal fun MainDrawer(state: MainUiState, viewModel: MainViewModel, ui: MainScreenUi, closeDrawer: () -> Unit) {
     val nodePrefs = state.settings.client.node(state.settings.activeNodeId)
-    var notesFor by remember { mutableStateOf<String?>(null) }
+    var notesFor by rememberSaveable { mutableStateOf<String?>(null) }
     notesFor?.let { cid ->
         ConversationNotesDialog(
             NotesActions(

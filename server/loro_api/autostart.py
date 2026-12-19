@@ -146,7 +146,9 @@ def disable_autostart() -> tuple[bool, str]:
             return True, i18n.t("LaunchAgent removed")
 
         if system == "Linux":
-            subprocess.run(["systemctl", "--user", "disable", "--now", "loro-api.service"], capture_output=True)
+            # `--now` would stop this very server when it is the unit's process: the phone would lose it.
+            stop_now = [] if os.environ.get("INVOCATION_ID") else ["--now"]
+            subprocess.run(["systemctl", "--user", "disable", *stop_now, "loro-api.service"], capture_output=True)
             _linux_service_path().unlink(missing_ok=True)
             return True, i18n.t("User systemd service removed")
 

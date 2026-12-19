@@ -36,7 +36,7 @@ window.LoroEngines = (() => {
 
   function commandBox(command) {
     if (!command) return '';
-    return `<div class="mt-2 flex items-center gap-2 rounded-DEFAULT bg-[#090A0E] border border-outline-variant px-3 py-2">
+    return `<div class="mt-2 flex items-center gap-2 rounded-DEFAULT bg-surface-container-high border border-outline-variant px-3 py-2">
       <code class="flex-1 min-w-0 overflow-x-auto whitespace-nowrap font-code text-[12.5px] text-primary">${esc(command)}</code>
       <button type="button" data-engine-action="copy" data-copy="${esc(command)}" class="btn btn-sm shrink-0 gap-1">
         <span class="material-symbols-outlined text-[14px]" aria-hidden="true">content_copy</span>${LoroI18n.t('Copy')}</button></div>`;
@@ -89,9 +89,9 @@ window.LoroEngines = (() => {
   function advancedFields(e) {
     const s = e.settings;
     return `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-      <label class="sm:col-span-2 flex flex-col gap-1"><span class="font-label text-[12px] font-semibold text-on-surface">Programa</span>
+      <label class="sm:col-span-2 flex flex-col gap-1"><span class="font-label text-[12px] font-semibold text-on-surface">${LoroI18n.t('Program')}</span>
         <div class="flex gap-2"><input data-engine-field="bin" value="${esc(s.bin)}" placeholder="Automatic detection" class="${inputCls}" />
-        <button type="button" data-engine-action="detect" class="btn btn-sm shrink-0">Detectar</button></div>
+        <button type="button" data-engine-action="detect" class="btn btn-sm shrink-0">${LoroI18n.t('Detect')}</button></div>
         <span class="text-[12px] text-on-surface-variant">${LoroI18n.t('Leave it empty and Loro finds it. Only needed if you installed it somewhere unusual.')}</span></label>
       <label class="flex flex-col gap-1"><span class="font-label text-[12px] font-semibold text-on-surface">${LoroI18n.t('Default model')}</span>
         <input data-engine-field="default_model" value="${esc(s.default_model)}" placeholder="Default" class="${inputCls}" />
@@ -104,7 +104,7 @@ window.LoroEngines = (() => {
         <span class="text-[12px] text-on-surface-variant">More reasoning = more considered answers, but slower and using more.</span></label>
       <label class="flex flex-col gap-1"><span class="font-label text-[12px] font-semibold text-on-surface">${LoroI18n.t('Longest silence allowed')}</span>
         <div class="flex items-center gap-2"><input type="number" min="1" max="120" data-engine-field="timeout_minutes" value="${Math.round(s.timeout_seconds / 60)}" class="${inputCls} w-24" />
-        <span class="text-[13px] text-on-surface-variant">minutos</span></div>
+        <span class="text-[13px] text-on-surface-variant">${LoroI18n.t('minutes')}</span></div>
         <span class="text-[12px] text-on-surface-variant">${LoroI18n.t('A task can run as long as it needs. It is only stopped if the agent writes nothing for this long.')}</span></label>
     </div>`;
   }
@@ -126,11 +126,11 @@ window.LoroEngines = (() => {
       <p class="text-[13.5px] leading-relaxed text-on-surface-variant">${esc(e.summary)}</p>
       ${pendingSteps(e)}
       ${st.installed ? permissionCards(e) : ''}
-      ${mode === 'setup' ? `<details class="collapse collapse-arrow border border-base-300 bg-base-100"><summary class="collapse-title font-semibold">Ajustes avanzados</summary><div class="collapse-content">${advancedFields(e)}</div></details>` : ''}
+      ${mode === 'setup' ? `<details class="collapse collapse-arrow border border-base-300 bg-base-100"><summary class="collapse-title font-semibold">${LoroI18n.t('Advanced settings')}</summary><div class="collapse-content">${advancedFields(e)}</div></details>` : ''}
       <div data-engine-result class="hidden rounded-md px-3 py-2 text-[13px]"></div>
       <div class="flex flex-wrap gap-2">
         ${mode === 'setup' && st.installed ? `<button type="button" data-engine-action="save" class="btn btn-primary btn-sm">Save</button>` : ''}
-        ${st.installed && st.logged_in !== false ? `<button type="button" data-engine-action="test" class="btn btn-sm gap-1.5"><span class="material-symbols-outlined text-[16px] text-primary" aria-hidden="true">play_arrow</span>Probar</button>` : ''}
+        ${st.installed && st.logged_in !== false ? `<button type="button" data-engine-action="test" class="btn btn-sm gap-1.5"><span class="material-symbols-outlined text-[16px] text-primary" aria-hidden="true">play_arrow</span>${LoroI18n.t('Test')}</button>` : ''}
         <button type="button" data-engine-action="recheck" class="btn btn-sm gap-1.5"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">refresh</span>${LoroI18n.t('Check again')}</button>
       </div>
     </article>`;
@@ -194,7 +194,7 @@ window.LoroEngines = (() => {
       const id = cardEl?.dataset.engine;
       const action = button.dataset.engineAction;
       if (action === 'copy') {
-        try { await navigator.clipboard.writeText(button.dataset.copy); button.lastChild.textContent = LoroI18n.t('Copied'); } catch (_) {}
+        button.lastChild.textContent = LoroI18n.t((await LoroSafe.copy(button.dataset.copy)) ? 'Copied' : 'Could not copy');
         return;
       }
       button.disabled = true;

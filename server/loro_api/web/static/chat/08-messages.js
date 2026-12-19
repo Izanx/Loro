@@ -583,14 +583,24 @@
     function renderMermaidBlocks(rootEl) {
       if (!window.mermaid || !rootEl) return;
       try {
-        if (!window.__mermaidInited) {
-          window.mermaid.initialize({ startOnLoad: false, theme: document.documentElement.classList.contains('light') ? 'default' : 'dark' });
-          window.__mermaidInited = true;
+        const theme = document.documentElement.classList.contains('light') ? 'default' : 'dark';
+        if (window.__mermaidTheme !== theme) {  // first time, or the app changed between light and dark (FAB84-06)
+          window.mermaid.initialize({ startOnLoad: false, theme });
+          if (window.__mermaidTheme) {  // diagrams already drawn are drawn again from their source
+            document.querySelectorAll('.mermaid[data-processed][data-src]').forEach((node) => {
+              node.textContent = node.dataset.src;
+              node.removeAttribute('data-processed');
+            });
+          }
+          window.__mermaidTheme = theme;
         }
         const nodes = rootEl.querySelectorAll('.mermaid:not([data-processed])');
+        nodes.forEach((node) => { if (!node.dataset.src) node.dataset.src = node.textContent; });
         if (nodes.length) window.mermaid.run({ nodes });
       } catch (_) {}
     }
+    new MutationObserver(() => renderMermaidBlocks(document.body))
+      .observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
     async function openArtifactModal(path) {
       const dlg = document.getElementById('artifact-dialog');
@@ -735,12 +745,13 @@
     function copyErrorDetail(idx, button) {
       const text = String(messages[idx]?.text || '').split('\n').pop().replace(/^⚠️\s*/, '').trim();
       if (!text) return;
-      navigator.clipboard?.writeText(text).catch(() => {});
+      LoroSafe.copy(text).then((done) => {
       const label = button.querySelector('span:last-child');
       if (label) {
-        label.textContent = LoroI18n.t('Copied');
+        label.textContent = LoroI18n.t(done ? 'Copied' : 'Could not copy');
         setTimeout(() => { label.textContent = LoroI18n.t('Copy the detail'); }, 1500);
       }
+      });
     }
 
     function retryAssistantMsg(idx) {
@@ -884,7 +895,7 @@
           : line.startsWith('@@') ? 'text-primary' : 'text-on-surface-variant';
         return `<span class="${tone}">${esc(line)}</span>`;
       }).join('\n');
-      return `<pre class="mt-1 max-h-60 overflow-auto rounded bg-[#090A0E] p-2 font-code text-[11px] leading-snug whitespace-pre">${lines}</pre>`;
+      return `<pre class="mt-1 max-h-60 overflow-auto rounded bg-surface-container-high p-2 font-code text-[11px] leading-snug whitespace-pre">${lines}</pre>`;
     }
 
     function toggleSteps(idx) {

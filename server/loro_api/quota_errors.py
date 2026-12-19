@@ -28,6 +28,7 @@ _QUOTA_PATTERNS = [
     r"(?:http|status|code|error)\D{0,3}429\b|\b429 too many",  # HTTP Too Many Requests (not «line 429»)
     r"too many requests",
     r"out of (credits|tokens)",
+    r"exceed (?:your )?available credits|insufficient credits",  # OpenRouter via OpenCode ("…add credits.")
     r"ai credits balance is too low",    # agy CLI
     r"insufficient[_ ]quota",            # OpenAI API keys
     r"cuota (agotada|excedida)",

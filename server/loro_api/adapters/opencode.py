@@ -22,7 +22,7 @@ from typing import Any
 from .. import i18n, project_secrets, subagents
 from ..config import ServerConfig, env_value, get_default_data_dir
 from ..engine_paths import find_program
-from ..engine_processes import option_value
+from ..engine_processes import cmd_script_unsafe, option_value
 from ..engines import (
     extract_send_files,
     process_group_kwargs,
@@ -756,6 +756,9 @@ class OpenCodeAdapter:
             return
         cid = conversation_id if conversation_id is not None else state.get("conversation_id")
         cid = str(cid) if isinstance(cid, str) and cid else None
+        if ctx.runtime.get("cancel_requested"):  # SRV84-01: Stop came in while the turn was still being prepared
+            yield {"type": "cancelled", "message": i18n.t("Run cancelled")}
+            return
         runtime = ctx.runtime
         runtime.update(
             active_proc=None,
@@ -827,6 +830,10 @@ class OpenCodeAdapter:
             cmd.extend(["--agent", "build", "--auto"])
         for path in attachments:
             cmd.extend(["-f", str(path)])
+
+        if cmd_script_unsafe(cmd):  # a path with `&` or `%` given to `opencode.cmd` would run as a command (MP84-05)
+            yield {"type": "error", "message": i18n.t("OpenCode is a .cmd launcher and an attachment name could run as a command. Rename the file.")}
+            return
 
         started = time.monotonic()
         timeout = settings.timeout_seconds

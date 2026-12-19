@@ -9,6 +9,8 @@ import unittest
 from pathlib import Path
 from typing import Any
 
+from fakes import python_program
+
 from loro_api.adapters import AgentRunContext
 from loro_api.adapters.approvals import Approvals
 from loro_api.adapters.codex import CodexAdapter
@@ -129,11 +131,9 @@ class CodexAdapterTests(unittest.IsolatedAsyncioTestCase):
     async def test_a_safe_turn_asks_and_is_kept_like_any_other(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
-            binary = root / "codex"
             thread = "01234567-89ab-cdef-0123-456789abcdef"
-            binary.write_text(f"#!{sys.executable}\nimport sys\nassert sys.argv[1] == 'app-server'\n"
-                              + FAKE_CODEX.replace('"t-1"', f'"{thread}"'), encoding="utf-8")
-            binary.chmod(0o755)
+            binary = python_program(root, "codex", "import sys\nassert sys.argv[1] == 'app-server'\n"
+                                    + FAKE_CODEX.replace('"t-1"', f'"{thread}"'))
             cfg = ConfigManager(root / "data")
             cfg.config.engine("codex").bin = str(binary)
             state: dict[str, Any] = {"engine": "codex", "safe_mode": True, "workdir": str(root)}

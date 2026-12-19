@@ -16,4 +16,5 @@ Rules that always apply:
   Spanish line.
 - Web and Android show the same features: a change to one usually needs the other.
 - Nothing personal in the repository: no real paths, names, e-mail addresses, keys or screenshots of someone's computer.
+  - Accepted exception (owner's decision, 0.8.4 review PUB84-07): the project's public contact address `contacto@sergiomoral.dev` in `SECURITY*.md` and `CODE_OF_CONDUCT.md`, and the owner's name inside the Android package `dev.sergiomoral.loro` (it cannot change without breaking updates). Nothing else.
 - Do not use `git commit -a` or `git add -A` blindly: add the files you changed, and look at `git status` first.

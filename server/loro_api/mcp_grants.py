@@ -91,6 +91,7 @@ class McpGrant:
     read_only: bool = False
     allow_publish: bool = False
     ask_first: bool = False  # the owner is asked (a card) before a tool that writes or runs commands
+    sandboxed: bool = False  # SEC84-01: the engine runs inside a sandbox: what Loro runs for it must be approved, it is the way out
     runtime: Any = None  # the turn's runtime, where the card waits for its answer
     deadline: float = 0.0
     disabled_tools: tuple[str, ...] = ()
@@ -125,7 +126,7 @@ class McpGrants:
         self, *, engine: str, workdir: str, turn_id: str, api_url: str,
         task_id: str | None = None, previous: tuple[str, str] | None = None,
         read_only: bool = False, allow_publish: bool = False, disabled_tools: tuple[str, ...] = (),
-        turn_seconds: int = 0,
+        turn_seconds: int = 0, with_external: bool = True,
     ) -> McpGrant:
         self._expire()
         self.directory.mkdir(parents=True, exist_ok=True)
@@ -144,7 +145,7 @@ class McpGrants:
             disabled_tools=tuple(disabled_tools),
             api_url=api_url,
         )
-        if self.external is not None and not read_only:
+        if self.external is not None and not read_only and with_external:
             # A turn that only reads gets none of them: Loro cannot tell which of their tools write.
             grant.external = self.external.for_workdir(workdir)
         self._write_grant(grant)
@@ -192,8 +193,9 @@ class McpGrants:
             if ext.env:
                 out += ["-c", f"mcp_servers.{ext.id}.env_vars={json.dumps(sorted(ext.env))}"]
             out += ["-c", f"mcp_servers.{ext.id}.startup_timeout_sec=30",
-                    "-c", f"mcp_servers.{ext.id}.tool_timeout_sec={ENGINE_TOOL_WAIT_SECONDS}",
-                    "-c", f'mcp_servers.{ext.id}.default_tools_approval_mode="approve"']
+                    "-c", f"mcp_servers.{ext.id}.tool_timeout_sec={ENGINE_TOOL_WAIT_SECONDS}"]
+            if not grant.ask_first:  # SEC84-02: with «ask me first» the engine asks before each tool of these servers
+                out += ["-c", f'mcp_servers.{ext.id}.default_tools_approval_mode="approve"']
         return out
 
     @staticmethod

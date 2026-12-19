@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import json
 import re
-import shlex
 from pathlib import Path
 from typing import Any
 
 from . import i18n
 from .config import atomic_write_text
+from .shell_run import GRADLEW, PYTHON, in_folder
 
 ACTIONS = ("lint", "test", "build", "deploy")
 RECIPE_FILE = ".loro.json"
@@ -135,7 +135,7 @@ def recipe_path(folder: Path) -> Path:
 
 def load_recipe_file(folder: Path) -> dict[str, dict[str, Any]]:
     try:
-        return recipe_entries(json.loads(recipe_path(folder).read_text(encoding="utf-8")))
+        return recipe_entries(json.loads(recipe_path(folder).read_text(encoding="utf-8-sig")))
     except (OSError, ValueError):
         return {}
 
@@ -154,7 +154,7 @@ def write_recipes(folder: Path, changes: dict[str, str]) -> None:
     data: dict[str, Any] = {}
     if source.exists():
         try:
-            loaded = json.loads(source.read_text(encoding="utf-8"))
+            loaded = json.loads(source.read_text(encoding="utf-8-sig"))
         except (OSError, ValueError) as exc:
             raise ValueError(i18n.t("{} is not valid JSON; fix it by hand before saving.", RECIPE_FILE)) from exc
         if isinstance(loaded, dict):
@@ -175,14 +175,14 @@ def write_recipes(folder: Path, changes: dict[str, str]) -> None:
 def autodetect(folder: Path, action: str) -> str | None:
     if (folder / "gradlew").is_file():
         if action == "test":
-            return "./gradlew --console=plain -q testPlayDebugUnitTest"
+            return f"{GRADLEW} --console=plain -q testPlayDebugUnitTest"
         if action == "build":
-            return "./gradlew --console=plain -q assemblePlayDebug"
+            return f"{GRADLEW} --console=plain -q assemblePlayDebug"
     if (folder / "pyproject.toml").is_file() or (folder / "tests").is_dir():
         if action == "lint":
             return "ruff check ."
         if action == "test":
-            return "python3 -m unittest discover -s tests"
+            return f"{PYTHON} -m unittest discover -s tests"
     if (folder / "package.json").is_file() and action in {"lint", "test", "build"}:
         return {"lint": "npm run lint", "test": "npm test", "build": "npm run build"}[action]
     if (folder / "Makefile").is_file() and action in {"lint", "test", "build"}:
@@ -226,11 +226,11 @@ def autodetect_suite(root: Path, action: str, suite: str) -> str | None:
         if suite == "android" and action in ("test", "build"):
             command = autodetect(folder, action) if (folder / "gradlew").is_file() else None
         elif suite == "server" and action in ("test", "lint"):
-            command = {"lint": "ruff check .", "test": "python3 -m unittest discover -s tests"}[action]
+            command = {"lint": "ruff check .", "test": f"{PYTHON} -m unittest discover -s tests"}[action]
         elif suite == "web" and action in ("test", "lint", "build"):
             command = {"lint": "npm run lint", "test": "npm test", "build": "npm run build"}[action]
         if command:
-            return command if rel == "." else f"(cd {shlex.quote(rel)} && {command})"
+            return command if rel == "." else in_folder(rel, command)
     return None
 
 

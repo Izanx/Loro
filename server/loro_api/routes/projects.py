@@ -44,6 +44,12 @@ ARTIFACT_CHARS = 80_000
 ARCHIVE_PREFIX = "loro_archive_"  # FSG-18: a download cut halfway leaves its zip behind; the server clears old ones at start
 
 
+def _copy_private(source: Path, dest: Path) -> None:
+    """Copy a file into the shared temp folder readable only by this user (FAB84-12)."""
+    with open(source, "rb") as src, os.fdopen(os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as out:
+        shutil.copyfileobj(src, out)
+
+
 def register(app: FastAPI, ctx: ServerContext) -> None:
     _resolve_git_workdir = ctx._resolve_git_workdir
     add_recent_workdir = ctx.add_recent_workdir
@@ -137,15 +143,19 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
         await workspace_call(workspace.open_on_computer, target, req.how)
         return {"ok": True}
 
+    def _read_only(request: Request) -> bool:
+        """A device that only looks: it never gets `.env` files, keys or certificates."""
+        return (request.scope.get("loro_auth") or {}).get("scope") == "readonly"
+
     @app.get("/workspace/search")
-    async def workspace_search(project: str, q: str = Query(max_length=200), text: bool = False) -> dict[str, Any]:
+    async def workspace_search(request: Request, project: str, q: str = Query(max_length=200), text: bool = False) -> dict[str, Any]:
         root = await ensure_registered_project(Path(project).expanduser().resolve())
-        return await workspace_call(workspace.search, root, q, text)
+        return await workspace_call(workspace.search, root, q, text, hide_secrets=_read_only(request))
 
     @app.get("/workspace/text")
-    async def workspace_read(project: str, path: str) -> dict[str, str]:
+    async def workspace_read(request: Request, project: str, path: str) -> dict[str, str]:
         root = await workspace_root(project)
-        target = await workspace_call(workspace.workspace_path, root, path)
+        target = await workspace_call(workspace.workspace_path, root, path, hide_secrets=_read_only(request))
         return await workspace_call(workspace.read_text, target)
 
     @app.put("/workspace/text")
@@ -156,20 +166,20 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
             return await workspace_call(workspace.save_text, target, req.content, req.revision)
 
     @app.get("/workspace/download")
-    async def workspace_download(project: str, path: str) -> FileResponse:
+    async def workspace_download(request: Request, project: str, path: str) -> FileResponse:
         root = await workspace_root(project)
-        target = await workspace_call(workspace.workspace_path, root, path)
+        target = await workspace_call(workspace.workspace_path, root, path, hide_secrets=_read_only(request))
         if not target.is_file():
             raise HTTPException(status_code=404, detail="File not found.")
         return FileResponse(target, filename=Path(path).name, media_type="application/octet-stream")
 
     @app.post("/workspace/archive")
-    async def workspace_archive(req: WorkspaceArchiveRequest) -> FileResponse:
+    async def workspace_archive(request: Request, req: WorkspaceArchiveRequest) -> FileResponse:
         root = await workspace_root(req.project)
         with tempfile.NamedTemporaryFile(prefix=ARCHIVE_PREFIX, suffix=".zip", delete=False) as output:
             archive = Path(output.name)
         try:
-            await workspace_call(workspace.make_archive, root, req.paths, archive)
+            await workspace_call(workspace.make_archive, root, req.paths, archive, hide_secrets=_read_only(request))
         except BaseException:
             archive.unlink(missing_ok=True)
             raise
@@ -196,7 +206,7 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
                 status_code=413, detail=i18n.t("The file is over the {} MB limit.", max_bytes // (1024 * 1024)))
         file_id = f"{uuid.uuid4().hex}{ext}"
         dest = get_temp_dir() / f"{UPLOAD_PREFIX}{file_id}"
-        await workspace_call(shutil.copyfile, source, dest)
+        await workspace_call(_copy_private, source, dest)
         download_registry[file_id] = dest
         return {"id": file_id, "filename": source.name, "url": f"/files/{file_id}",
                 "is_image": ext in IMAGE_UPLOAD_EXTS}
@@ -360,7 +370,7 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
         return {"files": files}
 
     @app.get("/fs/artifact")
-    async def fs_artifact(path: str = Query(...)) -> dict[str, Any]:
+    async def fs_artifact(request: Request, path: str = Query(...)) -> dict[str, Any]:
         """A text file an agent names: from the engines' artifact folders and opened projects only.
 
         Never the whole personal folder (the default workdir out of the box): a read-only device must not
@@ -376,6 +386,9 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
             *await opened_roots(),
         ]
         if not any(is_within(p, r) for r in allowed_roots) or is_protected(p):
+            raise HTTPException(status_code=403, detail="Artifact path not allowed")
+        # `.git/config` holds remotes with tokens; a device that only looks gets no `.env` or keys either.
+        if any(part.casefold() == ".git" for part in p.parts) or (_read_only(request) and workspace.looks_secret(p)):
             raise HTTPException(status_code=403, detail="Artifact path not allowed")
         if not p.is_file():
             raise HTTPException(status_code=404, detail="Artifact not found")

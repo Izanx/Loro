@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -64,7 +65,7 @@ import dev.sergiomoral.loro.ui.theme.GeminiTextMuted
 import kotlinx.coroutines.delay
 import dev.sergiomoral.loro.ui.i18n.tr
 
-private sealed class MdBlock {
+internal sealed class MdBlock {
     data class TextBlock(val content: String) : MdBlock()
     data class CodeBlock(val language: String, val code: String) : MdBlock()
     data class TableBlock(val headers: List<String>, val rows: List<List<String>>) : MdBlock()
@@ -116,7 +117,7 @@ private val FILE_REFERENCE = Regex(
         "swift|go|rs|rb|php|c|h|cpp|hpp|cs|lua|ini|cfg|conf|lock|properties|svg)(?::\\d+)?"
 )
 
-private fun splitMarkdownBlocks(raw: String): List<MdBlock> {
+internal fun splitMarkdownBlocks(raw: String): List<MdBlock> {
     val blocks = mutableListOf<MdBlock>()
     val fenceRegex = Regex("```([a-zA-Z0-9_+-]*)\\n?([\\s\\S]*?)```")
     var lastEnd = 0
@@ -265,6 +266,15 @@ private fun FormattedParagraphs(text: String, compact: Boolean = false) {
         lines.forEach { line ->
             val trimmed = line.trimStart()
             when {
+                // AND84-05: `####` to `######` read as a heading, as on the web.
+                Regex("^#{4,6} ").containsMatchIn(trimmed) -> {
+                    Text(
+                        text = buildInlineAnnotated(trimmed.replace(Regex("^#{4,6} "), "")),
+                        style = heading,
+                        fontWeight = FontWeight.Medium,
+                        color = GeminiText
+                    )
+                }
                 trimmed.startsWith("### ") -> {
                     Text(
                         text = buildInlineAnnotated(trimmed.removePrefix("### ")),
@@ -288,8 +298,23 @@ private fun FormattedParagraphs(text: String, compact: Boolean = false) {
                         color = GeminiText
                     )
                 }
+                // AND84-05: a quote has its bar and a muted text.
+                trimmed.startsWith("> ") || trimmed == ">" -> {
+                    Row(modifier = Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        androidx.compose.foundation.layout.Box(
+                            Modifier.width(3.dp).fillMaxHeight().background(GeminiOutlineVariant)
+                        )
+                        Text(
+                            text = buildInlineAnnotated(trimmed.removePrefix(">").trimStart()),
+                            style = body,
+                            color = GeminiTextMuted
+                        )
+                    }
+                }
                 trimmed.startsWith("- ") || trimmed.startsWith("* ") -> {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // AND84-05: every two spaces (or a tab) before the marker is one more level of indentation.
+                    val level = line.takeWhile { it == ' ' || it == '\t' }.fold(0) { width, c -> width + if (c == '\t') 2 else 1 } / 2
+                    Row(modifier = Modifier.padding(start = (level * 16).dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("•", color = GeminiBlue, style = body)
                         Text(
                             text = buildInlineAnnotated(trimmed.drop(2)),

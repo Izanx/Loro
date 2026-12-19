@@ -7,6 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from posix_only import posix_only
+
 from loro_api import worktrees
 
 
@@ -62,6 +64,7 @@ class QuotedPathTests(unittest.TestCase):
         self.assertEqual((self.repo / "uno.txt").read_text(encoding="utf-8"), "uno del ejecutor\n")
         self.assertEqual((self.repo / "canción.txt").read_text(encoding="utf-8"), "canción del dueño\n")
 
+    @posix_only("file names with quotes or tabs")
     def test_quotes_and_b_slash_inside_names(self) -> None:
         tree = self.copy()
         (tree.root / "x b").mkdir()

@@ -9,6 +9,7 @@ from pathlib import Path
 
 from .. import i18n
 from ..mcp_config import autodetect_suite, project_root, resolve_action, suite_names
+from ..shell_run import run_shell
 from .markers import RATING_INSTRUCTION
 from .models import MAX_REPORT_TO_PRINCIPAL, REPORT_SECTION_LIMIT
 
@@ -154,7 +155,7 @@ def not_run_note(verification: str) -> str:
 def run_check(command: str, workdir: str, timeout: int, env: dict[str, str] | None = None) -> str:
     """Run a delegation's check in the project folder (C-49): its status and the end of its output."""
     try:
-        proc = subprocess.run(["/bin/sh", "-c", command], cwd=workdir, capture_output=True, text=True,
+        proc = run_shell(command, cwd=workdir, capture_output=True, text=True,
                               timeout=timeout, env=env)
     except subprocess.TimeoutExpired:
         return i18n.t("`{}`: took more than {} s and was stopped.", command[:300], timeout)

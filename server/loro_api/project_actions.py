@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from .mcp_config import ACTIONS, load_recipe_file, project_root
+from .shell_run import GRADLEW, PYTHON, WINDOWS, venv_python
 
 _SENSITIVE = re.compile(r"(?<![a-z])(deploy|desplegar|publish|publicar|release|push|swap|prod)(?![a-z])")
 _TITLES = {"lint": "Lint", "test": "Tests", "build": "Compilar", "deploy": "Desplegar", "run": "Ejecutar"}
@@ -46,9 +47,9 @@ def read_project_config_actions(root: Path) -> list[dict[str, Any]]:
 
 def _python(folder: Path) -> str:
     for venv in (".venv", "venv"):
-        if (folder / venv / "bin" / "python").is_file():
-            return f"{venv}/bin/python"
-    return "python3"
+        if (folder / venv / ("Scripts" if WINDOWS else "bin") / ("python.exe" if WINDOWS else "python")).is_file():
+            return venv_python(venv)
+    return PYTHON
 
 
 def detect_project_actions(root: Path, covered: frozenset[str] = frozenset()) -> list[dict[str, Any]]:
@@ -66,13 +67,13 @@ def detect_project_actions(root: Path, covered: frozenset[str] = frozenset()) ->
     gradle_file = root / "app" / "build.gradle.kts"
     if (root / "gradlew").is_file():
         if gradle_file.is_file() and 'create("play")' in gradle_file.read_text(encoding="utf-8", errors="ignore"):
-            add("test", "Tests Android", "./gradlew --console=plain -q testPlayDebugUnitTest")
-            add("build", "APK Play", "./gradlew --console=plain -q assemblePlayDebug")
+            add("test", "Tests Android", f"{GRADLEW} --console=plain -q testPlayDebugUnitTest")
+            add("build", "APK Play", f"{GRADLEW} --console=plain -q assemblePlayDebug")
         else:
-            add("test", "Tests Gradle", "./gradlew --console=plain -q test")
-            add("build", "Compilar", "./gradlew --console=plain -q assembleDebug")
+            add("test", "Tests Gradle", f"{GRADLEW} --console=plain -q test")
+            add("build", "Compilar", f"{GRADLEW} --console=plain -q assembleDebug")
         if (root / "detekt.yml").is_file():
-            add("lint", "Detekt", "./gradlew --console=plain -q detekt")
+            add("lint", "Detekt", f"{GRADLEW} --console=plain -q detekt")
 
     markers = ("pyproject.toml", "requirements.txt")
     folder = root if any((root / m).is_file() for m in markers) or (root / "tests").is_dir() else root / "server"
@@ -88,7 +89,7 @@ def detect_project_actions(root: Path, covered: frozenset[str] = frozenset()) ->
 
     if (root / "package.json").is_file():
         try:
-            scripts = json.loads((root / "package.json").read_text(encoding="utf-8")).get("scripts") or {}
+            scripts = json.loads((root / "package.json").read_text(encoding="utf-8-sig")).get("scripts") or {}
         except (OSError, ValueError):
             scripts = {}
         if isinstance(scripts, dict):

@@ -1,13 +1,14 @@
 """UX-5: while Claude Code retries a request (rate limit, overloaded), the turn says so instead of looking hung."""
 
 import asyncio
-import sys
 import tempfile
 import textwrap
 import unittest
 from pathlib import Path
 from typing import Any
 from unittest import mock
+
+from fakes import python_program
 
 from loro_api.adapters import AgentRunContext
 from loro_api.adapters.claude import ClaudeAdapter, retry_event
@@ -46,9 +47,7 @@ class ClaudeRetryRunTests(unittest.IsolatedAsyncioTestCase):
     async def test_the_retry_is_shown_and_cleared_when_the_answer_comes(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
-            binary = root / "claude"
-            binary.write_text(f"#!{sys.executable}\n{FAKE_CLAUDE}", encoding="utf-8")
-            binary.chmod(0o755)
+            binary = python_program(root, "claude", FAKE_CLAUDE)
             cfg = ConfigManager(root / "data")
             state: dict[str, Any] = {"engine": "claude", "workdir": str(root)}
             ctx = AgentRunContext(

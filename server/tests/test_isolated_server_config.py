@@ -9,6 +9,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from posix_only import posix_only
+
 from loro_api import engine_manifests
 from loro_api.config import ConfigManager
 from loro_api.engine_setup import resolve_engine_bin
@@ -29,6 +31,7 @@ class IsolatedServerConfigTest(unittest.TestCase):
         (data / "config.json").write_text(json.dumps(cfg), encoding="utf-8")
         return ConfigManager(data)
 
+    @posix_only("scripts/fake_engine.sh (a shell script)")
     def test_every_engine_resolves_to_the_fake(self) -> None:
         manager = self._load({})
         for engine_id in engine_manifests.ids():
@@ -40,6 +43,7 @@ class IsolatedServerConfigTest(unittest.TestCase):
         self.assertEqual(manager.config.engine("claude").bin, "/tmp/my-fake-claude")
         self.assertEqual(manager.config.engine("agy").bin, str(FAKE_ENGINE))
 
+    @posix_only("scripts/fake_engine.sh (a shell script)")
     def test_fake_engine_answers_version_and_fails_turns(self) -> None:
         version = subprocess.run([str(FAKE_ENGINE), "--version"], capture_output=True, text=True, check=False)
         self.assertEqual(version.returncode, 0)

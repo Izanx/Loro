@@ -57,6 +57,12 @@ def skip_tests_that_need_symlinks() -> None:
 
 
 def main() -> int:
+    if sys.platform == "win32" and not sys.flags.utf8_mode:
+        # Windows decodes what a child process prints (node, git) with the ANSI code page unless Python runs in UTF-8 mode:
+        # the tests that run JavaScript then read «línea» as mojibake. Start again the way a UTF-8 console would.
+        import subprocess
+
+        return subprocess.call([sys.executable, "-X", "utf8", *sys.argv])
     os.chdir(SERVER)
     if sys.platform == "win32":
         skip_tests_that_need_symlinks()

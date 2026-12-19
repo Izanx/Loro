@@ -72,7 +72,7 @@ internal fun EditorOptionsDialog(options: EditorOptions, onChange: (EditorOption
 private fun OptionRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Text(label)
-        LoroSwitch(checked, onChange)
+        LoroSwitch(checked, onChange, label = label)
     }
 }
 

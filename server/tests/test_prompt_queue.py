@@ -77,7 +77,7 @@ class Server:
 
 class QueueRulesTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
-        folder = tempfile.TemporaryDirectory()
+        folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name)
         self.server = Server(self.folder)
@@ -91,6 +91,19 @@ class QueueRulesTests(unittest.IsolatedAsyncioTestCase):
         await self.server.end()
         self.assertEqual(self.server.sent, ["uno", "dos"])
         self.assertEqual(self.queue.snapshot()["items"], [])
+
+    async def test_a_resend_of_a_message_that_already_started_does_not_run_twice(self) -> None:
+        """FAB84-02: with the project free the message leaves the queue at once; if the answer is lost on the way, the
+        client sends the same id again and the agent did the same thing twice."""
+        await self.server.add("borra la rama vieja", id="m1")
+        self.assertEqual(self.server.sent, ["borra la rama vieja"])
+        await self.server.end()
+        await self.server.add("borra la rama vieja", id="m1")  # the client never heard back
+        await self.server.add("borra la rama vieja", id="m1")
+        self.assertEqual(self.server.sent, ["borra la rama vieja"])
+        self.assertEqual(self.queue.snapshot()["items"], [])
+        await self.server.add("otra cosa", id="m2")  # a different message still goes
+        self.assertEqual(self.server.sent, ["borra la rama vieja", "otra cosa"])
 
     async def test_a_message_stays_in_the_queue_until_its_turn_has_started(self) -> None:
         seen: list[int] = []
@@ -182,12 +195,20 @@ class QueueRulesTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(other.queue.snapshot()["paused"], "restart")
         other.queue.clear()
         await other.add("guardado en el móvil", hold=True)
-        self.assertEqual((other.sent, other.queue.snapshot()["paused"]), ([], "held"))
+        self.assertEqual(other.sent, [])
+        self.assertEqual(other.queue.waiting_for(other.queue.store.items()), ["held"])
+
+    async def test_a_held_message_does_not_stop_the_rest(self) -> None:  # FAB84-15
+        await self.server.add("retenido", hold=True)
+        self.assertEqual(self.server.sent, [])
+        await self.server.add("normal")
+        await asyncio.sleep(0.05)
+        self.assertEqual(self.server.sent, ["normal"])
 
 
 class QueueOverTheServerTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
-        folder = tempfile.TemporaryDirectory()
+        folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(folder.cleanup)
         self.cfg = ConfigManager(data_dir=Path(folder.name))
         self.cfg.config.default_workdir = folder.name
@@ -232,7 +253,7 @@ class QueueOverTheServerTests(unittest.IsolatedAsyncioTestCase):
 
 class QueueRouteTests(unittest.TestCase):
     def test_read_add_and_clear(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             cfg = ConfigManager(data_dir=Path(tmp))
             app = create_app(cfg_mgr=cfg)
             token = cfg.config.api_token

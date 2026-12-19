@@ -1,9 +1,12 @@
 import asyncio
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
 from pathlib import Path
+
+from posix_only import posix_only
 
 from loro_api.run_journal import RunJournal, TrackedRun, terminate_if_same
 
@@ -49,6 +52,7 @@ class RunJournalTests(unittest.TestCase):
             ids = {row[0] for row in conn.execute("SELECT id FROM runs")}
         self.assertEqual(ids, {recent, open_run})
 
+    @posix_only("sh and SIGTERM")
     def test_an_orphan_that_ignores_sigterm_gets_sigkill(self) -> None:
         from unittest import mock
 
@@ -66,7 +70,7 @@ class RunJournalTests(unittest.TestCase):
                 proc.kill()
 
     def test_recover_kills_only_the_same_orphan(self) -> None:
-        proc = subprocess.Popen(["sleep", "30"], start_new_session=True)
+        proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"], start_new_session=True)
         try:
             run = self.start()
             self.journal.attach_process(run, proc.pid)
@@ -78,7 +82,7 @@ class RunJournalTests(unittest.TestCase):
                 proc.kill()
 
     def test_reused_pid_is_left_alone(self) -> None:
-        proc = subprocess.Popen(["sleep", "30"], start_new_session=True)
+        proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"], start_new_session=True)
         try:
             self.assertFalse(terminate_if_same(proc.pid, time.time() - 3600))
             self.assertIsNone(proc.poll())

@@ -14,7 +14,7 @@ from . import git_workspace, i18n, spoken
 from .config import ServerConfig
 from .engine_processes import read_limited
 from .engines import process_group_kwargs, terminate_process_tree
-from .git_safe import NO_FSMONITOR
+from .git_safe import hardened
 from .project_actions import actions_of_kind
 
 ENGINE_SLASH_COMMANDS: dict[str, list[dict[str, str]]] = {
@@ -142,7 +142,7 @@ async def _run_shell_action(workdir: str, command: str, timeout: float = LOCAL_T
 async def _git(workdir: Path, *args: str) -> tuple[int, str]:
     """Git's output untouched: the porcelain format cannot be trimmed or merged with error messages."""
     proc = await asyncio.create_subprocess_exec(
-        "git", *NO_FSMONITOR, *args, cwd=workdir, stdin=asyncio.subprocess.DEVNULL,
+        "git", *await asyncio.to_thread(hardened, workdir, args), cwd=workdir, stdin=asyncio.subprocess.DEVNULL,
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
     )
     try:

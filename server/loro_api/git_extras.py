@@ -10,7 +10,7 @@ from typing import Any
 
 from . import i18n
 from .engines import subprocess_kwargs
-from .git_safe import NO_FSMONITOR, safe_args
+from .git_safe import hardened
 from .workspace import is_protected
 
 TIMEOUT = 60
@@ -33,7 +33,7 @@ class StaleDiff(GitError):
 def _git(root: Path, *args: str, stdin: bytes | None = None, check: bool = True) -> subprocess.CompletedProcess[bytes]:
     try:
         result = subprocess.run(
-            ["git", *NO_FSMONITOR, "-C", str(root), *safe_args(args)], input=stdin, capture_output=True, timeout=TIMEOUT,
+            ["git", "-C", str(root), *hardened(root, args)], input=stdin, capture_output=True, timeout=TIMEOUT,
             env={**os.environ, "GIT_TERMINAL_PROMPT": "0"}, **subprocess_kwargs(),
         )
     except subprocess.TimeoutExpired as exc:

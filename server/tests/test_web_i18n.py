@@ -43,7 +43,26 @@ class Texts(HTMLParser):
             self.found.add(text)
 
 
+_SPANISH_LITERAL = re.compile(r"""'[^'\n]*[áéíóúñ¿¡][^'\n]*'|"[^"\n]*[áéíóúñ¿¡][^"\n]*"|`[^`\n]*[áéíóúñ¿¡][^`\n]*`""")
+# Proper names, not texts: the theme names.
+_SPANISH_OK = ("Drácula Dev", "Rosé Pine", ">Español</option>")
+
+
 class WebTranslationTests(unittest.TestCase):
+    def test_no_fixed_spanish_outside_the_translation_table(self) -> None:
+        """WEB84-02: a Spanish literal in a script or page shows in Spanish with the web in English."""
+        files = [p for p in (WEB / "static").rglob("*.js") if p.name != "i18n.js" and "vendor" not in p.parts]
+        files += [WEB / name for name in ("chat.html", "setup.html", "welcome.html")]
+        found = []
+        for path in files:
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                if line.strip().startswith(("//", "*", "/*")):
+                    continue
+                for hit in _SPANISH_LITERAL.findall(line):
+                    if not any(ok in line for ok in _SPANISH_OK):
+                        found.append(f"{path.name}:{number}: {hit[:70]}")
+        self.assertEqual(found, [])
+
     def test_chat_and_settings_texts_are_translated(self) -> None:
         script = (WEB / "static/i18n.js").read_text(encoding="utf-8")
         keys = {m.replace("\\'", "'").replace("\\\\", "\\") for m in re.findall(r"'((?:[^'\\\n]|\\.)*)':", script)}

@@ -43,18 +43,18 @@ def repository_help(repository: str, kind: str, system: str) -> list[Step]:
             return []
         return [
             step(i18n.t("Access works, but there are no versions. They are published with tags in the repository:")),
-            step("Servidor", "git tag server-v2.0.0 && git push origin server-v2.0.0"),
-            step(i18n.t("Android app"), "git tag app-v0.8.1 && git push origin app-v0.8.0"),
+            step(i18n.t("Server"), "git tag server-vX.Y.Z && git push origin server-vX.Y.Z"),
+            step(i18n.t("Android app"), "git tag app-vX.Y.Z && git push origin app-vX.Y.Z"),
         ]
     if kind in ("missing", "invalid"):
         return [
             step(i18n.t("Write the address you use to clone the project. From the project folder you can see it with:"),
                  "git remote get-url origin"),
-            step("Vale https://servidor/usuario/Loro.git o git@servidor:usuario/Loro.git."),
+            step(i18n.t("It looks like https://server/user/Loro.git or git@server:user/Loro.git.")),
         ]
     if kind == "network":
         return [step(i18n.t("The server computer cannot reach that address. Check the connection, the VPN and the name.")),
-                step("Prueba desde ese equipo", f"git ls-remote --tags {repository}")]
+                step(i18n.t("Try from that computer"), f"git ls-remote --tags {repository}")]
     if kind == "not_found":
         return [step(i18n.t("The repository does not exist or your user cannot see it. Check the address and permissions."))]
     if kind == "certificate":

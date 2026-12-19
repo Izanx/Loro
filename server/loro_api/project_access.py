@@ -11,7 +11,7 @@ from fastapi import HTTPException
 
 from . import workspace
 from .config import ConfigManager
-from .protected_paths import is_protected, is_within
+from .protected_paths import is_home_or_above, is_protected, is_within
 from .session_store import SessionStore
 
 P = ParamSpec("P")
@@ -32,7 +32,7 @@ class ProjectAccess:
         if is_protected(root):
             raise HTTPException(status_code=403, detail="This folder holds credentials and cannot be used.")
         # The personal folder (the default workdir out of the box) and anything above it are never "a project".
-        if Path.home().resolve().is_relative_to(root):
+        if is_home_or_above(root):
             raise HTTPException(status_code=403, detail="Open a project: the home folder and disk root are not browsed.")
         # Working copies of the orchestrator and the sandbox live in Loro's data folder by design.
         work_dirs = [self.cfg_mgr.data_dir / name for name in ("worktrees", "copies")]
@@ -59,7 +59,7 @@ class ProjectAccess:
         default = Path(cfg.default_workdir).expanduser().resolve()
         if root == default:
             return root
-        if Path.home().resolve().is_relative_to(root):
+        if is_home_or_above(root):
             raise HTTPException(status_code=403, detail="Open a project: the home folder and disk root are not browsed.")
         return await self.ensure_registered(root)
 

@@ -803,6 +803,9 @@ class CodexAdapter:
                 cmd.append(cid)
             cmd.append("-")
 
+        if ctx.runtime.get("cancel_requested"):  # SRV84-01: Stop came in while the turn was still being prepared
+            yield {"type": "cancelled", "message": i18n.t("Run cancelled")}
+            return
         runtime = ctx.runtime
         runtime.update(
             active_stdin=None,

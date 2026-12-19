@@ -12,6 +12,7 @@ set -eu
 
 # Where Loro comes from (a pip requirement: a package name, a git URL or a folder). Set it when publishing.
 DEFAULT_SOURCE="https://github.com/Izanx/Loro/archive/refs/heads/main.zip"
+RELEASES_API="https://api.github.com/repos/Izanx/Loro/releases?per_page=1"
 
 LORO_HOME="${LORO_HOME:-$HOME/.loro}"
 BIN_DIR="${LORO_BIN_DIR:-$HOME/.local/bin}"
@@ -271,7 +272,19 @@ if [ -f "$0" ]; then SELF_DIR=$(cd "$(dirname "$0")" && pwd); fi
 if [ -z "$SOURCE" ] && [ -n "$SELF_DIR" ] && [ -f "$SELF_DIR/pyproject.toml" ] && [ -d "$SELF_DIR/server/loro_api" ]; then
   SOURCE="$SELF_DIR"
 fi
-[ -n "$SOURCE" ] || SOURCE="$DEFAULT_SOURCE"
+if [ -z "$SOURCE" ]; then
+  # The newest published release (pre-releases count: all of them are for now), not the development branch, which may be
+  # half-finished. If it cannot be read (offline, no curl, rate limit) the branch is the fallback.
+  LATEST_TAG=""
+  if command -v curl >/dev/null 2>&1; then
+    LATEST_TAG=$(curl -fsSL --max-time 15 "$RELEASES_API" 2>/dev/null | sed -n 's|.*"tag_name": *"\(v[0-9][0-9A-Za-z._-]*\)".*|\1|p' | head -1)
+  fi
+  if [ -n "$LATEST_TAG" ]; then
+    SOURCE="https://github.com/Izanx/Loro/archive/refs/tags/$LATEST_TAG.zip"
+  else
+    SOURCE="$DEFAULT_SOURCE"
+  fi
+fi
 if [ -z "$SOURCE" ]; then
   die "$(t "This installer has no download address yet. Pass one with --source or LORO_SOURCE." "Este instalador aún no tiene dirección de descarga. Indica una con --source o LORO_SOURCE.")"
 fi

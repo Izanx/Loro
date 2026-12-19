@@ -154,6 +154,26 @@ def _legacy_folder_in_use(folder: Path) -> bool:
     return False  # closing the handle releases the lock just taken
 
 
+def _is_link(path: Path) -> bool:
+    """A symbolic link or, on Windows, a junction (what Loro leaves when the symlink privilege is missing)."""
+    isjunction = getattr(os.path, "isjunction", None)  # Python 3.12+
+    return path.is_symlink() or bool(isjunction and isjunction(path))
+
+
+def _link_folder(link: Path, target: Path) -> None:
+    try:
+        link.symlink_to(target, target_is_directory=True)
+    except OSError:
+        if os.name != "nt":
+            raise
+        import subprocess
+
+        # A symbolic link needs a privilege most Windows users lack; a junction needs none (same idea as worktree_include).
+        done = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], capture_output=True, text=True, timeout=30)
+        if done.returncode != 0:
+            raise
+
+
 def migrate_legacy_data_dir(base: Path, new_name: str, old_name: str) -> str:
     """Move the data dir of the old name to the new one and leave a link with the old name pointing to it.
 
@@ -162,7 +182,7 @@ def migrate_legacy_data_dir(base: Path, new_name: str, old_name: str) -> str:
     or "busy" (a server of the old name still has the folder open: nothing touched).
     """
     old, new = base / old_name, base / new_name
-    if old.is_symlink():
+    if _is_link(old):
         return "linked"
     if not old.exists():
         return "none"
@@ -174,8 +194,8 @@ def migrate_legacy_data_dir(base: Path, new_name: str, old_name: str) -> str:
         return "busy"
     old.rename(new)
     try:
-        old.symlink_to(new, target_is_directory=True)
-    except OSError as exc:  # Windows without the right to create links: the data already moved
+        _link_folder(old, new)
+    except OSError as exc:  # no link could be made: the data already moved
         logger.warning("Datos movidos a %s, pero no se pudo dejar el enlace %s: %s", new, old, exc)
     logger.info("Datos movidos de %s a %s", old, new)
     return "moved"
@@ -515,7 +535,7 @@ class ConfigManager:
         raw: dict[str, Any] = {}
         if self.config_file.is_file():
             try:
-                loaded = json.loads(self.config_file.read_text(encoding="utf-8"))
+                loaded = json.loads(self.config_file.read_text(encoding="utf-8-sig"))
                 if isinstance(loaded, dict):
                     raw = loaded
             except Exception:

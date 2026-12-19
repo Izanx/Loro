@@ -17,7 +17,7 @@ from typing import Any
 
 from . import git_extras, i18n
 from .engines import extract_send_files
-from .git_safe import NO_SCRIPTS, safe_args
+from .git_safe import NO_SCRIPTS, local_overrides, safe_args
 from .handoff import redact_secrets
 from .knowledge_service import KnowledgeService
 from .knowledge_store import KnowledgeError, project_key
@@ -25,6 +25,7 @@ from .mcp_config import DEFAULT_TIMEOUT, resolve_action
 from .mcp_grants import McpGrant
 from .owner_notices import ORCHESTRATOR_PROFILE, owner_notice
 from .owner_permission import ask_owner
+from .shell_run import run_shell
 
 logger = logging.getLogger("loro-api")
 
@@ -39,7 +40,7 @@ _FORBIDDEN_SUFFIXES = (".pem", ".key", ".pyc", ".pyo", ".p12")
 
 def _git_exec(cwd: Path, *git_args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ["git", *NO_SCRIPTS, *safe_args(git_args)],
+        ["git", *NO_SCRIPTS, *local_overrides(cwd), *safe_args(git_args)],
         cwd=str(cwd),
         capture_output=True,
         text=True,
@@ -215,9 +216,11 @@ def _run_git_tool_sync(grant: McpGrant, args: dict[str, Any]) -> str:
 GIT_READS = frozenset({"status", "diff", "log"})
 
 
-async def _ask(grant: McpGrant, tool: str, title: str, detail: str) -> None:
-    """With the owner's «ask me first» modes, a tool that writes or runs commands needs their card answered."""
-    if not grant.ask_first:
+async def _ask(grant: McpGrant, tool: str, title: str, detail: str, *, force: bool = False) -> None:
+    """With the owner's «ask me first» modes, a tool that writes or runs commands needs their card answered.
+
+    `force`: ask even in «auto» (what leaves an engine's sandbox is never done on the agent's word alone)."""
+    if not (grant.ask_first or force):
         return
     approved, why = await ask_owner(grant, tool, title, detail)
     if not approved:
@@ -234,12 +237,18 @@ async def _ask_before_git(grant: McpGrant, args: dict[str, Any]) -> None:
 
 
 async def _ask_before_action(grant: McpGrant, args: dict[str, Any]) -> None:
-    if not grant.ask_first:
+    if not (grant.ask_first or grant.sandboxed):
         return
     action = str(args.get("action") or "").strip().lower()
     found = resolve_action(Path(grant.workdir).resolve(), action) if action in {"lint", "test", "build", "deploy"} else None
-    await _ask(grant, "loro_project_action", i18n.t("Loro wants to run: {}", action),
-               found[0] if found else action)
+    command = found[0] if found else action
+    if grant.sandboxed and not grant.ask_first:
+        # SEC84-01: the recipe is in `.loro.json`/`package.json`/`Makefile`, which the agent can write, and Loro runs it
+        # as the owner with the whole disk and the network: the sandbox's way out. The owner sees the command first.
+        await _ask(grant, "loro_project_action", i18n.t("Loro would run «{}» outside the engine's sandbox", action),
+                   i18n.t("{}\n\nThis command comes from the project's files, which the agent can edit.", command), force=True)
+        return
+    await _ask(grant, "loro_project_action", i18n.t("Loro wants to run: {}", action), command)
 
 
 ReadMessages = Callable[[str, str], Awaitable[list[dict[str, Any]]]]
@@ -282,8 +291,8 @@ def _run_project_action_sync(grant: McpGrant, args: dict[str, Any], timeout: int
             raise ToolError(i18n.t("No time left in this turn for the action: ask for it in a new turn."))
         timeout = min(timeout, remaining)
     try:
-        proc = subprocess.run(
-            ["/bin/sh", "-c", cmd],
+        proc = run_shell(
+            cmd,
             cwd=str(folder),
             capture_output=True,
             text=True,
@@ -291,6 +300,8 @@ def _run_project_action_sync(grant: McpGrant, args: dict[str, Any], timeout: int
         )
     except subprocess.TimeoutExpired as exc:
         raise ToolError(i18n.t("Action {} took more than {} s and was stopped.", action, timeout)) from exc
+    except OSError as exc:  # the shell itself could not start: say so instead of an error 500
+        raise ToolError(i18n.t("`{}`: could not run ({}).", cmd[:300], exc)) from exc
     output_lines = (proc.stdout + "\n" + proc.stderr).strip().splitlines()
     tail = "\n".join(output_lines[-35:])
     status = "OK" if proc.returncode == 0 else i18n.t("FAILED (code {})", proc.returncode)

@@ -120,7 +120,7 @@ def read_settings(project_root: Path) -> Settings:
     if not recipe.exists():
         recipe = project_root / LEGACY_RECIPE_FILE  # compat: the project still has only .voxnode.json
     try:
-        data = json.loads(recipe.read_text(encoding="utf-8")) if recipe.is_file() and not recipe.is_symlink() else {}
+        data = json.loads(recipe.read_text(encoding="utf-8-sig")) if recipe.is_file() and not recipe.is_symlink() else {}
     except (OSError, ValueError):
         data = {}
     copy = data.get("copy") if isinstance(data, dict) else None

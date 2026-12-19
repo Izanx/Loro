@@ -492,7 +492,7 @@ const LoroRepo = (() => {
       case 'select': select(target.dataset.commit); break;
       case 'close-detail': state.selected = null; state.detail = null; drawDetail(); drawList(); break;
       case 'copy-sha':
-        navigator.clipboard?.writeText(state.detail?.id || '').then(() => note(t('SHA copied.'))).catch(() => {});
+        LoroSafe.copy(state.detail?.id || '').then((done) => note(t(done ? 'SHA copied.' : 'Could not copy')));
         break;
       case 'branch-here': run(async () => {
         const name = await LoroDialog.ask({ title: t('New branch here'), label: t('Branch name'), ok: t('Create') });

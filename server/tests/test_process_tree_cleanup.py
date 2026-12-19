@@ -64,10 +64,9 @@ class ProcessTreeTest(unittest.TestCase):
 
 
 def windows_alive(pid: int) -> bool:
-    import subprocess
+    import psutil  # (`tasklist` printed nothing readable when another test had replaced `subprocess.run`)
 
-    out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True, check=False).stdout
-    return str(pid) in out
+    return psutil.pid_exists(pid)
 
 
 @unittest.skipUnless(sys.platform == "win32", "taskkill /T is Windows")

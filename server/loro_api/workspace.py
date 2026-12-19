@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from . import i18n
-from .git_safe import safe_args
+from .git_safe import hardened
 from .protected_paths import is_protected
 
 MAX_TEXT_BYTES = 2 * 1024 * 1024
@@ -46,6 +46,16 @@ def _is_git_secret(relative: Path) -> bool:
     return any(part == ".git" and nxt in _GIT_SECRET_FILES for part, nxt in zip(parts, parts[1:], strict=False))
 
 
+_SECRET_SUFFIXES = (".pem", ".key", ".p12", ".pfx", ".jks", ".keystore")
+_SECRET_NAMES = ("id_rsa", "id_ed25519", "id_ecdsa", "id_dsa", ".npmrc", ".netrc", ".pypirc")
+
+
+def looks_secret(relative: Path | str) -> bool:
+    """A file that usually holds credentials (`.env`, keys, certificates): a read-only device never gets it."""
+    name = Path(relative).name.casefold()
+    return name == ".env" or name.startswith(".env.") or name.endswith(_SECRET_SUFFIXES) or name in _SECRET_NAMES
+
+
 def publish_new_file(temporary: Path, path: Path) -> None:
     """Give a finished temporary file its final name without ever overwriting an existing file."""
     temporary.chmod(0o644)  # temporary files are created private; a project file is a normal file
@@ -62,7 +72,7 @@ class WorkspaceForbidden(ValueError):
     """A credential or Loro's own data: never shown, read, written or archived, whoever asks."""
 
 
-def workspace_path(root: Path, relative: str, *, write: bool = False) -> Path:
+def workspace_path(root: Path, relative: str, *, write: bool = False, hide_secrets: bool = False) -> Path:
     part = Path(relative)
     if part.is_absolute() or part.anchor or ".." in part.parts:
         raise ValueError(i18n.t("The path is outside the project."))
@@ -71,6 +81,8 @@ def workspace_path(root: Path, relative: str, *, write: bool = False) -> Path:
     if not resolved.is_relative_to(root):
         raise ValueError(i18n.t("The path is outside the project."))
     if is_protected(resolved) or _is_git_secret(resolved.relative_to(root)):
+        raise WorkspaceForbidden(i18n.t("This path holds credentials or Loro internal data and cannot be used."))
+    if hide_secrets and looks_secret(resolved):
         raise WorkspaceForbidden(i18n.t("This path holds credentials or Loro internal data and cannot be used."))
     if write and (candidate != resolved or _in_git_folder(part) or resolved == root):
         raise ValueError(i18n.t("This path cannot be changed from the explorer."))
@@ -180,7 +192,7 @@ _SKIPPED_FOLDERS = {".git", "node_modules", "build", "dist", "__pycache__", ".gr
 
 def _git_lines_raw(root: Path, *args: str) -> str | None:
     try:
-        result = subprocess.run(["git", "-C", str(root), "-c", "core.fsmonitor=false", *safe_args(args)],
+        result = subprocess.run(["git", "-C", str(root), *hardened(root, args)],
                                 capture_output=True, timeout=SEARCH_SECONDS)
     except (OSError, subprocess.SubprocessError):
         return None
@@ -190,7 +202,7 @@ def _git_lines_raw(root: Path, *args: str) -> str | None:
 def _git_lines(root: Path, *args: str, split: str = "\n") -> list[str] | None:
     """Output of a read-only Git command in the project, or None when it is not a repository."""
     try:
-        done = subprocess.run(["git", "-C", str(root), "-c", "core.fsmonitor=false", *safe_args(args)],
+        done = subprocess.run(["git", "-C", str(root), *hardened(root, args)],
                               capture_output=True, timeout=SEARCH_SECONDS)
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -217,7 +229,7 @@ def _visible(root: Path, relative: str) -> bool:
     return not path.is_symlink() and path.is_file() and path.resolve().is_relative_to(root) and not is_protected(path)
 
 
-def search(root: Path, query: str, in_text: bool) -> dict[str, Any]:
+def search(root: Path, query: str, in_text: bool, *, hide_secrets: bool = False) -> dict[str, Any]:
     """Files of the whole project whose name, or whose lines, hold `query` (COD-04)."""
     needle = query.strip()
     if len(needle) < 2:
@@ -236,14 +248,14 @@ def search(root: Path, query: str, in_text: bool) -> dict[str, Any]:
             for row in found:
                 name, _, rest = row.partition("\0")
                 number, _, line = rest.partition("\0")
-                if number.isdigit() and _visible(root, name):
+                if number.isdigit() and _visible(root, name) and not (hide_secrets and looks_secret(name)):
                     matches.append({"path": name, "line": int(number), "text": line.strip()[:200]})
                     if len(matches) > SEARCH_LIMIT:
                         break
         else:
             lowered = needle.casefold()
             for name in _project_files(root):
-                if not _visible(root, name) or (root / name).stat().st_size > SEARCH_MAX_FILE_BYTES:
+                if not _visible(root, name) or (hide_secrets and looks_secret(name)) or (root / name).stat().st_size > SEARCH_MAX_FILE_BYTES:
                     continue
                 data = (root / name).read_bytes()
                 if b"\0" in data:
@@ -322,13 +334,13 @@ def save_text(path: Path, content: str, revision: str) -> dict[str, str]:
     return {"revision": hashlib.sha256(data).hexdigest()}
 
 
-def make_archive(root: Path, paths: list[str], output: Path, *,
+def make_archive(root: Path, paths: list[str], output: Path, *, hide_secrets: bool = False,
                  max_bytes: int = MAX_ARCHIVE_BYTES, max_entries: int = MAX_ARCHIVE_ENTRIES) -> None:
     seen: set[str] = set()
     total = 0
     with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         for relative in paths:
-            source = workspace_path(root, relative)
+            source = workspace_path(root, relative, hide_secrets=hide_secrets)
             if not source.exists():
                 raise FileNotFoundError(i18n.t("A selected file no longer exists."))
             if source == root:
@@ -340,7 +352,7 @@ def make_archive(root: Path, paths: list[str], output: Path, *,
                 name = entry.relative_to(root).as_posix()
                 if name in seen or entry.is_symlink() or _in_git_folder(entry.relative_to(root)):
                     continue
-                if is_protected(entry):  # a folder archived as a whole must not carry ~/.ssh along
+                if is_protected(entry) or (hide_secrets and looks_secret(entry)):  # a folder archived as a whole must not carry ~/.ssh along
                     continue
                 if entry.resolve().is_relative_to(root) and (entry.is_file() or entry.is_dir()):
                     total += entry.stat().st_size if entry.is_file() else 0

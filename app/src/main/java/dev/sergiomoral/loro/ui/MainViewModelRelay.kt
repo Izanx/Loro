@@ -227,6 +227,8 @@ fun MainViewModel.startRelay(targetEngine: String, goal: String, packet: String,
             followRelay(requestId, targetEngine, reattach = false)
         } catch (e: CancellationException) {
             throw e
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e  // AND84-04: cancelling a job is not an error to show
         } catch (e: Exception) {
             _uiState.update { st -> st.copy(relay = st.relay?.copy(phase = RelayPhase.Form, error = e.localizedMessage)) }
         }
@@ -353,6 +355,8 @@ internal suspend fun MainViewModel.finishRelay(target: String, conversationId: S
         openConversation(conversationId, activate = false)
     } catch (e: CancellationException) {
         throw e
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e  // AND84-04: cancelling a job is not an error to show
     } catch (e: Exception) {
         failRelay(tr("The handover finished but the conversation could not be opened: ${e.localizedMessage}"))
     }

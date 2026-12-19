@@ -14,6 +14,9 @@ class ClassifyErrorTest(unittest.TestCase):
             "429 RESOURCE_EXHAUSTED: Quota exceeded for model",
             "Rate limit exceeded, please retry later",
             "insufficient_quota",
+            "Your workspace is out of credits. Ask your workspace owner to refill in order to continue.",
+            "This request would exceed your available credits given your current in-flight requests. "
+            "Retry after in-flight requests settle, or add credits.",
         ):
             with self.subTest(message=message):
                 self.assertEqual(classify_error(message), "quota")

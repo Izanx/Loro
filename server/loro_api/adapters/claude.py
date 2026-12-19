@@ -29,7 +29,14 @@ from ..engines import (
 from .approvals import Approvals
 from .base import AgentCapabilities, AgentRunContext, strip_wrapper
 from .claude_notices import NoticeStream, notice_failed, split_notices
-from .claude_subagents import RUNNING_STATUSES, activity_of, subagent_files
+from .claude_subagents import (
+    RUNNING_STATUSES,
+    BackgroundWait,
+    activity_of,
+    handback,
+    resumed_agent,
+    subagent_files,
+)
 from .claude_subagents import enrich as enrich_subagent
 from .codex_changes import CodexChanges
 from .usage import expire_elapsed_windows, quota_item, read_json, write_json
@@ -825,9 +832,13 @@ class ClaudeAdapter:
         mcp = ctx.extra.get("mcp")
         if mcp is not None:
             # Loro's knowledge tools for this turn only; the user's own MCP servers stay loaded.
-            cmd.extend(["--mcp-config", str(mcp.claude_config_path),
-                        "--allowedTools=" + ",".join(["mcp__loro", *(f"mcp__{ext.id}" for ext in mcp.external)])])
+            # SEC84-02: the owner's own servers are loaded, but only pre-approved when they did not ask to be asked first.
+            approved = ["mcp__loro", *([] if mcp.ask_first else [f"mcp__{ext.id}" for ext in mcp.external])]
+            cmd.extend(["--mcp-config", str(mcp.claude_config_path), "--allowedTools=" + ",".join(approved)])
 
+        if ctx.runtime.get("cancel_requested"):  # SRV84-01: Stop came in while the turn was still being prepared
+            yield {"type": "cancelled", "message": i18n.t("Run cancelled")}
+            return
         runtime = ctx.runtime
         runtime.update(
             active_stdin=None,
@@ -856,6 +867,9 @@ class ClaudeAdapter:
         approvals = Approvals(runtime)
         context_tokens = 0  # what the last request carried: how full the conversation is
         retrying = False  # an `api_retry` was shown and nothing has arrived since
+        wait = BackgroundWait(steps)  # the answer ended but subagents left in the background keep the CLI running
+        agents: dict[str, str] = {}  # agent id -> the tool_use id of its card (launched, or woken by SendMessage)
+        api_error = ""  # an API error the CLI wrote as a message (plan limit, expired login…) and nothing after it
 
         def append_text(text: str, first: bool) -> str:
             nonlocal response
@@ -897,6 +911,9 @@ class ClaudeAdapter:
                         kind = event.get("type")
                         for held in tracker.due():  # a change of a subagent that waited for its turn to speak
                             yield held
+                        if wait.index is not None:  # a subagent of the background ended: one fewer to wait for
+                            for out in wait.update(tracker.running()):
+                                yield out
                         if retrying and kind in RETRY_PROGRESS:
                             retrying = False  # the retried request answered: the clients drop the notice
                             yield {"type": "retrying", "active": False}
@@ -955,6 +972,15 @@ class ClaudeAdapter:
                                     yield out
                                 continue
                             message = event.get("message") or {}
+                            if event.get("is_api_error_message") or event.get("error"):
+                                # The request failed (a plan limit, an expired login): Claude Code says it as a
+                                # message, even in a turn a background subagent's end started. It is how the turn
+                                # ends (unless a later answer comes), never words of the answer.
+                                api_error = _content_text(message.get("content")).strip() or str(event.get("error"))
+                                continue
+                            if any(isinstance(part, dict) and part.get("type") in {"text", "tool_use"}
+                                   for part in message.get("content") or []):
+                                api_error = ""  # answered after the error: it was overcome
                             context_tokens = _context_tokens(message.get("usage")) or context_tokens
                             message_id = message.get("id") or ""
                             for part in message.get("content") or []:
@@ -988,6 +1014,10 @@ class ClaudeAdapter:
                             content = (event.get("message") or {}).get("content")
                             parent = str(event.get("parent_tool_use_id") or "")
                             if not parent:  # a subagent ended: the notice says how (it is not a message of the chat)
+                                back = handback(event, _content_text(content))
+                                if back is not None and back[0] in agents:  # its final report, handed back
+                                    for out in tracker.finish(agents[back[0]], False, back[1]):
+                                        yield out
                                 for notice in split_notices(_content_text(content))[1]:
                                     for out in _notice_end(tracker, notice):
                                         yield out
@@ -997,9 +1027,21 @@ class ClaudeAdapter:
                                         tracker.action_done(parent, str(part.get("tool_use_id") or ""),
                                                             bool(part.get("is_error")))
                                         continue
+                                    tool_use_id = str(part.get("tool_use_id") or "")
+                                    raw_result = event.get("tool_use_result") or event.get("toolUseResult")
+                                    called = tool_steps.get(tool_use_id)
+                                    woken = resumed_agent(raw_result) if called and called[1] == "SendMessage" else ""
+                                    if isinstance(raw_result, dict) and raw_result.get("agentId") \
+                                            and tracker.knows(tool_use_id):
+                                        agents[str(raw_result["agentId"])] = tool_use_id
                                     ended = _subagent_report(event, part)
+                                    if woken:  # a subagent of an earlier turn works again: its card is this call's
+                                        agents[woken] = tool_use_id
+                                        for out in tracker.start(tool_use_id, str(called[2].get("summary") or "")
+                                                                 if called else ""):
+                                            yield out
                                     # A subagent launched in the background answers at once «launched»: it still works.
-                                    if ended["status"] not in RUNNING_STATUSES:
+                                    elif ended["status"] not in RUNNING_STATUSES:
                                         for out in tracker.finish(str(part.get("tool_use_id") or ""), ended["failed"],
                                                                   ended["report"], ended["output"]):
                                             yield out
@@ -1019,26 +1061,32 @@ class ClaudeAdapter:
                                 await asyncio.to_thread(self._save_rate_limits, info)
                         elif kind == "result":
                             result = event
+                            if not event.get("is_error"):  # answered, but the CLI waits for its background subagents
+                                for out in wait.update(tracker.running()):
+                                    yield out
                             if listening and proc.stdin is not None:
                                 runtime["active_stdin"] = None  # nobody writes to it any more
                                 proc.stdin.close()  # nothing else to say: let it end
 
                     code = await asyncio.wait_for(proc.wait(), timeout)
                     # What still ran when the turn ended ends with it; a cut turn leaves its subagents failed.
-                    for out in tracker.close(bool(runtime["cancel_requested"] or result is None
-                                                  or result.get("is_error"))):
+                    cut = bool(runtime["cancel_requested"] or result is None or result.get("is_error") or api_error)
+                    for out in tracker.close(cut):
+                        yield out
+                    for out in wait.close(cut):
                         yield out
                     if runtime["cancel_requested"]:
                         yield {"type": "cancelled", "message": i18n.t("Run cancelled")}
                         return
-                    if result is None or result.get("is_error") or not cid:
+                    if result is None or result.get("is_error") or not cid or api_error:
                         stderr.seek(max(0, stderr.seek(0, os.SEEK_END) - 2000))
                         detail = stderr.read().decode("utf-8", errors="replace").strip()
                         message = (result or {}).get("result")
                         errors = (result or {}).get("errors")
                         yield {
                             "type": "error",
-                            "message": (message if isinstance(message, str) and message else "")
+                            "message": api_error
+                            or (message if isinstance(message, str) and message else "")
                             or ("; ".join(map(str, errors)) if isinstance(errors, list) and errors else "")
                             or detail
                             or i18n.t("Claude Code ended without completing the turn ({}).", code),

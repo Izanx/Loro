@@ -56,7 +56,7 @@ class Ear:
 class TeamTalkTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
         i18n.set_language("en")
-        folder = tempfile.TemporaryDirectory()
+        folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # Windows keeps the SQLite file open a moment
         self.addCleanup(folder.cleanup)
         self.store = OrchestrationStore(Path(folder.name) / "o.sqlite3")
         self.store.initialize()
@@ -191,7 +191,7 @@ class TeamTalkTests(unittest.IsolatedAsyncioTestCase):
         item = items[0]
         self.assertEqual((item["kind"], item["conversation_id"], item["options"]), ("team_question", self.oid, ["Yes", "Only testers"]))
         self.assertEqual(item["question"], "Publish the beta to everyone?")
-        self.assertGreaterEqual(self.owner_changes, 1)
+        await wait_until(lambda: self.owner_changes >= 1, "the owner's change notice", timeout=2)  # (the notice follows the item)
         self.assertIn("went to the owner", await self.talk.inbox(self.oid, D1))
         # The second blocking question of the task cannot reach the owner: its card was used.
         self.talk.answer_wait = 0.3
@@ -294,7 +294,7 @@ class TeamToolsTests(unittest.IsolatedAsyncioTestCase):
 
     async def asyncSetUp(self) -> None:
         i18n.set_language("en")
-        folder = tempfile.TemporaryDirectory()
+        folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # Windows keeps the SQLite file open a moment
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
         self.store = OrchestrationStore(self.root / "o.sqlite3")

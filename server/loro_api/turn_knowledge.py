@@ -95,10 +95,13 @@ class TurnKnowledge:
                     disabled_tools=tuple(cfg.mcp_disabled_tools)
                     + (WRITING_TOOLS if options.tools == "read" else ()),
                     turn_seconds=cfg.engine(engine).timeout_seconds,
+                    with_external=options.tools != "read",  # SEC84-02: Loro cannot tell which of their tools write
                 )
                 grant.conversation_id = conversation_id
                 grant.live_run = current_live_run()
                 grant.ask_first = ask_first
+                # Codex in «workspace-write» cannot leave its folder; `loro_project_action` runs in Loro's process, outside.
+                grant.sandboxed = engine == "codex" and mode != "plan" and cfg.engine("codex").permission != "danger-full-access"
                 grant.runtime = ctx.runtime
                 ctx.extra["mcp"] = grant
             except OSError:

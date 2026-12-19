@@ -69,10 +69,18 @@ class InstallerFilesTests(unittest.TestCase):
             # Piped like `curl | sh` there is no checkout beside the script; with the published address taken out
             # of the text there is nothing to install from, and it must say so instead of trying the network.
             text = re.sub(r'(?m)^DEFAULT_SOURCE=".*"$', 'DEFAULT_SOURCE=""', (ROOT / "install.sh").read_text(encoding="utf-8"))
+            text = re.sub(r'(?m)^RELEASES_API=".*"$', 'RELEASES_API=""', text)  # nor the list of releases
             piped = subprocess.run(["sh", "-s", "--", "--yes"], input=text,
                                    capture_output=True, text=True,
                                    env={"LORO_LANG": "en", "HOME": home, "PATH": "/usr/bin:/bin:/opt/homebrew/bin"})
         self.assertIn("no download address", piped.stderr + piped.stdout)
+
+    def test_the_installers_take_the_newest_release_and_not_the_development_branch(self) -> None:
+        # SEC84-06: the branch may be half-finished; the branch is only the fallback when the releases cannot be read.
+        for name, marker in (("install.sh", "refs/tags/$LATEST_TAG.zip"), ("install.ps1", "refs/tags/' + $tag")):
+            text = (ROOT / name).read_text(encoding="utf-8")
+            self.assertIn(marker, text, name)
+            self.assertIn("api.github.com/repos/Izanx/Loro/releases", text, name)
 
     def test_the_package_installs_the_loro_command_and_its_data_files(self) -> None:
         text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
@@ -85,9 +93,10 @@ class LaunchCommandTests(unittest.TestCase):
     def test_a_checkout_runs_main_py_and_an_install_runs_the_module(self) -> None:
         self.assertEqual(launch.server_command()[-1], str(ROOT / "server" / "main.py"))
         with mock.patch.object(Path, "is_file", return_value=False):
-            self.assertEqual(launch.server_command(), [sys.executable, "-m", "loro_api"])
+            utf8 = ["-X", "utf8"] if sys.platform == "win32" else []  # MP84-03: Windows runs the server in UTF-8 mode
+            self.assertEqual(launch.server_command(), [sys.executable, *utf8, "-m", "loro_api"])
         self.assertEqual(launch.working_directory([sys.executable, "-m", "loro_api"]), str(Path.home()))
-        self.assertEqual(launch.working_directory([sys.executable, "/x/server/main.py"]), "/x/server")
+        self.assertEqual(launch.working_directory([sys.executable, str(Path("/x/server/main.py"))]), str(Path("/x/server")))
 
     def test_the_packaged_app_runs_itself(self) -> None:
         with mock.patch.object(sys, "frozen", True, create=True):
@@ -256,6 +265,6 @@ class NoTrayTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as data, \
                 mock.patch.dict(sys.modules, {"loro_api.tray": None}), \
                 mock.patch.object(cli.uvicorn, "run") as served:
-            code = cli.main(["--data-dir", data, "--port", "8794"])
+            code = cli.main(["--data-dir", data, "--port", "8794", "--foreground"])  # without it Windows starts a detached copy
         self.assertEqual(code, 0)
         served.assert_called_once()

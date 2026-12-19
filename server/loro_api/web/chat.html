@@ -589,6 +589,11 @@
             <span id="inbox-badge" class="badge badge-primary badge-xs hidden absolute -top-0.5 -right-0.5 text-on-primary flex justify-center"></span>
           </button>
 
+          <button type="button" id="bell-btn" onclick="LoroToast.openHistory()" aria-label="Notices" title="Recent notices" class="btn btn-ghost btn-square btn-sm toolbar-extra relative">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">notifications</span>
+            <span id="bell-badge" class="badge badge-primary badge-xs hidden absolute -top-0.5 -right-0.5 text-on-primary flex justify-center"></span>
+          </button>
+
           <button type="button" id="tts-auto-btn" onclick="toggleAutoTts()" aria-label="Toggle auto read aloud" title="Auto read aloud (TTS)" class="btn btn-ghost btn-square btn-sm">
             <span id="tts-auto-icon" class="material-symbols-outlined text-[19px]" aria-hidden="true">volume_up</span>
           </button>
@@ -683,7 +688,7 @@
         </div>
 
         <!-- Messages Stream -->
-        <div id="messages" class="w-full chat-col hidden flex-col gap-6"></div>
+        <div id="messages" role="log" aria-live="off" class="w-full chat-col hidden flex-col gap-6"></div>
       </main>
       <!-- UX-7: back to the end of the chat, with how many messages arrived meanwhile -->
       <div class="relative h-0 z-20">
@@ -1204,7 +1209,7 @@
         </button>
       </header>
       <div class="flex-1 p-3 flex items-center justify-center bg-[#090A0E] min-h-0">
-        <img id="image-dialog-img" alt="Vista ampliada" class="w-full h-full object-contain block" onerror="document.getElementById('image-dialog-title').textContent = LoroI18n.t('This image cannot be shown.')" />
+        <img id="image-dialog-img" alt="Enlarged view" class="w-full h-full object-contain block" onerror="document.getElementById('image-dialog-title').textContent = LoroI18n.t('This image cannot be shown.')" />
       </div>
     </section>
   </dialog>

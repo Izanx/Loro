@@ -90,7 +90,7 @@ class OrchestrationIdTests(unittest.TestCase):
 
 class StopAndSendTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
-        folder = tempfile.TemporaryDirectory()
+        folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # Windows keeps the SQLite file open a moment
         self.addCleanup(folder.cleanup)
         root = Path(folder.name).resolve()
         self.project = root / "repo"

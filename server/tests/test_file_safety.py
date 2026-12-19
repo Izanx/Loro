@@ -115,6 +115,7 @@ class WorkspaceFileTests(TempProject):
             with self.assertRaises(ValueError, msg=name):
                 workspace.read_text(self.root / name)
 
+    @posix_only("POSIX permission bits (0o644 / 0o755)")
     def test_upload_creates_a_normal_file_and_never_overwrites(self) -> None:
         target = self.root / "subido.txt"
         workspace.upload_file(target, io.BytesIO(b"uno"))
@@ -168,6 +169,7 @@ class RejectAgentChangesTests(TempProject):
     def reject(self, target: str, *changes: dict) -> None:
         CodexChanges(str(self.root), turns(*changes)).reject(target, set(), set())
 
+    @posix_only("POSIX permission bits (0o644 / 0o755)")
     def test_an_edit_is_undone_and_keeps_permissions(self) -> None:
         path = self.write("a.sh", "uno\nDOS\n")
         path.chmod(0o755)
@@ -200,6 +202,7 @@ class RejectAgentChangesTests(TempProject):
         else:
             self.assertTrue(path.read_bytes().endswith(b"fin\r\n"))  # the lines outside the patch keep their endings
 
+    @posix_only("POSIX permission bits (0o644 / 0o755)")
     def test_a_deleted_file_comes_back_with_its_folder(self) -> None:
         self.reject("borrado/dentro.txt", change("borrado/dentro.txt", "delete", "hola\n"))
         restored = self.root / "borrado" / "dentro.txt"

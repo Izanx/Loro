@@ -24,11 +24,14 @@ from loro_api.config import (
 )
 from loro_api.db_backup import decrypt_backup
 from loro_api.devices import create_local_ticket
+from loro_api.engine_paths import widen_path
+from loro_api.engine_processes import hide_console_windows
 from loro_api.launch import (
     GRACEFUL_SHUTDOWN_SECONDS,
     ensure_std_streams,
     has_console,
     relaunch_detached,
+    server_command,
     should_detach,
 )
 from loro_api.server import create_app
@@ -137,6 +140,11 @@ def main(argv: list[str] | None = None) -> int:
         from loro_api.setup_wizard import run as run_setup
 
         return run_setup(args_in[1:])
+    if sys.platform == "win32" and not getattr(sys, "frozen", False) and not sys.flags.utf8_mode:
+        # MP84-03: Python only enters UTF-8 mode at start. Run the same command again in it (the packaged app has it built in).
+        import subprocess
+
+        return subprocess.call([*server_command(), *args_in])
     ensure_std_streams()
     app_update.schedule_cleanup_previous()  # the old program kept by the last update, once the new one has run a while
     _configure_event_loop()
@@ -213,6 +221,9 @@ def main(argv: list[str] | None = None) -> int:
         # A clean exit: the macOS login agent restarts crashes, and a second copy is not one (CAL-08).
         print(exc)
         return 0
+    widen_path()
+    hide_console_windows()
+
     def run_headless() -> int:
         app = create_app(cfg_mgr=cfg_mgr)
         run_kwargs: dict[str, Any] = dict(

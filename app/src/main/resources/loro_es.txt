@@ -2223,3 +2223,6 @@ Keep this computer awake=>Mantener el ordenador despierto
 Stops it from sleeping when idle so you can reach Loro at any time. The screens may still turn off, and a laptop uses more battery=>Evita que se suspenda cuando está sin uso para que puedas llegar a Loro a cualquier hora. Las pantallas sí pueden apagarse, y un portátil gasta más batería
 This computer has no way to do it (on Linux it needs systemd-inhibit).=>Este ordenador no tiene forma de hacerlo (en Linux hace falta systemd-inhibit).
 Could not change keep awake=>No se ha podido cambiar el ajuste de mantener despierto
+Imported in agy:=>Importada en agy:
+Terminal WebSocket error=>Error del WebSocket del terminal
+The file could not be read or is over 2 MB.=>No se ha podido leer el archivo o pesa más de 2 MB.

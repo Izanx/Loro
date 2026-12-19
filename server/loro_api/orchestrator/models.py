@@ -114,6 +114,7 @@ class Delegation:
             raise ValueError(i18n.t("Invalid required capabilities"))
         if (not isinstance(scope, list) or len(scope) > 20 or any(
             not isinstance(p, str) or not p.strip() or len(p) > 300 or Path(p).is_absolute()
+            or p.strip().startswith(("/", "~"))  # on Windows `/etc` is not "absolute" (it has no drive) but it leaves the project
             or "\\" in p or re.match(r"[A-Za-z]:", p) or ".." in Path(p).parts for p in scope
         )):
             raise ValueError(i18n.t("Invalid file scope"))

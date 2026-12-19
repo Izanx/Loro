@@ -1593,7 +1593,7 @@ Four pieces, so the visuals and logic are written only once:
   `setup_wizard.py` with `… inject`. `test_installer.py` fails if copies drift. Drawn only with 24-bit color.
 - **pip packaging**: `pyproject.toml` declares `setuptools` as the build system, the `loro_api` package (`server/`
   folder), its data (`web`, `builtin_skills`, `*.txt`), the version from `loro_api.__version__`, and dependencies from
-  `server/requirements.txt`. The installer uses the wheel itself (`pip wheel` produces `loro_server-0.8.0`).
+  `server/requirements.txt`. The installer uses the wheel itself (`pip wheel` produces `loro_server-<version>`).
 
 **Tested:** real macOS (install, repeat, uninstall, `--purge`, Spanish and English, at 104 and 80 columns, with keyboard
 in a pseudoterminal) and `test_installer.py`. **Not yet run on real hardware:** Windows (`install.ps1`, `pythonw.exe`
@@ -2099,15 +2099,18 @@ Each JSON line from Claude is classified by `type` (`_run`):
 | `assistant` / `thinking` | Adds a `thought` step and emits `status` with `state: "thinking"`. |
 | `assistant` / `tool_use` | `_tool_started`: `TodoWrite` → `checklist`; `Task`/`Agent` → new subagent (`tracker.start`); others → `tool` step and `status` with `state: "tool"`, `step_state: "RUNNING"`. |
 | `assistant` with `parent_tool_use_id` | Subagent activity (`_feed_subagent`): its words **do not** enter the response. |
-| `user` / `tool_result` | `_tool_finished`: closes the step (`DONE` or `FAILED`), with Bash output (up to 8000 characters). If it is the result of a `Task`, closes the subagent card. |
+| `assistant` with `error` or `is_api_error_message` | An API error written as a message (plan limit, expired login): its text is kept as `api_error` and does not enter the response; a later normal answer clears it. |
+| `user` / `tool_result` | `_tool_finished`: closes the step (`DONE` or `FAILED`), with Bash output (up to 8000 characters). If it is the result of a `Task`, closes the subagent card. If a `SendMessage` woke a subagent up (`resumedAgentId`), opens a card with the id of that call. |
+| `user` with a hand-back (`origin.handback`, or the `<agent-message>` text) | Closes the card of that agent with the report it handed back. |
 | `rate_limit_event` | Saves the plan limits (`_save_rate_limits`) to serve them between turns. |
-| `result` | Saves the final result; if stdin is open, closes it. |
+| `result` | Saves the final result; if stdin is open, closes it. With subagents still working in the background, opens the `wait_background_subagents` step (`BackgroundWait`): Claude Code stays alive until they end and each end starts a short turn of its own (more messages and more `result` lines). The step counts down and closes with the last one. |
 
 When the process ends:
 
 - If cancelled → `cancelled`.
-- If there is no `result`, or `result.is_error`, or no `conversation_id` → `error` with the result message,
-  `errors`, or the last 2000 bytes of `stderr`, in that order.
+- If there is no `result`, or `result.is_error`, or no `conversation_id`, or an `api_error` was left → `error` with that
+  `api_error`, the result message, `errors`, or the last 2000 bytes of `stderr`, in that order (a plan limit becomes the
+  quota card through `classify_error`).
 - If the idle timeout expires (`TimeoutError`) → `error` "did not respond in N seconds".
 - If the process fails to start (`OSError`, `ValueError`, `KeyError`) → `error` "could not execute".
 
@@ -2436,7 +2439,7 @@ JSON lines with an `event` field:
 | `init` | `init` with `conversation_id` (and model and folder). |
 | `permission_request` | Marks the pending permission and emits `permission_request` with nonce. |
 | `step_update` | By `step_type`: `agent_response` with `text_delta` → `delta`. Other steps → `status` (with `step_state`, `tool_name`, `detail`, `output` up to 8000 characters, `command`, `paths`, `exit_code`). Also: `update_steps` → `checklist`; `ask_question` → `question`; `invoke_subagent` → `subagent` (id `step:<index>`); `write_file` of an `.md` inside `.gemini` → `artifact`. The types `user_input`, `system_message`, `ephemeral_message`, `checkpoint`, `planner_response` are not shown. |
-| `result` | End of turn: saves model, mode, effort, and folder (unless `detached`), the conversation, the proposed title (`custom_titles`, falling back to the first prompt), usage (difference of the database before and after, `_decode_…`), and emits `done` with updated subagents. If the result is `ERROR` with no text → `error`. |
+| `result` | End of turn: saves model, mode, effort, and folder (unless `detached`), the conversation, the proposed title (`custom_titles`, falling back to the first prompt), usage (difference of the database before and after, `_decode_…`), and emits `done` with updated subagents. If the result is `ERROR` with no text, or with text but its error is a plan limit or an expired login (`classify_error`) → `error`. |
 
 If the process ends without `result`: non-zero exit code → `error` with stderr; zero exit code → `done` with accumulated
 text. If inactivity exceeds the limit → the process tree is terminated and `error` "Timed out (N s)".
@@ -7153,7 +7156,7 @@ Source: `app/build.gradle.kts`, `gradle/libs.versions.toml`, `gradle.properties`
 | `namespace` / `applicationId` | `dev.sergiomoral.loro` | the `foss` flavor appends `.foss` |
 | `compileSdk` / `targetSdk` | 35 / 35 | mandatory edge-to-edge (see §18) |
 | `minSdk` | 26 | Android 8.0 |
-| `versionCode` / `versionName` | 1 / `0.8.0` | hardcoded in the file; no automatic calculation |
+| `versionCode` / `versionName` | see `app/build.gradle.kts` | hardcoded in the file; no automatic calculation |
 | Java / JVM target | 17 | `compileOptions` and `kotlinOptions` |
 | Compose BOM | 2024.10.01 | Material 3 and `material-icons-extended` |
 | OkHttp | 4.12.0 | all networking (REST, SSE, and WebSocket) |
@@ -8459,7 +8462,7 @@ the emulator or phone.
 - **`release`:** `isMinifyEnabled = false` and `proguardFiles(getDefaultProguardFile(…), "proguard-rules.pro")`.
   **`app/proguard-rules.pro` does not exist.** While minification is off, the file is unused, but
   any attempt to enable it will fail or lack rules. Risk logged in §19.
-- **Version:** `versionCode = 1`, `versionName = "0.8.0"` hardcoded in the file. The `foss` flavor appends `-foss` to the name.
+- **Version:** `versionCode` and `versionName` hardcoded in `app/build.gradle.kts`. The `foss` flavor appends `-foss` to the name.
 - **Updates:** `UpdatesScreen` shows the version of the app, the server, and the engine CLIs; the `REQUEST_INSTALL_PACKAGES` permission is declared. Pending verification of the full download and install flow (`UpdatesScreen`
   and the update server have not been read in detail).
 - **Owner distribution:** the `playDebug` APK is delivered manually to the owner's phone.

@@ -3,7 +3,9 @@ package dev.sergiomoral.loro.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +55,28 @@ import dev.sergiomoral.loro.ui.theme.GeminiWarning
 // One message of the conversation, with its steps, attachments, permission card and actions.
 // Moved out of MainScreen.kt (tarea 19).
 
+/**
+ * A long hold opens the message's actions. It waits twice the system's long press (and at least 900 ms): the system's
+ * own long press starts selecting text, and a menu that opened at the same moment made selecting impossible. A move
+ * of the finger, or a gesture that something else already took (dragging a selection handle, scrolling), cancels it.
+ */
+private fun Modifier.holdForActions(key: Any, onHold: () -> Unit): Modifier = pointerInput(key) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        val wait = maxOf(viewConfiguration.longPressTimeoutMillis * 2, 900L)
+        val held = withTimeoutOrNull(wait) {
+            var cancelled = false
+            while (!cancelled) {
+                val event = awaitPointerEvent()
+                val change = event.changes.firstOrNull { it.id == down.id }
+                cancelled = change == null || !change.pressed || change.isConsumed ||
+                    (change.position - down.position).getDistance() > viewConfiguration.touchSlop
+            }
+        }
+        if (held == null) onHold()
+    }
+}
+
 @Composable
 internal fun ChatMessageRow(
     msg: ChatMessage,
@@ -96,7 +120,7 @@ internal fun ChatMessageRow(
         haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
         actionSheet.value = true
     }
-    val longPress = Modifier.pointerInput(msg.id) { detectTapGestures(onLongPress = { openActions() }) }
+    val longPress = Modifier.holdForActions(msg.id, openActions)
     ChatMessageActions(
         expanded = actionSheet,
         msg = msg,

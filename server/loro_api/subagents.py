@@ -123,6 +123,10 @@ class SubagentTracker:
     def knows(self, sub_id: str) -> bool:
         return sub_id in self._subs
 
+    def running(self) -> int:
+        """How many subagents of the turn are still working."""
+        return sum(1 for sub in self._subs.values() if sub["state"] == "running")
+
     def _event(self, sub_id: str) -> dict[str, Any]:
         self._sent[sub_id] = self.clock()
         self._dirty.discard(sub_id)

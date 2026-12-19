@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -40,8 +41,8 @@ private const val MAX_NOTES_CHARS = 4000
 @Composable
 internal fun ConversationNotesDialog(actions: NotesActions, onDismiss: () -> Unit) {
     var found by remember { mutableStateOf<ConversationNotes?>(null) }
-    var notes by remember { mutableStateOf("") }
-    var include by remember { mutableStateOf(false) }
+    var notes by rememberSaveable { mutableStateOf("") }
+    var include by rememberSaveable { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -68,7 +69,7 @@ internal fun ConversationNotesDialog(actions: NotesActions, onDismiss: () -> Uni
                     supportingText = { Text("${notes.length}/$MAX_NOTES_CHARS", color = GeminiTextMuted) },
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    LoroSwitch(include, { include = it })
+                    LoroSwitch(include, { include = it }, label = "Include the notes at the start of every turn")
                     Text("Include the notes at the start of every turn", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                 }
                 LoroTextButton(enabled = !busy, onClick = {

@@ -3,13 +3,14 @@ answer, the history or the voice; what it says about the subagent (`result`, `st
 
 import asyncio
 import json
-import sys
 import tempfile
 import textwrap
 import unittest
 from pathlib import Path
 from typing import Any
 from unittest import mock
+
+from fakes import python_program
 
 from loro_api.adapters import AgentRunContext
 from loro_api.adapters.claude import ClaudeAdapter, _read_transcript
@@ -120,9 +121,7 @@ class ClaudeNoticeLiveTests(unittest.IsolatedAsyncioTestCase):
     async def run_turn(self, script: str) -> list[dict[str, Any]]:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
-            binary = root / "claude"
-            binary.write_text(f"#!{sys.executable}\n{script}", encoding="utf-8")
-            binary.chmod(0o755)
+            binary = python_program(root, "claude", script)
             cfg = ConfigManager(root / "data")
             state: dict[str, Any] = {"engine": "claude", "workdir": str(root)}
             runtime: dict[str, Any] = {"unread_cids": set()}

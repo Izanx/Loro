@@ -34,6 +34,7 @@ Loro gives each agent 24 `loro_*` tools. It uses them with your user's permissio
 - In a turn in **plan mode** (read-only) they cannot write to Git or publish. Publishing (pushing changes, deploying) is only allowed in turns with full permission and outside safe mode; with «accept edits» or in safe mode, the tools ask you first. `loro_git` refuses sensitive files (`.env`, keys, temporary files) and asks for explicit confirmation to merge or push.
 - `loro_project_action` only runs the actions you defined for the project (review, build, test, publish); deploying needs explicit confirmation. `loro_send_file` follows the same download rules as the server.
 - Memories, skills and orchestrator teams that an agent proposes stay pending until you approve them. The orchestrator's tools are only seen by its principal agent, and the team's, by its executors.
+- Project commands (lint, test, build) and the orchestrator's automatic check after a delegation run the project's own code (`npm test`, `make`, `gradlew`, `python -m unittest`…) with your permissions, and that code can write files. Plan mode refuses them; elsewhere it is the same as running them yourself, so do not open a repository you do not trust and let an agent test it. Accepted risk (0.8.4 review).
 - You can switch any tool off for all agents in Settings → MCP. A third-party MCP server runs with your permissions: read its analysis in «Discover» before installing it and review what it asks for.
 
 ## Loro updates

@@ -136,7 +136,7 @@
 
     async function copyRightFileContent() {
       if (!_rightFileRawText) return;
-      try { await navigator.clipboard.writeText(_rightFileRawText); } catch (_) {}
+      if (!(await LoroSafe.copy(_rightFileRawText))) window.LoroToast?.show({ icon: 'error', message: LoroI18n.t('Could not copy') });
     }
 
     // Every tab of the tools panel: its button, its pane and what shows in the header while it is open.
@@ -194,6 +194,19 @@
       toggleRightPanel(true, orchestratorButtonTab(LoroOrch.isActive(), activeConversationId));
     }
 
+    document.getElementById('rp-tabs')?.addEventListener('keydown', (event) => {
+      const keys = { ArrowRight: 1, ArrowLeft: -1, Home: 'first', End: 'last' };
+      if (!(event.key in keys)) return;
+      const tabs = [...document.querySelectorAll('#rp-tabs [role="tab"]:not(.hidden)')];
+      const at = tabs.indexOf(document.activeElement);
+      if (at < 0) return;
+      const step = keys[event.key];
+      const next = step === 'first' ? tabs[0] : step === 'last' ? tabs[tabs.length - 1] : tabs[(at + step + tabs.length) % tabs.length];
+      event.preventDefault();
+      next.focus();
+      next.click();
+    });
+
     function switchRightTab(tab, diffPath = undefined) {
       if (!RIGHT_TABS[tab] || (['orchestration', 'live'].includes(tab) && !LoroOrch.isActive()) || (tab === 'team' && LoroOrch.isActive())) tab = 'diff';
       rightPanelTab = tab;
@@ -207,6 +220,7 @@
         pane?.classList.toggle('hidden', !on);
         pane?.classList.toggle('flex', on);
         button.setAttribute('aria-selected', String(on));
+        button.tabIndex = on ? 0 : -1;  // WEB84-09: one tab stop; the arrow keys move between tabs
         if (on) button.classList.remove('hidden');
       }
       // The orchestrator's tabs (Worktree, Orchestration) belong to the orchestrator only: one left visible by an earlier view would send its click to Diffs.

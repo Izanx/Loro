@@ -1,6 +1,7 @@
 """A shared folder (node_modules) is linked into a working copy; on Windows without rights, with a junction."""
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import tempfile
@@ -20,7 +21,8 @@ class LinkDirectoryTests(unittest.TestCase):
 
     def test_a_normal_system_makes_a_symbolic_link(self) -> None:
         worktree_include._link_directory(self.source, self.target)
-        self.assertTrue(self.target.is_symlink())
+        # Windows without the symlink privilege makes a junction instead (it is the next test's point).
+        self.assertTrue(self.target.is_symlink() or (sys.platform == "win32" and os.path.isjunction(self.target)))
 
     def test_windows_without_rights_falls_back_to_a_junction(self) -> None:
         done = subprocess.CompletedProcess([], 0, "", "")
@@ -40,6 +42,7 @@ class LinkDirectoryTests(unittest.TestCase):
 
     def test_other_systems_do_not_try_a_junction(self) -> None:
         with mock.patch.object(worktree_include.os, "symlink", side_effect=OSError(13, "denied")), \
+                mock.patch.object(sys, "platform", "linux"), \
                 mock.patch.object(worktree_include.subprocess, "run") as run, \
                 self.assertRaises(OSError):
             worktree_include._link_directory(self.source, self.target)

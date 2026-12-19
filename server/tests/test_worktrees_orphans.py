@@ -39,6 +39,35 @@ class OrphanCopiesTests(unittest.TestCase):
             self.assertIn("version-1", _git(repo, "branch", "--list"))
             worktrees.remove(keep)
 
+    def test_srv84_02_work_not_committed_is_saved_as_a_patch_before_the_copy_goes(self) -> None:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            base = Path(tmp)
+            repo = base / "repo"
+            repo.mkdir()
+            _git(base, "init", "-q", "-b", "main", str(repo))
+            _git(repo, "config", "user.email", "t@example.com")
+            _git(repo, "config", "user.name", "T")
+            (repo / "a.txt").write_text("a\n", encoding="utf-8")
+            _git(repo, "add", "-A")
+            _git(repo, "commit", "-q", "-m", "init")
+            trees = base / "trees"
+            worked = worktrees.create(repo, trees, "encargo-3", branch="loro/encargo-3")
+            idle = worktrees.create(repo, trees, "encargo-4", branch="loro/encargo-4")
+            (worked.root / "a.txt").write_text("a\nmitad del trabajo\n", encoding="utf-8")
+            (worked.root / "nuevo.py").write_text("print('x')\n", encoding="utf-8")
+            (worked.root / "__pycache__").mkdir()
+            (worked.root / "__pycache__" / "x.pyc").write_bytes(b"noise")
+            rescue = base / "interrupted-tasks"
+            self.assertEqual(worktrees.discard_orphans(trees, rescue_dir=rescue), 2)
+            patch = (rescue / worked.root.name).with_suffix(".patch").read_text(encoding="utf-8")
+            self.assertIn("mitad del trabajo", patch)
+            self.assertIn("nuevo.py", patch)
+            self.assertNotIn("pyc", patch)
+            self.assertFalse((rescue / f"{idle.root.name}.patch").exists())  # a copy that changed nothing saves nothing
+            self.assertFalse(worked.root.exists())
+            # and the patch applies on the project, which is the point of keeping it
+            _git(repo, "apply", "--check", str((rescue / worked.root.name).with_suffix(".patch")))
+
     def test_store_lists_the_copies_of_pending_versions_only(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             store = OrchestrationStore(Path(tmp) / "o.sqlite3")

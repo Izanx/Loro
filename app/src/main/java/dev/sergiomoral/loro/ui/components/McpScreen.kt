@@ -105,7 +105,7 @@ private fun McpForm(
             data.tools.forEach { tool ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.material3.Text(tool.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = GeminiText)
-                    LoroSwitch(checked = enabled[tool.name] ?: true, onCheckedChange = { enabled[tool.name] = it })
+                    LoroSwitch(checked = enabled[tool.name] ?: true, onCheckedChange = { enabled[tool.name] = it }, label = tool.title)
                 }
             }
         }

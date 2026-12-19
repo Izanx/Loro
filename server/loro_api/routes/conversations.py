@@ -9,7 +9,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 
 from .. import engine_manifests, i18n, one_shot
 from ..adapters.claude import DEFAULT_MODEL as CLAUDE_DEFAULT_MODEL
@@ -26,7 +26,7 @@ from ..engines import (
     subprocess_kwargs,
     with_user_attachments,
 )
-from ..protected_paths import is_protected
+from ..protected_paths import is_home_or_above, is_protected
 from ..schemas import (
     BranchRequest,
     CompactRequest,
@@ -271,6 +271,7 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
         conversation_id: str,
         limit: int = Query(default=60, ge=1, le=200),
         engine: str | None = Query(default=None),
+        request: Request = None,  # type: ignore[assignment]
     ) -> dict[str, Any]:
         safe_id = Path(conversation_id).name
         async with state_lock:
@@ -284,10 +285,12 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
         for message in msgs:  # the name an agent proposed for the conversation was applied when it answered
             if message.get("role") == "assistant" and isinstance(message.get("text"), str):
                 message["text"] = strip_title_blocks(message["text"])
-        slots.unread.discard(safe_id)
-        board.seen(safe_id)
-        await asyncio.to_thread(schedule_results.dismiss_conversation, safe_id)
-        publish_activity()
+        auth = (request.scope.get("loro_auth") if request is not None else None) or {}
+        if auth.get("scope") != "readonly":  # a device that only looks leaves the owner's unread marks
+            slots.unread.discard(safe_id)
+            board.seen(safe_id)
+            await asyncio.to_thread(schedule_results.dismiss_conversation, safe_id)
+            publish_activity()
         try:
             await asyncio.to_thread(turn_history.enrich, adapter.engine_id, safe_id, msgs)
         except (sqlite3.Error, ValueError):
@@ -384,7 +387,7 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
                 if is_protected(wp.resolve()):
                     raise HTTPException(status_code=403, detail="This folder holds credentials and cannot be used.")
                 default = Path(cfg_mgr.config.default_workdir).expanduser().resolve()
-                if Path.home().resolve().is_relative_to(wp.resolve()) and wp.resolve() != default:
+                if is_home_or_above(wp) and wp.resolve() != default:
                     raise HTTPException(status_code=403, detail="Open a project: the home folder and disk root are not browsed.")
                 state["workdir"] = resolved
                 add_recent_workdir(state, resolved)

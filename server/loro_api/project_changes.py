@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 from . import diffstat
-from .git_safe import safe_args
+from .git_safe import hardened
 
 CACHE_SECONDS = 20.0
 GIT_SECONDS = 5
@@ -18,7 +18,7 @@ _lock = threading.Lock()
 
 def _git(root: str, *args: str) -> str | None:
     try:
-        done = subprocess.run(["git", "-C", root, "-c", "core.fsmonitor=false", *safe_args(args)], capture_output=True, timeout=GIT_SECONDS)
+        done = subprocess.run(["git", "-C", root, *hardened(root, args)], capture_output=True, timeout=GIT_SECONDS)
     except (OSError, subprocess.SubprocessError):
         return None
     return done.stdout.decode("utf-8", errors="replace") if done.returncode == 0 else None

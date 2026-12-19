@@ -17,6 +17,7 @@ from typing import Any
 from .. import i18n, project_secrets
 from ..config import ServerConfig
 from ..engine_manifests import EngineManifest
+from ..engine_processes import cmd_script_unsafe
 from ..engines import process_group_kwargs, terminate_process_tree
 from .base import AgentCapabilities, AgentRunContext
 
@@ -82,6 +83,8 @@ class CliAgentAdapter:
             try:
                 args = self.command(binary, f"{ctx.system_wrapper}{prompt}{file_suffix}",
                                     model or "", mode or state.get("mode") or "auto")
+                if cmd_script_unsafe(args):  # a .cmd launcher would run what the text says (MP84-05)
+                    raise OSError  # the handler below tells the user it could not run
                 proc = await asyncio.create_subprocess_exec(
                     *args, cwd=folder, env=project_secrets.environment(folder), stdin=asyncio.subprocess.DEVNULL,
                     stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, **process_group_kwargs(),

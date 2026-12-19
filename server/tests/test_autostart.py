@@ -67,6 +67,19 @@ class AutostartTests(unittest.TestCase):
         self.assertTrue(autostart.disable_autostart()[0])
         self.assertFalse(autostart._linux_service_path().exists())
 
+    def test_linux_never_stops_the_unit_this_server_is_running_as(self) -> None:
+        # MP84-06: `disable --now` from the unit's own process would end the server the phone is talking to.
+        self.system("Linux")
+        with mock.patch.dict("os.environ", {"INVOCATION_ID": "abc"}):
+            self.assertTrue(autostart.disable_autostart()[0])
+        disable = next(c for c in self.calls if "disable" in c)
+        self.assertNotIn("--now", disable)
+        self.calls.clear()
+        with mock.patch.dict("os.environ", clear=False) as env:
+            env.pop("INVOCATION_ID", None)
+            autostart.disable_autostart()
+        self.assertIn("--now", next(c for c in self.calls if "disable" in c))
+
     def test_linux_does_not_claim_success_when_systemd_refuses(self) -> None:
         self.system("Linux")
         self.failing = "enable"

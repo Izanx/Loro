@@ -7,6 +7,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from asgi_client import request
+from posix_only import posix_only
 
 from loro_api.config import ConfigManager
 from loro_api.git_workspace import commit_rows, status_files
@@ -78,6 +79,7 @@ class GitEndpointTests(unittest.TestCase):
         self.call("POST", "/git/commit", title="uno")
         self.assertEqual([f["path"] for f in self.status()["files"]], ["no.txt"])
 
+    @posix_only("file names with * in them")
     def test_stage_treats_the_name_literally(self) -> None:
         self.write("*.txt")
         self.write("otro.txt")

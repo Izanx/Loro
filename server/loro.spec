@@ -101,7 +101,7 @@ elif platform.system() == "Windows":
         a.binaries,
         a.zipfiles,
         a.datas,
-        [],
+        [("X utf8", None, "OPTION")],  # MP84-03: Windows would decode what git and the shell print with the ANSI code page
         name="Loro",
         debug=False,
         bootloader_ignore_signals=False,

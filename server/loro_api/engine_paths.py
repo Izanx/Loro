@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import platform
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -36,6 +37,24 @@ def _npm_global_dirs() -> list[Path]:
     return found
 
 
+def _version_key(name: str) -> tuple[int, ...]:
+    """`v22.11.0` after `v9.11.2`: versions compare by number, not as text."""
+    return tuple(int(part) for part in re.findall(r"\d+", name))
+
+
+def widen_path() -> None:
+    """Adds the usual program folders to this process's PATH (at the end: the system ones still win).
+
+    Started by launchd, the Finder or systemd, the server inherits a bare PATH; a program found in
+    /opt/homebrew/bin or nvm is then launched by us without its `node`, and dies with code 127 (FAB84-05).
+    """
+    current = os.environ.get("PATH", "")
+    present = {part for part in current.split(os.pathsep) if part}
+    extra = [str(folder) for folder in extra_dirs() if str(folder) not in present]
+    if extra:
+        os.environ["PATH"] = os.pathsep.join([*([current] if current else []), *extra])
+
+
 def extra_dirs() -> list[Path]:
     """The usual folders for agent programs outside the PATH, only the ones that exist."""
     home = Path.home()
@@ -59,7 +78,7 @@ def extra_dirs() -> list[Path]:
                  Path("/snap/bin")]
         nvm = home / ".nvm" / "versions" / "node"
         if nvm.is_dir():
-            dirs += sorted(nvm.glob("*/bin"), reverse=True)
+            dirs += sorted(nvm.glob("*/bin"), key=lambda folder: _version_key(folder.parent.name), reverse=True)
     dirs += _npm_global_dirs()
     result: list[Path] = []
     for folder in dirs:

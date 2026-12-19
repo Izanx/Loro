@@ -31,6 +31,8 @@ fun MainViewModel.selectModel(modelId: String) {
                     node.withEngine(state.activeEngine) { pref -> pref.copy(model = res.session.model) }
                 })
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e  // AND84-04: cancelling a job is not an error to show
         } catch (e: Exception) {
             _uiState.update { it.copy(bannerMessage = "Error: ${e.localizedMessage}") }
         }
@@ -55,6 +57,8 @@ internal fun MainViewModel.applyMode(mode: String) {
                     node.withEngine(state.activeEngine) { pref -> pref.copy(mode = res.session.mode) }
                 })
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e  // AND84-04: cancelling a job is not an error to show
         } catch (e: Exception) {
             _uiState.update { it.copy(bannerMessage = "Error: ${e.localizedMessage}") }
         }
@@ -75,6 +79,8 @@ fun MainViewModel.selectEffort(effort: String) {
                     node.withEngine(state.activeEngine) { pref -> pref.copy(effort = res.session.effort) }
                 })
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e  // AND84-04: cancelling a job is not an error to show
         } catch (e: Exception) {
             _uiState.update { it.copy(bannerMessage = "Error: ${e.localizedMessage}") }
         }
@@ -95,6 +101,8 @@ fun MainViewModel.loadPrompts() {
             _uiState.update { it.copy(savedPrompts = res.prompts, promptsLoading = false) }
         } catch (e: CancellationException) {
             throw e
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e  // AND84-04: cancelling a job is not an error to show
         } catch (e: Exception) {
             _uiState.update { it.copy(promptsLoading = false, promptsError = e.localizedMessage ?: tr("Could not load prompts")) }
         }
@@ -117,6 +125,8 @@ fun MainViewModel.savePrompt(id: String?, title: String, content: String, projec
             _uiState.update { it.copy(savedPrompts = res.prompts, promptsLoading = false) }
         } catch (e: CancellationException) {
             throw e
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e  // AND84-04: cancelling a job is not an error to show
         } catch (e: Exception) {
             _uiState.update { it.copy(promptsLoading = false, promptsError = e.localizedMessage ?: tr("Could not save the prompt")) }
         }
@@ -134,6 +144,8 @@ fun MainViewModel.deletePrompt(id: String) {
             _uiState.update { it.copy(savedPrompts = res.prompts, promptsLoading = false) }
         } catch (e: CancellationException) {
             throw e
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e  // AND84-04: cancelling a job is not an error to show
         } catch (e: Exception) {
             _uiState.update { it.copy(promptsLoading = false, promptsError = e.localizedMessage ?: tr("Could not delete the prompt")) }
         }
@@ -264,6 +276,8 @@ fun MainViewModel.runLocalSlashCommand(rawCommand: String) {
             }
         } catch (e: CancellationException) {
             throw e
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e  // AND84-04: cancelling a job is not an error to show
         } catch (e: Exception) {
             answer(tr("Could not run the command: ${e.localizedMessage ?: tr("network error")}"))
         } finally {
@@ -292,6 +306,8 @@ fun MainViewModel.refreshServerLogs() {
         try {
             val res = api.fetchServerLogs(baseUrl, s.apiToken)
             _uiState.update { it.copy(serverLogs = res, serverLogsLoading = false) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e  // AND84-04: cancelling a job is not an error to show
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             _uiState.update {
@@ -319,6 +335,8 @@ fun MainViewModel.updateServerLogSettings(newSettings: ServerLogSettings) {
                 val mergedLines = if (res.lines.isEmpty() && st.serverLogs != null) st.serverLogs.lines else res.lines
                 st.copy(serverLogs = res.copy(lines = mergedLines))
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e  // AND84-04: cancelling a job is not an error to show
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             _uiState.update {
@@ -346,6 +364,8 @@ fun MainViewModel.clearServerLogs() {
                     bannerMessage = tr("Server logs cleared.")
                 )
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e  // AND84-04: cancelling a job is not an error to show
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             _uiState.update {
@@ -366,6 +386,8 @@ fun MainViewModel.downloadServerLogs(onReady: (String, ByteArray) -> Unit) {
         try {
             val bytes = api.downloadServerLogs(baseUrl, s.apiToken)
             onReady("loro-logs.txt", bytes)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e  // AND84-04: cancelling a job is not an error to show
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             _uiState.update { it.copy(bannerMessage = e.localizedMessage ?: tr("Could not download logs")) }

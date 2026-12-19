@@ -1944,17 +1944,20 @@ class LoroApiClient {
                 onEvent(ev)
             }
 
+            // AND84-09: OkHttp calls onClosing and then onClosed for one close; the connection loss is reported once.
+            private val closeReported = java.util.concurrent.atomic.AtomicBoolean(false)
+
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
                 webSocket.close(1000, null)
                 if (generation != socketGeneration.get()) return
                 if (this@LoroApiClient.webSocket === webSocket) this@LoroApiClient.webSocket = null
-                onConnectionChanged(false, reason.ifBlank { null })
+                if (closeReported.compareAndSet(false, true)) onConnectionChanged(false, reason.ifBlank { null })
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                 if (generation != socketGeneration.get()) return
                 if (this@LoroApiClient.webSocket === webSocket) this@LoroApiClient.webSocket = null
-                onConnectionChanged(false, reason.ifBlank { null })
+                if (closeReported.compareAndSet(false, true)) onConnectionChanged(false, reason.ifBlank { null })
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
@@ -2083,7 +2086,7 @@ class LoroApiClient {
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 if (webSocket !== this@LoroApiClient.termWebSocket) return
                 this@LoroApiClient.termWebSocket = null
-                onChunk("error", t.localizedMessage ?: "Error WebSocket terminal", -1)
+                onChunk("error", t.localizedMessage ?: tr("Terminal WebSocket error"), -1)
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {

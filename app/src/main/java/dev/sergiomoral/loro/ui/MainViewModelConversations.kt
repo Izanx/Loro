@@ -74,6 +74,8 @@ fun MainViewModel.selectEngine(engineId: String, thenOpen: String? = null) {
 
         } catch (e: CancellationException) {
             throw e
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e  // AND84-04: cancelling a job is not an error to show
         } catch (e: Exception) {
             _uiState.update { it.copy(bannerMessage = "Error: ${e.localizedMessage}") }
         } finally {
@@ -114,6 +116,8 @@ fun MainViewModel.selectProject(path: String) {
             }
             catchingNonCancellation { api.getProjectSharing(activeBaseUrl(s), s.apiToken) }
                 .onSuccess { sharing -> _uiState.update { it.copy(projectSharing = sharing) } }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e  // AND84-04: cancelling a job is not an error to show
         } catch (e: Exception) {
             reportSessionError(e) { selectProject(path) }
         }
@@ -165,6 +169,20 @@ internal suspend fun MainViewModel.syncActiveConversationIfNeeded(conversationId
         !_uiState.value.isSwitchingEngine
     ) {
         openConversation(conversationId, activate = false)
+    }
+}
+
+/**
+ * A notice opened the app on a conversation. With the app dead, the settings (address and key) and the connection
+ * arrive after the first frame: asking at once goes to the default address without a key and fails (FAB84-07).
+ * Waits for the connection, as Live does, and then opens it; if it never comes, it opens what the phone kept.
+ */
+fun MainViewModel.selectConversationWhenReady(conversationId: String) {
+    viewModelScope.launch {
+        if (!_uiState.value.isConnected) {
+            kotlinx.coroutines.withTimeoutOrNull(LIVE_CONNECT_WAIT_MS) { _uiState.first { it.isConnected } }
+        }
+        selectConversation(conversationId)
     }
 }
 
@@ -321,6 +339,8 @@ internal fun MainViewModel.openConversation(conversationId: String, activate: Bo
             }
         } catch (e: CancellationException) {
             throw e
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e  // AND84-04: cancelling a job is not an error to show
         } catch (e: Exception) {
             // With the copy on screen, a server that cannot be reached is not an error: the banner says it.
             if (!_uiState.value.offlineCopyShown) reportSessionError(e) { openConversation(conversationId, activate) }
@@ -504,6 +524,8 @@ internal fun MainViewModel.replayCurrentRun() {
             }
         } catch (e: CancellationException) {
             throw e
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e  // AND84-04: cancelling a job is not an error to show
         } catch (e: Exception) {
             // No running turn (410) or no network: what is on screen stays.
             dev.sergiomoral.loro.util.LocalDiagnostics.log("WS", tr("Could not redo the answer: ${e.message}"))

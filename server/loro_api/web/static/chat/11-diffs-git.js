@@ -185,9 +185,9 @@
         if (!res.ok) throw new Error(data.detail || LoroI18n.t('Commit error'));
         closeAiCommitBox();
         if (doPush && data.push_error) {
-          setGitStatusText(`Commit ${data.hash} OK, fallo push: ${data.push_error}`, true);
+          setGitStatusText(LoroI18n.t('Commit {} OK, push failed: {}').replace('{}', data.hash).replace('{}', data.push_error), true);
         } else {
-          setGitStatusText(doPush ? `Commit ${data.hash} + Push OK` : `Commit ${data.hash} creado`);
+          setGitStatusText(LoroI18n.t(doPush ? 'Commit {} + Push OK' : 'Commit {} created').replace('{}', data.hash));
         }
         await loadRightDiff(null);
       } catch (e) {

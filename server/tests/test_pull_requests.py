@@ -2,11 +2,13 @@
 
 import json
 import os
-import stat
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
+
+from fakes import python_program
 
 from loro_api import pull_requests
 
@@ -16,10 +18,13 @@ PR = {"number": 7, "title": "Add x", "state": "OPEN", "url": "https://github.com
 
 
 def fake_gh(folder: Path, script: str) -> str:
-    path = folder / "gh"
-    path.write_text("#!/bin/sh\n" + script, encoding="utf-8")
-    path.chmod(path.stat().st_mode | stat.S_IEXEC)
+    """A `gh` that runs this Python script (a `.cmd` on Windows, where `#!` lines do nothing)."""
+    python_program(folder, "gh", script)
     return str(folder)
+
+
+# The PATH of a test that must find the fake `gh` and little else (`cmd.exe` on Windows).
+SYSTEM_PATH = os.path.join(os.environ.get("SYSTEMROOT", ""), "System32") if sys.platform == "win32" else "/usr/bin:/bin"
 
 
 def on_github():
@@ -43,13 +48,16 @@ class PullRequestTests(unittest.TestCase):
 
     def test_status_create_and_merge_through_gh(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            bin_dir = fake_gh(Path(tmp), f"""case "$2" in
-  view) echo '{json.dumps(PR)}' ;;
-  create) echo created ;;
-  merge) echo "merged $3" ;;
-esac
+            bin_dir = fake_gh(Path(tmp), f"""import sys
+word = sys.argv[2] if len(sys.argv) > 2 else ""
+if word == "view":
+    print({json.dumps(json.dumps(PR))})
+elif word == "create":
+    print("created")
+elif word == "merge":
+    print("merged " + sys.argv[3])
 """)
-            with mock.patch.dict(os.environ, {"PATH": bin_dir + os.pathsep + "/usr/bin:/bin"}), on_github():
+            with mock.patch.dict(os.environ, {"PATH": bin_dir + os.pathsep + SYSTEM_PATH}), on_github():
                 found = pull_requests.status(Path(tmp))
                 self.assertEqual((found["available"], found["pr"]["number"], found["pr"]["branch"]), (True, 7, "feat"))
                 self.assertEqual(pull_requests.create(Path(tmp), "Add x", "why")["pr"]["number"], 7)
@@ -59,8 +67,8 @@ esac
 
     def test_no_pull_request_yet_is_not_an_error(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            bin_dir = fake_gh(Path(tmp), 'echo "no pull requests found for branch feat" >&2\nexit 1\n')
-            with mock.patch.dict(os.environ, {"PATH": bin_dir + os.pathsep + "/usr/bin:/bin"}), on_github():
+            bin_dir = fake_gh(Path(tmp), 'import sys\nsys.stderr.write("no pull requests found for branch feat\\n")\nsys.exit(1)\n')
+            with mock.patch.dict(os.environ, {"PATH": bin_dir + os.pathsep + SYSTEM_PATH}), on_github():
                 self.assertEqual(pull_requests.status(Path(tmp)), {"available": True, "pr": None})
 
     def test_another_server_or_no_remote_does_not_ask_for_gh(self) -> None:

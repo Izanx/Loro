@@ -300,7 +300,7 @@ const LoroTerminal = (() => {
       cursor = result.cursor;
       if (result.reset) screen?.reset();
       if (result.text) screen?.write(result.text);
-      if (!result.running) return status(`Proceso terminado (${result.returncode ?? '—'}).`);
+      if (!result.running) return status(LoroI18n.t('Process finished ({}).').replace('{}', result.returncode ?? '—'));
     } catch (error) {
       failures += 1;
       if (turn === generation) status(LoroDialog.readable(error.message));

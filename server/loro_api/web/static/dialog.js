@@ -342,15 +342,54 @@ window.LoroToast = (() => {
     notifyChange();
   }
 
+  // WEB84-06: the notices that went by, with their action while it still makes sense.
+  function openHistory() {
+    const view = window.LoroDialog.panel({ title: LoroI18n.t('Notices'), icon: 'notifications', width: 520 });
+    const paint = () => {
+      view.body.innerHTML = history.length
+        ? history.map((item, index) => `<div class="flex items-start gap-2.5 p-2.5 rounded-xl bg-surface-container border border-outline-variant">
+            <span class="material-symbols-outlined text-[18px] text-primary shrink-0 mt-0.5" aria-hidden="true">${esc(item.icon)}</span>
+            <span class="min-w-0 flex-1 text-sm leading-snug">${esc(item.message)}<span class="block text-[11px] text-on-surface-variant mt-0.5">${esc(item.time)}</span></span>
+            ${item.action ? `<button type="button" class="btn btn-sm btn-ghost shrink-0 text-primary" data-run="${index}">${esc(item.action.label)}</button>` : ''}
+          </div>`).join('')
+        : `<p class="text-sm text-on-surface-variant p-2">${esc(LoroI18n.t('No notices yet.'))}</p>`;
+      view.setFooter(history.length ? `<button type="button" class="btn btn-sm btn-ghost" data-clear>${esc(LoroI18n.t('Clear'))}</button>` : '');
+    };
+    paint();
+    markAllRead();
+    view.body.addEventListener('click', (event) => {
+      const run = event.target.closest('[data-run]');
+      if (run) { view.dialog.close?.(); history[Number(run.dataset.run)]?.action?.run(); }
+    });
+    view.footer.addEventListener('click', (event) => {
+      if (event.target.closest('[data-clear]')) { clear(); paint(); }
+    });
+  }
+
+  function syncBell(count) {
+    const badge = document.getElementById('bell-badge');
+    if (!badge) return;
+    badge.textContent = count > 9 ? '9+' : String(count);
+    badge.classList.toggle('hidden', count === 0);
+  }
+
   return {
     show,
     record,
+    openHistory,
+    syncBell,
     list: () => history.slice(),
     unreadCount,
     markAllRead,
     clear,
     onChange: (fn) => { listener = fn; },
   };
+})();
+
+// The bell's badge follows the unread notices (the page has the button; other pages do not).
+(() => {
+  const wire = () => window.LoroToast.onChange(window.LoroToast.syncBell);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
 })();
 
 /** SEG-02: changing settings takes the owner's session. The tray opens the page with a one-time ticket. */

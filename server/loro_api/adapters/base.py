@@ -94,6 +94,9 @@ class AgentRunContext:
 
     def set_active_process(self, proc: Any, engine: str) -> None:
         self.runtime["active_proc"] = proc
+        note = self.runtime.get("journal_note_process")
+        if note is not None:
+            note(proc)
         record = self.runtime.get("record_engine_process")
         if record is not None:
             record(proc, engine, self.runtime)

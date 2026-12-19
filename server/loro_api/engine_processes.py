@@ -19,6 +19,44 @@ def subprocess_kwargs() -> dict[str, Any]:
     return {}
 
 
+_CMD_UNSAFE = frozenset('\n\r"%&|<>^')
+
+
+def cmd_script_unsafe(args: list[str]) -> bool:
+    """Windows: a `.cmd`/`.bat` program is run by `cmd.exe`, which reads `&`, `|`, `%VAR%`, quotes and line ends in the
+    arguments as commands. A text that may come from an agent must never travel that way (MP84-05)."""
+    if platform.system() != "Windows" or not args or not str(args[0]).lower().endswith((".cmd", ".bat")):
+        return False
+    return any(_CMD_UNSAFE & set(str(arg)) for arg in args[1:])
+
+
+_NEW_CONSOLE, _DETACHED = 0x00000010, 0x00000008
+_hidden_consoles = False
+
+
+def hide_console_windows() -> None:
+    """Windows: every process this server starts (git, gh, npm…) runs without a console window of its own.
+
+    A server started without a console (autostart, `Loro.exe`) otherwise flashes a window for each one (MP84-04).
+    Done once, for the whole process, because there are dozens of call sites; asking for a console or for a
+    detached process on purpose is respected.
+    """
+    global _hidden_consoles
+    if platform.system() != "Windows" or _hidden_consoles:
+        return
+    _hidden_consoles = True
+    original = subprocess.Popen.__init__
+    no_window = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
+
+    def init(self: Any, *args: Any, **kwargs: Any) -> None:
+        flags = kwargs.get("creationflags", 0) or 0
+        if not flags & (_NEW_CONSOLE | _DETACHED):
+            kwargs["creationflags"] = flags | no_window
+        original(self, *args, **kwargs)
+
+    subprocess.Popen.__init__ = init  # type: ignore[method-assign]
+
+
 def process_group_kwargs() -> dict[str, Any]:
     """Subprocess kwargs that isolate long-running agent runs in their own process group."""
     if platform.system() == "Windows":

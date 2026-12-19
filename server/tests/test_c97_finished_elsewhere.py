@@ -189,7 +189,10 @@ class FinishedWhileWatchingOtherTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_the_watching_socket_is_told_and_the_list_marks_it(self) -> None:
         await self.finish_dos_while_uno_works()
-        self.assertEqual(states(self.watching.last_activity()), {self.running_id: "running", self.finished_id: "done"})
+        expected = {self.running_id: "running", self.finished_id: "done"}
+        # Windows delivers the «activity» a moment after the end of the stream; macOS and Linux have it by then.
+        await wait_until(lambda: states(self.watching.last_activity()) == expected, "the board marks the finished chat")
+        self.assertEqual(states(self.watching.last_activity()), expected)
         listed = {c["id"]: c for c in (await self.get("/conversations"))["conversations"]}
         self.assertTrue(listed[self.finished_id]["has_unread"])
         self.assertFalse(listed[self.finished_id]["running"])
@@ -198,9 +201,11 @@ class FinishedWhileWatchingOtherTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_a_socket_that_connects_later_still_gets_the_mark(self) -> None:  # reconnecting the app
         await self.finish_dos_while_uno_works()
+        expected = {self.running_id: "running", self.finished_id: "done"}
+        await wait_until(lambda: states(self.watching.last_activity()) == expected, "the board marks the finished chat")
         later = self.open_socket()
         await later.flush()
-        self.assertEqual(states(later.last_activity()), {self.running_id: "running", self.finished_id: "done"})
+        self.assertEqual(states(later.last_activity()), expected)
 
 
 class FinishedWhileWatchingOtherWithNewIdTests(FinishedWhileWatchingOtherTests):

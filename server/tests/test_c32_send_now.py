@@ -97,7 +97,7 @@ class SendNowWithOrchestrationTests(test_busy_project.BusyProjectTests):
 
 class DispatchNeverLosesTests(unittest.IsolatedAsyncioTestCase):
     async def test_a_start_that_fails_puts_the_message_back(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             async def reserve(_item: dict[str, Any]) -> object:
                 return object()
 

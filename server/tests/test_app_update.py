@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import shutil
 import stat
 import subprocess
 import sys
@@ -10,7 +11,7 @@ import tempfile
 import time
 import unittest
 import zipfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from unittest import mock
 
 from loro_api import app_update
@@ -121,19 +122,27 @@ class SwapTests(unittest.TestCase):
 
     def test_a_program_that_is_running_can_be_swapped(self) -> None:
         """What the update relies on: a running program can be renamed and a new file put in its place."""
-        target = self.root / "loro-fake"
-        target.write_text("#!/bin/sh\nsleep 30\n", encoding="utf-8")
-        target.chmod(0o755)
-        process = subprocess.Popen([str(target)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        windows = sys.platform == "win32"
+        target = self.root / ("loro-fake.exe" if windows else "loro-fake")
+        new = self.root / "new"
+        if windows:  # a real program that stays running: ping with a count (no shell scripts on Windows)
+            ping = Path(os.environ.get("SYSTEMROOT", r"C:\Windows")) / "System32" / "PING.EXE"
+            shutil.copy(ping, target)
+            command = [str(target), "-n", "30", "127.0.0.1"]
+            new.write_bytes(b"nuevo")
+        else:
+            target.write_text("#!/bin/sh\nsleep 30\n", encoding="utf-8")
+            target.chmod(0o755)
+            command = [str(target)]
+            new.write_text("#!/bin/sh\necho new\n", encoding="utf-8")
+            new.chmod(0o755)
+        process = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.addCleanup(process.wait)
         self.addCleanup(process.kill)
         time.sleep(0.3)
-        new = self.root / "new"
-        new.write_text("#!/bin/sh\necho new\n", encoding="utf-8")
-        new.chmod(0o755)
         app_update.swap(new, target)
         self.assertIsNone(process.poll())  # still running
-        self.assertIn("echo new", target.read_text(encoding="utf-8"))
+        self.assertIn("nuevo" if windows else "echo new", target.read_bytes().decode("utf-8", "replace"))
 
 
 class StageTests(unittest.TestCase):
@@ -201,12 +210,12 @@ class StageTests(unittest.TestCase):
 
 class StartTests(unittest.TestCase):
     def test_a_waiter_starts_the_program_after_this_process_ends(self) -> None:
-        mac = app_update.start_command(Path("/Applications/Loro.app"), "Darwin", [])
+        mac = app_update.start_command(PurePosixPath("/Applications/Loro.app"), "Darwin", [])  # type: ignore[arg-type]
         self.assertEqual(mac[0], "/bin/sh")
         self.assertIn("kill -0", mac[2])
         self.assertEqual(mac[-1], "/Applications/Loro.app")
         self.assertIn('open "$t" --args', mac[2])
-        linux = app_update.start_command(Path("/opt/loro/loro-api"), "Linux", [])
+        linux = app_update.start_command(PurePosixPath("/opt/loro/loro-api"), "Linux", [])  # type: ignore[arg-type]
         self.assertIn("nohup", linux[2])
         windows = app_update.start_command(Path("C:/Loro's/Loro.exe"), "Windows", [])
         self.assertEqual(windows[0], "powershell")

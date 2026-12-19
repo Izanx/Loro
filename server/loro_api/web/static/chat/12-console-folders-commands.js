@@ -143,6 +143,7 @@
       body.textContent = LoroI18n.t('Loading Antigravity Desktop conversations…');
       try {
         const res = await apiFetch('/conversations/desktop?limit=30');
+        if (!res.ok) throw new Error(LoroI18n.t('Could not load'));
         const data = await res.json();
         const items = data.conversations || [];
         if (!items.length) {

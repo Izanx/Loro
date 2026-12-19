@@ -68,6 +68,18 @@ class RunJournal:
             conn.close()
 
     def initialize(self) -> None:
+        try:
+            self._initialize()
+        except sqlite3.DatabaseError as error:
+            # A damaged file must not keep the server from starting: it is kept aside and a new journal begins.
+            if "not a database" not in str(error) and "malformed" not in str(error):
+                raise
+            aside = self.path.with_name(self.path.name + ".unreadable")
+            self.path.replace(aside)
+            logger.warning("The run journal could not be read; it is kept as %s and a new one starts", aside.name)
+            self._initialize()
+
+    def _initialize(self) -> None:
         with self._connection(write=True) as conn:
             version = int(conn.execute("PRAGMA user_version").fetchone()[0])
             if version > SCHEMA_VERSION:
@@ -226,6 +238,18 @@ class TrackedRun:
         self._pid_recorded = False
         self._effects = False
         self._state: str | None = None
+        # FAB84-14: the PID goes into the journal when the process starts, not at the first line it writes, so a CLI
+        # that is silent when the server dies is still found and stopped by recover().
+        runtime["journal_note_process"] = self.note_process
+
+    def note_process(self, proc: Any) -> None:
+        pid = getattr(proc, "pid", None)
+        if pid and not self._pid_recorded:
+            self._pid_recorded = True
+            try:
+                self.journal.attach_process(self.run_id, int(pid))
+            except Exception:
+                self._pid_recorded = False
 
     async def observe(self, ev: dict[str, Any]) -> None:
         if not self._pid_recorded:

@@ -423,7 +423,7 @@ window.LoroKnowledge = (() => {
   }
 
   const skillProposalCard = (p) => `<article class="${UI().card} border-primary/50">
-    <p class="font-label text-[11px] text-on-surface-variant">Propuesta de skill · ${esc(origin(p))} · ${esc(date(p.created_at))}</p>
+    <p class="font-label text-[11px] text-on-surface-variant">${LoroI18n.t('Skill proposal')} · ${esc(origin(p))} · ${esc(date(p.created_at))}</p>
     <p class="mt-1 font-label text-[14px] font-semibold">${esc(p.name)}</p><p class="text-[13px] text-on-surface-variant">${esc(p.description)}</p>
     <pre class="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-surface-container-high px-3 py-2 font-code text-[12px]">${esc(p.content)}</pre>
     ${p.overwrite ? `<p class="mt-2 text-[12.5px] text-warning">${LoroI18n.t('It replaces the skill with this name; a copy of the previous one is kept.')}</p>` : ''}

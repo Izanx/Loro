@@ -4,7 +4,6 @@ transcript when the conversation is reopened."""
 import asyncio
 import json
 import os
-import sys
 import tempfile
 import textwrap
 import time
@@ -12,6 +11,8 @@ import unittest
 from pathlib import Path
 from typing import Any
 from unittest import mock
+
+from fakes import python_program
 
 from loro_api import subagents
 from loro_api.adapters import AgentRunContext
@@ -138,9 +139,7 @@ class ClaudeLiveTests(unittest.IsolatedAsyncioTestCase):
     async def run_turn(self, script: str = FAKE_CLAUDE) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
-            binary = root / "claude"
-            binary.write_text(f"#!{sys.executable}\n{script}", encoding="utf-8")
-            binary.chmod(0o755)
+            binary = python_program(root, "claude", script)
             cfg = ConfigManager(root / "data")
             state: dict[str, Any] = {"engine": "claude", "workdir": str(root)}
             runtime: dict[str, Any] = {"unread_cids": set()}
@@ -235,7 +234,7 @@ class ClaudeLiveTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(started), 2)
         self.assertTrue(all(e["started_at"] for e in started) and all(e["ended_at"] for e in ended))
         first, second = runtime["steps"]
-        self.assertLess(second["started_at"], first["ended_at"])  # they overlapped
+        self.assertLessEqual(second["started_at"], first["ended_at"])  # they overlapped (Windows clock ticks every 15 ms: equal is overlap too)
 
 
 def write_session(root: Path, entries: list[dict[str, Any]]) -> Path:

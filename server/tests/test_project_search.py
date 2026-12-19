@@ -59,6 +59,8 @@ class SearchTests(unittest.TestCase):
     def test_only_opened_projects_can_be_searched(self) -> None:
         with tempfile.TemporaryDirectory() as data:
             cfg = ConfigManager(Path(data))
+            cfg.config.projects_dirs = []  # the temp folder can sit inside the real home (Windows), a projects folder by default
+            cfg.config.default_workdir = data
             app = create_app(cfg_mgr=cfg)
             url = f"/workspace/search?project={self.root}&q=cola"
             self.assertEqual(request(app, "GET", url, token=cfg.config.api_token)[0], 403)

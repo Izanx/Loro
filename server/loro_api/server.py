@@ -73,7 +73,7 @@ from .performance import EngineProcesses
 from .project_access import ProjectAccess
 from .prompt_queue import NotYet, PromptQueue, QueueStore, queue_router
 from .prompt_store import PromptStore
-from .protected_paths import is_protected, protect_data_dir
+from .protected_paths import is_home_or_above, is_protected, protect_data_dir
 from .quota_notices import QuotaNotices
 from .recency import ProjectUse
 from .routes import activity as routes_activity
@@ -255,7 +255,8 @@ def create_app(
     orchestrator_profile_path = cfg_mgr.data_dir / "orchestrator.json"
     # Working copies of parallel delegations never survive a restart (their run is gone); those of versions
     # still waiting for the owner's choice do, and their `resolve` needs them.
-    worktrees.discard_orphans(cfg_mgr.data_dir / "worktrees", orchestrations.pending_version_roots())
+    worktrees.discard_orphans(cfg_mgr.data_dir / "worktrees", orchestrations.pending_version_roots(),
+                              rescue_dir=cfg_mgr.data_dir / "interrupted-tasks")
     previews = preview.PreviewStore()
     preview_ports = preview.PortHistory(cfg_mgr.data_dir / "preview_ports.json")
     download_registry: dict[str, Path] = DownloadRegistry()
@@ -286,7 +287,7 @@ def create_app(
         # FSG-21: a project inside a repository that starts at the home folder (dotfiles) or at a protected folder must not
         # make stage, revert, commit or stash act on all of it.
         home = Path.home().resolve()
-        if top != directory and (top.resolve() == home or home.is_relative_to(top.resolve()) or is_protected(top)):
+        if top != directory and (top.resolve() == home or is_home_or_above(top) or is_protected(top)):
             raise HTTPException(status_code=403, detail="Open a project: the home folder and disk root are not browsed.")
         return top
 
