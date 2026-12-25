@@ -117,7 +117,7 @@ class FinishedWhileWatchingOtherTests(unittest.IsolatedAsyncioTestCase):
     running_id = "c-uno"  # the id the working one has while it works (None: the engine has not named it yet)
 
     async def asyncSetUp(self) -> None:
-        folder = tempfile.TemporaryDirectory()
+        folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # Windows: the case bank may still be writing
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name).resolve()
         for name in ("a", "b"):

@@ -70,15 +70,14 @@ def list_desktop_conversations(limit: int = 30) -> list[dict[str, str]]:
 
     items: list[dict[str, str]] = []
     try:
-        conn = sqlite3.connect(f"file:{desktop_db}?mode=ro", uri=True)
-        rows = conn.execute(
-            "SELECT conversation_id, COALESCE(NULLIF(TRIM(title), ''), NULLIF(TRIM(preview), ''), conversation_id), "
-            "last_modified_time, workspace_uris "
-            "FROM conversation_summaries "
-            "ORDER BY last_modified_time DESC LIMIT ?",
-            (max(limit * 3, 80),),
-        ).fetchall()
-        conn.close()
+        with closing(sqlite3.connect(f"file:{desktop_db}?mode=ro", uri=True)) as conn:
+            rows = conn.execute(
+                "SELECT conversation_id, COALESCE(NULLIF(TRIM(title), ''), NULLIF(TRIM(preview), ''), conversation_id), "
+                "last_modified_time, workspace_uris "
+                "FROM conversation_summaries "
+                "ORDER BY last_modified_time DESC LIMIT ?",
+                (max(limit * 3, 80),),
+            ).fetchall()
         for cid, raw_title, modified, raw_uris in rows:
             if cid in cli_ids:
                 continue
@@ -102,13 +101,12 @@ def get_desktop_conversation_meta(cid: str) -> dict[str, str]:
     if not desktop_db.is_file():
         return {}
     try:
-        conn = sqlite3.connect(f"file:{desktop_db}?mode=ro", uri=True)
-        row = conn.execute(
-            "SELECT COALESCE(NULLIF(TRIM(title), ''), NULLIF(TRIM(preview), ''), conversation_id), workspace_uris "
-            "FROM conversation_summaries WHERE conversation_id = ?",
-            (cid,),
-        ).fetchone()
-        conn.close()
+        with closing(sqlite3.connect(f"file:{desktop_db}?mode=ro", uri=True)) as conn:
+            row = conn.execute(
+                "SELECT COALESCE(NULLIF(TRIM(title), ''), NULLIF(TRIM(preview), ''), conversation_id), workspace_uris "
+                "FROM conversation_summaries WHERE conversation_id = ?",
+                (cid,),
+            ).fetchone()
         if row:
             return {"title": (row[0] or "").strip(), "workdir": _parse_first_workspace_uri(row[1])}
     except Exception:
@@ -174,15 +172,14 @@ def _from_summaries(limit: int) -> tuple[dict[str, str], list[dict[str, str]]]:
     cli_db = home / ".gemini/antigravity-cli/conversation_summaries.db"
     if cli_db.is_file():
         try:
-            conn = sqlite3.connect(f"file:{cli_db}?mode=ro", uri=True)
-            rows = conn.execute(
-                "SELECT conversation_id, COALESCE(NULLIF(TRIM(title), ''), NULLIF(TRIM(preview), ''), conversation_id), "
-                "last_modified_time "
-                "FROM conversation_summaries "
-                "ORDER BY last_modified_time DESC LIMIT ?",
-                (max(limit * 5, 100),),
-            ).fetchall()
-            conn.close()
+            with closing(sqlite3.connect(f"file:{cli_db}?mode=ro", uri=True)) as conn:
+                rows = conn.execute(
+                    "SELECT conversation_id, COALESCE(NULLIF(TRIM(title), ''), NULLIF(TRIM(preview), ''), conversation_id), "
+                    "last_modified_time "
+                    "FROM conversation_summaries "
+                    "ORDER BY last_modified_time DESC LIMIT ?",
+                    (max(limit * 5, 100),),
+                ).fetchall()
             for cid, raw_title, modified in rows:
                 if cli_ids and cid not in cli_ids:
                     continue

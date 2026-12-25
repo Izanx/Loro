@@ -1,6 +1,7 @@
 """Update of the packaged app: asset names, checksum, unpacking, the swap by renaming and the way back."""
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import os
 import shutil
@@ -334,7 +335,7 @@ class StartTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as folder:
             data = Path(folder)
-            with sqlite3.connect(data / "a.sqlite3") as conn:
+            with contextlib.closing(sqlite3.connect(data / "a.sqlite3")) as conn:
                 conn.execute("CREATE TABLE t (v INTEGER)")
             (data / "b.sqlite3").write_bytes(b"not a database at all" * 100)
             with self.assertRaises(app_update.UpdateError):
@@ -364,6 +365,7 @@ class StartTests(unittest.TestCase):
 
     def test_under_a_supervisor_it_exits_with_the_restart_code_and_only_watches(self) -> None:
         with mock.patch("loro_api.self_restart.supervised", return_value=True), \
+                mock.patch.dict(os.environ, {"INVOCATION_ID": ""}), \
                 mock.patch.object(app_update.os, "_exit") as leave, \
                 mock.patch.object(app_update.subprocess, "Popen") as popen:
             app_update.relaunch_and_exit(Path("/x"))

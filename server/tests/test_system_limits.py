@@ -114,6 +114,7 @@ class Rules(unittest.TestCase):
         self.assertIn(["--ro-bind", "/dev/null", "/etc/hosts"], [args[i:i + 3] for i in range(len(args))])
         self.assertEqual(args[-3:], ["--bind", str(data / "copies" / "c1"), str(data / "copies" / "c1")])
 
+    @posix_only("bubblewrap")
     def test_bubblewrap_closes_the_folders_with_programs(self) -> None:
         home = _temp(self)
         for rel in (".bun/bin", ".config/opencode", ".cache/huggingface"):

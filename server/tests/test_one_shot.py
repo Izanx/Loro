@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 from asgi_client import request
+from posix_only import posix_only
 
 from loro_api import i18n, one_shot
 from loro_api.config import ConfigManager, ServerConfig
@@ -123,6 +124,7 @@ class EngineModelTests(unittest.TestCase):
 
 
 class ReplyTests(unittest.TestCase):
+    @posix_only("shell scripts that run without an extension")
     def test_opencode_2_gets_only_the_options_it_has(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             program = Path(tmp) / "opencode"

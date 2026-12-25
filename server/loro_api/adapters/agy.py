@@ -10,7 +10,7 @@ import tempfile
 import time
 from collections import deque
 from collections.abc import AsyncIterator
-from contextlib import suppress
+from contextlib import closing, suppress
 from pathlib import Path
 from typing import Any
 
@@ -184,9 +184,8 @@ def read_agy_conversation_usage(
         if not db_path.exists():
             continue
         try:
-            conn = sqlite3.connect(db_path, timeout=2)
-            rows = conn.execute("SELECT data FROM gen_metadata").fetchall()
-            conn.close()
+            with closing(sqlite3.connect(db_path, timeout=2)) as conn:
+                rows = conn.execute("SELECT data FROM gen_metadata").fetchall()
         except sqlite3.Error:
             continue
         for (blob,) in rows:
@@ -211,9 +210,8 @@ def read_agy_context_tokens(conversation_id: str, agy_dir: Path | None = None) -
     if not db_path.is_file():
         return 0
     try:
-        conn = sqlite3.connect(db_path, timeout=2)
-        rows = conn.execute("SELECT data FROM gen_metadata ORDER BY rowid DESC LIMIT 5").fetchall()
-        conn.close()
+        with closing(sqlite3.connect(db_path, timeout=2)) as conn:
+            rows = conn.execute("SELECT data FROM gen_metadata ORDER BY rowid DESC LIMIT 5").fetchall()
     except sqlite3.Error:
         return 0
     for (blob,) in rows:
@@ -278,13 +276,12 @@ def _read_agy_children(cids: list[str], agy_dir: Path | None = None) -> dict[str
     if not sum_db.exists():
         return {}
     try:
-        conn = sqlite3.connect(sum_db, timeout=1.5)
-        rows = conn.execute(
-            "SELECT conversation_id, status, step_count, not_fully_idle, killed FROM conversation_summaries "
-            f"WHERE conversation_id IN ({','.join('?' for _ in cids)})",
-            tuple(cids),
-        ).fetchall()
-        conn.close()
+        with closing(sqlite3.connect(sum_db, timeout=1.5)) as conn:
+            rows = conn.execute(
+                "SELECT conversation_id, status, step_count, not_fully_idle, killed FROM conversation_summaries "
+                f"WHERE conversation_id IN ({','.join('?' for _ in cids)})",
+                tuple(cids),
+            ).fetchall()
     except sqlite3.Error:
         return {}
     found: dict[str, dict[str, Any]] = {}

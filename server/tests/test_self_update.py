@@ -124,7 +124,8 @@ class RouteTests(unittest.TestCase):
 class RestartTests(unittest.TestCase):
     def test_a_supervised_server_leaves_with_a_failure_code_so_that_the_supervisor_starts_it(self) -> None:
         from loro_api import self_restart
-        with mock.patch.dict("os.environ", {"INVOCATION_ID": "x"}), mock.patch.object(self_restart.os, "_exit") as leave:
+        with mock.patch.dict("os.environ", {"INVOCATION_ID": "x", "SYSTEMD_EXEC_PID": ""}), \
+                mock.patch.object(self_restart.os, "_exit") as leave:
             self_restart.restart_process()
         leave.assert_called_once_with(self_restart.RESTART_EXIT_CODE)
 

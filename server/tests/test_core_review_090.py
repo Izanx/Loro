@@ -124,7 +124,7 @@ class ListTests(Case):
 
     def test_a_folder_full_of_new_files_is_not_read_whole(self) -> None:
         for index in range(4):
-            (self.root / f"{index}.txt").write_text("a\n" * 5000)
+            (self.root / f"{index}.txt").write_bytes(b"a\n" * 5000)
         items = [{"path": f"{index}.txt", "untracked": True} for index in range(4)]
         with mock.patch.object(diffstat, "TOTAL_BYTES", 15_000):
             measured = [item.get("additions") for item in diffstat.count_untracked(items, self.root)]

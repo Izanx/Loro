@@ -323,7 +323,7 @@ class AlreadyRunningTests(unittest.TestCase):
             self.assertEqual(running_loro._server_pid(self.data, 8765), 42)
             self.assertIsNone(running_loro.own_process(self.data, 1))
         for code, found in ((["-m", "loro_api"], True), (["notes.txt"], False)):
-            with self.subTest(code=code):
+            with self.subTest(code=code), mock.patch.object(sys, "prefix", str(self.data / "venv")):  # CI has no venv
                 child = subprocess.Popen(["/bin/sh", "-c", "sleep 30; :", *code] if sys.platform != "win32"
                                          else [sys.base_prefix + r"\python.exe", "-c", "import time; time.sleep(30)", *code])
                 self.addCleanup(child.wait)

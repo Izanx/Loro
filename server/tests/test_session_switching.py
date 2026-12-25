@@ -11,6 +11,7 @@ from fakes import python_program
 
 from loro_api.config import ConfigManager
 from loro_api.server import create_app
+from loro_api.session_store import project_key
 
 
 class SessionTests(unittest.TestCase):
@@ -169,7 +170,7 @@ class StartedConversationTests(unittest.TestCase):
     def test_it_replaces_the_older_one_of_that_project_but_not_of_another(self) -> None:
         from loro_api.session_store import SessionStore
         state = {"engine": "codex", "project_conversations": {"claude": {
-            "/p": {"conversation_id": "old"}, "/q": {"conversation_id": "other"}}}}
+            project_key("/p"): {"conversation_id": "old"}, project_key("/q"): {"conversation_id": "other"}}}}
         self.assertTrue(self.note(state))
         self.assertEqual(SessionStore.remembered_in_project(state, "claude", "/p")["conversation_id"], "c1")
         self.assertEqual(SessionStore.remembered_in_project(state, "claude", "/q")["conversation_id"], "other")
@@ -180,6 +181,6 @@ class StartedConversationTests(unittest.TestCase):
         self.assertNotIn("project_conversations", state)
 
     def test_nothing_changes_when_it_is_already_remembered_or_has_no_name(self) -> None:
-        state = {"engine": "codex", "project_conversations": {"claude": {"/p": {"conversation_id": "c1"}}}}
+        state = {"engine": "codex", "project_conversations": {"claude": {project_key("/p"): {"conversation_id": "c1"}}}}
         self.assertFalse(self.note(state))
         self.assertFalse(self.note(state, cid=""))
