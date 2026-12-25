@@ -171,6 +171,20 @@ class LearnerTest(Base):
         self.answer = "Ask before touching the public API."
         self.assertIsNone(asyncio.run(self.learner.propose(str(self.project))))
 
+    def test_two_at_once_make_one_rule(self) -> None:
+        self.three()
+        answers = iter(("Do not change the public API.", "Ask before touching the public API."))
+
+        async def slow(_engine: str, _model: str, _prompt: str) -> str:
+            await asyncio.sleep(0.02)
+            return next(answers)
+
+        async def run() -> None:
+            self.learner.ask = slow
+            await asyncio.gather(*(self.learner.propose(str(self.project)) for _ in range(2)))
+        asyncio.run(run())
+        self.assertEqual(len(self.pending()), 1)
+
     def test_a_rule_turned_down_lately_is_not_proposed_again(self) -> None:
         self.three()
         entry = asyncio.run(self.learner.propose(str(self.project)))

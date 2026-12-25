@@ -243,6 +243,7 @@ class Learner:
                  quota_ok: Callable[[str, str], Awaitable[bool]]) -> None:
         self.store, self.knowledge, self.ask, self.engine, self.quota_ok = store, knowledge, ask, engine, quota_ok
         self._tasks: set[asyncio.Task[None]] = set()
+        self._one_at_a_time = asyncio.Lock()  # two rejections in a row must not both find that there is no rule today
 
     def corrected(self, *, kind: str, project: str, engine: str, conversation_id: str | None, reason: str,
                   files: list[str]) -> None:
@@ -265,6 +266,10 @@ class Learner:
 
     async def propose(self, project: str) -> dict[str, Any] | None:
         """The pending memory created, or None (not enough alike, already one today, no engine, NONE…)."""
+        async with self._one_at_a_time:
+            return await self._propose(project)
+
+    async def _propose(self, project: str) -> dict[str, Any] | None:
         if await asyncio.to_thread(self.store.learned_today, project):
             return None
         candidates = groups(await asyncio.to_thread(self.store.recent_unused, project))

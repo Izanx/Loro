@@ -5,6 +5,9 @@ still in pre-release (0.x): details may change between versions. [Versión en es
 
 ## [Unreleased]
 
+### Fixed
+- Rejecting several changes almost at once no longer proposes the same rule twice.
+
 ## [0.9.0] - 2026-12-25
 
 Jumps from 0.8.5 to 0.9.0: it gathers versions 0.8.6 to 0.8.9 and the two reviews before release.

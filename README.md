@@ -21,13 +21,13 @@ and Loro shows you the proof of what they claim.
 ![Web](https://img.shields.io/badge/web-PWA-5a67d8)
 ![Server](https://img.shields.io/badge/server-Python%20%2F%20FastAPI-009688)
 
-**🦜 [Loro 0.9: a team that works while you are away →](../../discussions/categories/announcements)**
+**🦜 [Loro 0.9: a team that works while you are away →](../../discussions/12)**
 
 <img src="docs/screenshots/01-hero.png" width="900" alt="The same conversation on desktop and phone" />
 
 > **Version 0.9, pre-release.** Loro is used every day on macOS and has been through two full reviews, but it is not 1.0 yet: you may still find small layout glitches and rough edges in the interface and in some behaviours, most of all on Windows and Linux (the installers and the tests run on real Windows, macOS and Linux machines in CI, but day-to-day use has been on macOS) and on some screen sizes. If you find one, please [open an issue](../../issues).
 
-[What's new](#new-in-09) · [Quick start](#quick-start) · [Features](#what-you-can-do) · [Bots](#a-team-that-works-while-you-are-away) · [Requirements](#requirements) · [Get the app](#get-the-android-app) · [Security](#your-machine-your-rules) · [Community](#community) · [Announcement](../../discussions/categories/announcements)
+[What's new](#new-in-09) · [Quick start](#quick-start) · [Features](#what-you-can-do) · [Bots](#a-team-that-works-while-you-are-away) · [Requirements](#requirements) · [Get the app](#get-the-android-app) · [Security](#your-machine-your-rules) · [Community](#community) · [Announcement](../../discussions/12)
 
 </div>
 
@@ -370,7 +370,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) to help, and [SECURITY.md](SECURITY.md) f
 
 Questions, ideas and show-and-tell go to the [Discussions](../../discussions); bugs go to the [issues](../../issues).
 
-Everything new in 0.9, and a place to tell us what you would ask of a bot: [Loro 0.9: a team that works while you are away](../../discussions/categories/announcements).
+Everything new in 0.9, and a place to tell us what you would ask of a bot: [Loro 0.9: a team that works while you are away](../../discussions/12).
 
 ## License
 

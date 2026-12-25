@@ -21,13 +21,13 @@ y Loro te enseña la prueba de lo que dicen.
 ![Web](https://img.shields.io/badge/web-PWA-5a67d8)
 ![Servidor](https://img.shields.io/badge/servidor-Python%20%2F%20FastAPI-009688)
 
-**🦜 [Loro 0.9: un equipo que trabaja mientras no estás →](../../discussions/categories/announcements)**
+**🦜 [Loro 0.9: un equipo que trabaja mientras no estás →](../../discussions/12)**
 
 <img src="docs/screenshots/01-hero.png" width="900" alt="La misma conversación en el escritorio y en el móvil" />
 
 > **Versión 0.9, pre-lanzamiento.** Loro se usa a diario en macOS y ha pasado dos revisiones a fondo, pero todavía no es la 1.0: puedes encontrar pequeños fallos de maquetación y detalles sin pulir en la interfaz y en algunos comportamientos, sobre todo en Windows y Linux (los instaladores y las pruebas se ejecutan en máquinas reales de Windows, macOS y Linux en la integración continua, pero el uso diario ha sido en macOS) y en algunos tamaños de pantalla. Si encuentras uno, [abre una incidencia](../../issues).
 
-[Novedades](#novedades-de-la-09) · [Inicio rápido](#inicio-rápido) · [Funciones](#qué-puedes-hacer) · [Autómatas](#un-equipo-que-trabaja-mientras-no-estás) · [Requisitos](#requisitos) · [La app Android](#la-app-android) · [Seguridad](#tu-máquina-tus-reglas) · [Comunidad](#comunidad) · [Publicación](../../discussions/categories/announcements)
+[Novedades](#novedades-de-la-09) · [Inicio rápido](#inicio-rápido) · [Funciones](#qué-puedes-hacer) · [Autómatas](#un-equipo-que-trabaja-mientras-no-estás) · [Requisitos](#requisitos) · [La app Android](#la-app-android) · [Seguridad](#tu-máquina-tus-reglas) · [Comunidad](#comunidad) · [Publicación](../../discussions/12)
 
 </div>
 
@@ -337,7 +337,7 @@ Mira [CONTRIBUTING.md](CONTRIBUTING.md) para ayudar y [SECURITY.md](SECURITY.es.
 
 Las preguntas, las ideas y lo que quieras enseñar van a las [Discusiones](../../discussions); los fallos, a las [incidencias](../../issues).
 
-Todo lo nuevo de la 0.9, y un sitio para contarnos qué le pedirías a un autómata: [Loro 0.9: un equipo que trabaja mientras no estás](../../discussions/categories/announcements).
+Todo lo nuevo de la 0.9, y un sitio para contarnos qué le pedirías a un autómata: [Loro 0.9: un equipo que trabaja mientras no estás](../../discussions/12).
 
 ## Licencia
 

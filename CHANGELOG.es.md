@@ -5,6 +5,9 @@ pre-lanzamiento (0.x): los detalles pueden cambiar entre versiones. [English ver
 
 ## [Sin publicar]
 
+### Corregido
+- Rechazar varios cambios casi a la vez ya no propone dos veces la misma regla.
+
 ## [0.9.0] - 2026-12-25
 
 Se salta de la 0.8.5 a la 0.9.0: reúne las versiones 0.8.6 a 0.8.9 y las dos revisiones previas.
