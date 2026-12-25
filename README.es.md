@@ -23,7 +23,7 @@ y Loro te enseña la prueba de lo que dicen.
 
 **🦜 [Loro 0.9: un equipo que trabaja mientras no estás →](../../discussions/12)**
 
-<img src="docs/screenshots/01-hero.png" width="900" alt="La misma conversación en el escritorio y en el móvil" />
+<img src="docs/screenshots/loro.gif" width="840" alt="Un paseo rápido por Loro: todos tus agentes en un sitio, voz manos libres, revisar cambios, pasar el trabajo a otro agente, agentes en equipo, memoria compartida, el libro de pruebas y los autómatas" />
 
 > **Versión 0.9, pre-lanzamiento.** Loro se usa a diario en macOS y ha pasado dos revisiones a fondo, pero todavía no es la 1.0: puedes encontrar pequeños fallos de maquetación y detalles sin pulir en la interfaz y en algunos comportamientos, sobre todo en Windows y Linux (los instaladores y las pruebas se ejecutan en máquinas reales de Windows, macOS y Linux en la integración continua, pero el uso diario ha sido en macOS) y en algunos tamaños de pantalla. Si encuentras uno, [abre una incidencia](../../issues).
 

@@ -6,6 +6,7 @@ datos, tus motores ni tus cuentas, y no sale ningún nombre, correo, ruta ni dir
 
 | Archivo | Qué es | De dónde sale |
 |---|---|---|
+| `loro.gif` | paseo general por Loro, al principio de los README | escenas del vídeo de presentación, hechas con estas mismas capturas |
 | `01-hero.png` | la web en escritorio y el móvil con la misma conversación | `shots_web.py chat` + captura del emulador + `compose.py` |
 | `02-live.png` | el modo Live escuchando | emulador (`ui.py`) |
 | `03-working.png` | una tarea a medias: pasos en directo y archivos cambiados | emulador |

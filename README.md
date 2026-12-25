@@ -23,7 +23,7 @@ and Loro shows you the proof of what they claim.
 
 **🦜 [Loro 0.9: a team that works while you are away →](../../discussions/12)**
 
-<img src="docs/screenshots/01-hero.png" width="900" alt="The same conversation on desktop and phone" />
+<img src="docs/screenshots/loro.gif" width="840" alt="A quick tour of Loro: all your agents in one place, hands-free voice, reviewing changes, handing over to another agent, agents working as a team, shared memory, the proof book and bots" />
 
 > **Version 0.9, pre-release.** Loro is used every day on macOS and has been through two full reviews, but it is not 1.0 yet: you may still find small layout glitches and rough edges in the interface and in some behaviours, most of all on Windows and Linux (the installers and the tests run on real Windows, macOS and Linux machines in CI, but day-to-day use has been on macOS) and on some screen sizes. If you find one, please [open an issue](../../issues).
 
