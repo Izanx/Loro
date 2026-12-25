@@ -56,6 +56,7 @@ def build_handoff_package(
     attributed_files: list[str] | None = None,
     observed_files: list[str] | None = None,
     last_error: str = "",
+    task_state: str = "",
     known_secrets: tuple[str, ...] = (),
     max_chars: int = 12_000,
 ) -> HandoffPackage:
@@ -76,6 +77,7 @@ def build_handoff_package(
     attributed = [clean(path) for path in (attributed_files or []) if path.strip()]
     observed = [clean(path) for path in (observed_files or []) if path.strip()]
     error = clean(last_error)
+    saved_state = clean(task_state)
 
     intro = (
         i18n.t("This is a handover between agents. Check the real state of files and Git before taking anything for granted. What the previous agent said are claims, not verified facts.\nSource: {}, conversation {}.\n", SOURCE_NAMES.get(source_engine, source_engine), source_conversation_id)
@@ -118,6 +120,7 @@ def build_handoff_package(
     add_optional(i18n.t("Observed steps"), steps, 1_200)
     add_optional(i18n.t("Files attributed to the turn"), attributed, 1_200)
     add_optional(i18n.t("Other observed changes; unknown author"), observed, 1_200)
+    add_optional(i18n.t("Saved state of the task, written by the previous agent (check it against the code)"), saved_state, 1_600)
     add_optional(i18n.t("Last error or blocker"), error, 1_000)
     # Newest answers get the budget first, but they are shown in chronological order and numbered
     # so the receiving agent reads the story the way it happened.

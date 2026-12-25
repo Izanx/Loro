@@ -155,7 +155,7 @@ def not_run_note(verification: str) -> str:
 def run_check(command: str, workdir: str, timeout: int, env: dict[str, str] | None = None) -> str:
     """Run a delegation's check in the project folder (C-49): its status and the end of its output."""
     try:
-        proc = run_shell(command, cwd=workdir, capture_output=True, text=True,
+        proc = run_shell(command, cwd=workdir, capture_output=True, text=True, encoding="utf-8", errors="replace",
                               timeout=timeout, env=env)
     except subprocess.TimeoutExpired:
         return i18n.t("`{}`: took more than {} s and was stopped.", command[:300], timeout)

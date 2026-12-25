@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -126,6 +127,14 @@ class RestartTests(unittest.TestCase):
         with mock.patch.dict("os.environ", {"INVOCATION_ID": "x"}), mock.patch.object(self_restart.os, "_exit") as leave:
             self_restart.restart_process()
         leave.assert_called_once_with(self_restart.RESTART_EXIT_CODE)
+
+    def test_a_terminal_of_a_linux_desktop_is_not_a_supervisor(self) -> None:
+        """Its shell inherits INVOCATION_ID from the terminal's own service: Loro would leave and nobody would start it."""
+        from loro_api import self_restart
+        for started, expected in (("1", False), (str(os.getpid()), True), (str(os.getppid()), True), ("", True)):
+            with self.subTest(started=started), mock.patch.dict(
+                    "os.environ", {"INVOCATION_ID": "x", "SYSTEMD_EXEC_PID": started, "XPC_SERVICE_NAME": ""}):
+                self.assertEqual(self_restart.supervised(), expected)
 
     def test_an_unsupervised_server_starts_a_helper_and_leaves_cleanly(self) -> None:
         from loro_api import self_restart

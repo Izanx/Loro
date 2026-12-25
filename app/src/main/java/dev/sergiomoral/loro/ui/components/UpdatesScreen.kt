@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import dev.sergiomoral.loro.data.EngineUpdateOutcome
 import dev.sergiomoral.loro.data.EngineVersion
 import dev.sergiomoral.loro.data.UpdatesInfo
 import dev.sergiomoral.loro.data.SpeechUpdate
@@ -47,6 +48,9 @@ fun UpdatesScreen(
     onSaveRepository: (String) -> Unit,
     onUpdateEngine: (String) -> Unit,
     onUpdateSpeech: (String) -> Unit,
+    onAutoUpdate: (Boolean) -> Unit = {},
+    updatingEngine: String? = null,
+    engineUpdates: Map<String, EngineUpdateOutcome> = emptyMap(),
 ) {
     val context = LocalContext.current
     val appVersion = remember {
@@ -60,15 +64,22 @@ fun UpdatesScreen(
                 if (data == null) {
                     if (message == null) Text("Checking versions…", style = MaterialTheme.typography.bodyMedium, color = GeminiTextMuted)
                 } else {
-                    LoroCard(data, appVersion, onSaveRepository)
+                    LoroCard(data, appVersion, onSaveRepository, onAutoUpdate)
                     UpdatesCard("Engines") {
                         data.engines.forEach { engine ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                VersionLine(engine.name, engineDetail(engine), Modifier.weight(1f))
-                                if (engine.updateAvailable && !engine.blocked) {
-                                    LoroTextButton(onClick = { pending = engine }, enabled = !busy, style = LoroButtonStyle.Primary) { Text("Refresh") }
+                                if (engine.id == updatingEngine) {
+                                    // It is being installed: say so where the button was, so the screen does not look stuck.
+                                    VersionLine(engine.name, tr("Updating to ${engine.latest}… It may take a few minutes."), Modifier.weight(1f), GeminiBlue)
+                                    androidx.compose.material3.CircularProgressIndicator(color = GeminiBlue, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+                                } else {
+                                    VersionLine(engine.name, engineDetail(engine), Modifier.weight(1f))
+                                    if (engine.updateAvailable && !engine.blocked) {
+                                        LoroTextButton(onClick = { pending = engine }, enabled = !busy, style = LoroButtonStyle.Primary) { Text("Update") }
+                                    }
                                 }
                             }
+                            engineUpdates[engine.id]?.let { EngineOutcome(it, engine.installed) }
                             HelpBox("How to install it", engine.help)
                         }
                     }
@@ -80,7 +91,7 @@ fun UpdatesScreen(
                                 VersionLine(model.name, speechDetail(model), Modifier.weight(1f))
                                 if (info.speechAvailable && !model.installed && !model.downloading) {
                                     LoroTextButton(onClick = { onUpdateSpeech(model.id) }, enabled = !busy, style = LoroButtonStyle.Primary) {
-                                        Text(if (model.outdated) "Refresh" else "Download")
+                                        Text(if (model.outdated) "Update" else "Download")
                                     }
                                 }
                             }
@@ -96,7 +107,7 @@ fun UpdatesScreen(
             title = { Text("Update ${engine.name}") },
             text = { Text("Version ${engine.latest} will be installed on the server computer. You cannot start tasks meanwhile.") },
             confirmButton = {
-                LoroTextButton(style = LoroButtonStyle.Primary, onClick = { pending = null; onUpdateEngine(engine.id) }) { Text("Refresh") }
+                LoroTextButton(style = LoroButtonStyle.Primary, onClick = { pending = null; onUpdateEngine(engine.id) }) { Text("Update") }
             },
             dismissButton = { LoroTextButton(onClick = { pending = null }) { Text("Cancel") } },
         )
@@ -129,7 +140,7 @@ private fun engineDetail(engine: EngineVersion): String {
 }
 
 @Composable
-private fun LoroCard(data: UpdatesInfo, appVersion: String, onSaveRepository: (String) -> Unit) {
+private fun LoroCard(data: UpdatesInfo, appVersion: String, onSaveRepository: (String) -> Unit, onAutoUpdate: (Boolean) -> Unit) {
     var repository by remember(data.repository) { mutableStateOf(data.repository) }
     val published = data.app.latest
     val appState = when {
@@ -145,7 +156,16 @@ private fun LoroCard(data: UpdatesInfo, appVersion: String, onSaveRepository: (S
     }
     UpdatesCard("Loro") {
         VersionLine("Android app", appState)
-        VersionLine("Servidor (${if (server.platform == "Darwin") "macOS" else server.platform})", serverState)
+        VersionLine("${tr("Server")} (${if (server.platform == "Darwin") "macOS" else server.platform})", serverState)
+        // Only a server that can install itself offers it; off, it just tells you when a new version is out.
+        if (server.canSelfUpdate) {
+            SwitchRow(
+                title = "Update by itself when the server is idle",
+                subtitle = "Off by default. It downloads and installs the new version from the project repository and restarts the server.",
+                checked = server.autoUpdate,
+                onCheckedChange = onAutoUpdate,
+            )
+        }
         Text("To find new versions, the server reads the tags of the project's git repository.",
             style = MaterialTheme.typography.bodySmall, color = GeminiTextMuted)
         if (data.repositoryError.isNotBlank()) {
@@ -167,10 +187,27 @@ private fun LoroCard(data: UpdatesInfo, appVersion: String, onSaveRepository: (S
 }
 
 @Composable
-private fun VersionLine(title: String, detail: String, modifier: Modifier = Modifier) {
+private fun VersionLine(title: String, detail: String, modifier: Modifier = Modifier, detailColor: androidx.compose.ui.graphics.Color = GeminiTextMuted) {
     Column(modifier) {
         Text(title, style = MaterialTheme.typography.bodyMedium, color = GeminiText)
-        Text(detail, style = MaterialTheme.typography.bodySmall, color = GeminiTextMuted)
+        Text(detail, style = MaterialTheme.typography.bodySmall, color = detailColor)
+    }
+}
+
+/** Under the engine: how its update went, with what the CLI printed behind «Details» (open when it failed). */
+@Composable
+private fun EngineOutcome(outcome: EngineUpdateOutcome, installed: String) {
+    var open by remember(outcome) { mutableStateOf(!outcome.ok) }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(if (outcome.ok) tr("Updated to $installed.") else tr("The update failed."),
+            style = MaterialTheme.typography.bodySmall, color = if (outcome.ok) GeminiBlue else GeminiWarning)
+        if (outcome.output.isNotBlank()) {
+            LoroTextButton(onClick = { open = !open }) { Text(if (open) "Hide details" else "Details") }
+            if (open) {
+                androidx.compose.material3.Text(outcome.output, color = GeminiTextMuted,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace))
+            }
+        }
     }
 }
 

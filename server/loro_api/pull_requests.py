@@ -26,7 +26,7 @@ def _gh(root: Path, *args: str) -> str:
     if gh is None:
         raise PullRequestError(i18n.t("Install GitHub's gh on the computer and sign in with gh auth login to use pull requests."))
     try:
-        done = subprocess.run([gh, *args], cwd=root, capture_output=True, timeout=GH_SECONDS, text=True, env=None)
+        done = subprocess.run([gh, *args], cwd=root, capture_output=True, timeout=GH_SECONDS, text=True, encoding="utf-8", errors="replace", env=None)
     except subprocess.TimeoutExpired as exc:
         raise PullRequestError(i18n.t("GitHub did not answer in time.")) from exc
     except OSError as exc:
@@ -63,11 +63,11 @@ def remote_host(root: Path) -> str:
     """The host of the project's remote (`origin`, or the first one): «github.com», «gitlab.com», a Gitea of their own…
     Empty when there is no remote."""
     try:
-        names = subprocess.run(["git", "remote"], cwd=root, capture_output=True, timeout=10, text=True).stdout.split()
+        names = subprocess.run(["git", "remote"], cwd=root, capture_output=True, timeout=10, text=True, encoding="utf-8", errors="replace").stdout.split()
         if not names:
             return ""
         url = subprocess.run(["git", "remote", "get-url", "origin" if "origin" in names else names[0]],
-                             cwd=root, capture_output=True, timeout=10, text=True).stdout.strip()
+                             cwd=root, capture_output=True, timeout=10, text=True, encoding="utf-8", errors="replace").stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return ""
     match = re.match(r"^(?:[a-z+]+://)?(?:[^@/]+@)?([^/:]+)", url, re.IGNORECASE)

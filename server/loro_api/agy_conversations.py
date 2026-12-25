@@ -24,15 +24,15 @@ def _first_user_title(cid: str) -> str:
         if not tpath.is_file():
             continue
         try:
-            for line in tpath.read_text(encoding="utf-8", errors="replace").splitlines():
-                line = line.strip()
-                if not line:
-                    continue
-                entry = json.loads(line)
-                if entry.get("type") == "USER_INPUT":
-                    cleaned = _clean_user_transcript_content((entry.get("content") or "").strip())
-                    if cleaned:
-                        return generate_smart_title(cleaned)
+            with tpath.open(encoding="utf-8", errors="replace") as lines:  # it is near the top: not the whole file
+                for line in lines:
+                    if '"USER_INPUT"' not in line:
+                        continue
+                    entry = json.loads(line)
+                    if entry.get("type") == "USER_INPUT":
+                        cleaned = _clean_user_transcript_content((entry.get("content") or "").strip())
+                        if cleaned:
+                            return generate_smart_title(cleaned)
         except Exception:
             pass
     return ""
@@ -131,7 +131,30 @@ def get_cli_conversation_workdir(cid: str) -> str:
     return _parse_first_workspace_uri(row[0]) if row else ""
 
 
-async def list_recent_conversations(cfg: ServerConfig, limit: int = 20) -> list[dict[str, str]]:
+def has_conversation(cid: str) -> bool:
+    """Whether Antigravity (CLI or desktop) keeps a conversation with this id: opening another engine's id
+    as an Antigravity one used to be accepted and remembered."""
+    if not cid or any(part in cid for part in ("/", "\\", "..")):
+        return False
+    home = Path.home()
+    for base in (home / ".gemini/antigravity-cli", home / ".gemini/antigravity"):
+        if (base / "brain" / cid).is_dir():
+            return True
+        if any((base / "conversations" / f"{cid}{suffix}").is_file() for suffix in (".pb", ".db")):
+            return True
+    return bool(get_cli_conversation_workdir(cid) or get_desktop_conversation_meta(cid))
+
+
+_IGNORE_PREFIXES = (
+    "You are being used strictly as an LLM inference backend",
+    "Responde solo OK",
+    "Conversation transcript:",
+    "Available tools (OpenAI function schema)",
+)
+
+
+def _from_summaries(limit: int) -> tuple[dict[str, str], list[dict[str, str]]]:
+    """(titles by id, conversations) read from Antigravity's own database and transcripts: disk, never in the event loop."""
     home = Path.home()
     cli_conv_dir = home / ".gemini/antigravity-cli/conversations"
     cli_brain_dir = home / ".gemini/antigravity-cli/brain"
@@ -147,12 +170,6 @@ async def list_recent_conversations(cfg: ServerConfig, limit: int = 20) -> list[
 
     summaries_titles: dict[str, str] = {}
     db_conversations: list[dict[str, str]] = []
-    ignore_prefixes = (
-        "You are being used strictly as an LLM inference backend",
-        "Responde solo OK",
-        "Conversation transcript:",
-        "Available tools (OpenAI function schema)",
-    )
 
     cli_db = home / ".gemini/antigravity-cli/conversation_summaries.db"
     if cli_db.is_file():
@@ -170,7 +187,7 @@ async def list_recent_conversations(cfg: ServerConfig, limit: int = 20) -> list[
                 if cli_ids and cid not in cli_ids:
                     continue
                 title = (raw_title or "").strip()
-                if any(title.startswith(p) for p in ignore_prefixes):
+                if any(title.startswith(p) for p in _IGNORE_PREFIXES):
                     continue
                 if title.startswith(WRAPPER_STARTS) or title == cid or not title:
                     title = _first_user_title(cid) or i18n.t("agy conversation")
@@ -179,7 +196,11 @@ async def list_recent_conversations(cfg: ServerConfig, limit: int = 20) -> list[
                 db_conversations.append({"id": cid, "modified": mod_str, "title": title})
         except Exception:
             pass
+    return summaries_titles, db_conversations
 
+
+async def list_recent_conversations(cfg: ServerConfig, limit: int = 20) -> list[dict[str, str]]:
+    summaries_titles, db_conversations = await asyncio.to_thread(_from_summaries, limit)
     cli_parsed: list[dict[str, str]] = []
     try:
         proc = await asyncio.create_subprocess_exec(
@@ -211,7 +232,7 @@ async def list_recent_conversations(cfg: ServerConfig, limit: int = 20) -> list[
                 continue
             cid, modified, raw_title = m.groups()
             title = summaries_titles.get(cid) or raw_title.strip()
-            if any(title.startswith(p) for p in ignore_prefixes):
+            if any(title.startswith(p) for p in _IGNORE_PREFIXES):
                 continue
             if title.startswith(WRAPPER_STARTS):
                 title = i18n.t("Mobile/Telegram session")

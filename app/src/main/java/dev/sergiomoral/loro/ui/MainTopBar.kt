@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,9 +16,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -88,9 +91,9 @@ internal fun MainTopBar(
             }
         },
         title = {
-            Box(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.Center
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 TopBarConnectionChip(activeNode, looksConnected, startingUp, viewModel, ui)
             }
@@ -246,6 +249,40 @@ internal fun TopBarMoreButton(safeMode: Boolean, pendingTotal: Int, ui: MainScre
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                 )
             }
+        }
+    }
+}
+
+/**
+ * What is special about the conversation on screen, under the bar. Inside it, these lines pushed the computer's name up
+ * and out of line with the buttons.
+ */
+@Composable
+internal fun ConversationMarks(reviewLabel: String, inCopy: Boolean, modifier: Modifier = Modifier) {
+    if (reviewLabel.isBlank() && !inCopy) return
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Loro opened this conversation by itself to review a change: say so, or it would appear unexplained.
+        // Already in the server's language: the plain Material Text, not the translating one.
+        if (reviewLabel.isNotBlank()) ConversationMark(Icons.Rounded.Search, reviewLabel, Modifier.weight(1f, fill = false))
+        // It works in a copy of the project apart: answering it must not take the owner there without a word.
+        if (inCopy) ConversationMark(Icons.Rounded.ContentCopy, tr("Separate copy"))
+    }
+}
+
+@Composable
+private fun ConversationMark(icon: ImageVector, text: String, modifier: Modifier = Modifier) {
+    Surface(modifier, shape = CircleShape, color = GeminiSurfaceLow.copy(alpha = 0.90f), border = BorderStroke(1.dp, GeminiOutlineVariant)) {
+        Row(
+            Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Icon(icon, contentDescription = null, tint = GeminiTextMuted, modifier = Modifier.size(13.dp))
+            androidx.compose.material3.Text(text, style = MaterialTheme.typography.labelSmall, color = GeminiTextMuted,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

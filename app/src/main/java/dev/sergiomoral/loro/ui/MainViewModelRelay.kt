@@ -1,5 +1,6 @@
 package dev.sergiomoral.loro.ui
 
+import dev.sergiomoral.loro.data.EngineUpdateOutcome
 import dev.sergiomoral.loro.ui.i18n.tr
 import androidx.lifecycle.viewModelScope
 import dev.sergiomoral.loro.data.WsEvent
@@ -149,21 +150,40 @@ fun MainViewModel.loadUpdates(repository: String? = null) {
     }
 }
 
+/** «Install new versions by itself when idle»: the switch changes at once and goes back with a message if the server refuses. */
+fun MainViewModel.setAutoUpdate(enabled: Boolean) {
+    val s = _uiState.value.settings
+    val before = _uiState.value.updates ?: return
+    _uiState.update { it.copy(updates = before.copy(server = before.server.copy(autoUpdate = enabled))) }
+    viewModelScope.launch {
+        catchingNonCancellation { api.setAutoUpdate(activeBaseUrl(s), s.apiToken, enabled) }
+            .onSuccess { data -> _uiState.update { it.copy(updates = data) } }
+            .onFailure { e -> _uiState.update { it.copy(updates = before, updatesMessage = tr("Could not change this setting") + ": " + e.localizedMessage) } }
+    }
+}
+
 fun MainViewModel.updateEngine(engineId: String) {
     val s = _uiState.value.settings
-    _uiState.update { it.copy(updatesBusy = true, updatesMessage = tr("Updating… it may take a few minutes.")) }
+    // The engine's own row says it is updating and then how it went: no message on top of the screen (21-dic).
+    _uiState.update { it.copy(updatesBusy = true, updatesMessage = null, updatingEngine = engineId, engineUpdates = it.engineUpdates - engineId) }
     viewModelScope.launch {
         catchingNonCancellation { api.updateEngine(activeBaseUrl(s), s.apiToken, engineId) }
             .onSuccess { result ->
                 _uiState.update { st ->
                     st.copy(
                         updatesBusy = false,
-                        updatesMessage = (if (result.ok) tr("Update finished.\n") else tr("The update failed.\n")) + result.output,
+                        updatingEngine = null,
+                        engineUpdates = st.engineUpdates + (engineId to EngineUpdateOutcome(result.ok, result.output)),
                         updates = st.updates?.copy(engines = st.updates.engines.map { if (it.id == engineId) result.engine else it }),
                     )
                 }
             }
-            .onFailure { e -> _uiState.update { it.copy(updatesBusy = false, updatesMessage = tr("Could not update: ${e.localizedMessage}")) } }
+            .onFailure { e ->
+                _uiState.update {
+                    it.copy(updatesBusy = false, updatingEngine = null,
+                        engineUpdates = it.engineUpdates + (engineId to EngineUpdateOutcome(false, tr("Could not update: ${e.localizedMessage}"))))
+                }
+            }
     }
 }
 

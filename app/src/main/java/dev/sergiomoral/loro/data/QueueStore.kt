@@ -28,6 +28,9 @@ internal data class StoredPrompt(
     val wasVoice: Boolean = false,
     val id: String = "",
     val attachments: List<StoredAttachment> = emptyList(),
+    val model: String? = null,
+    val mode: String? = null,
+    val effort: String? = null,
 )
 
 private val queueJson = Json { ignoreUnknownKeys = true }  // ADR-15: a field added by a newer version must not empty the queue
@@ -53,6 +56,7 @@ class QueueStore(private val context: Context) {
             id = stored.id.ifBlank { java.util.UUID.randomUUID().toString() },
             prompt = stored.prompt, conversationId = stored.conversationId, engine = stored.engine,
             nodeId = stored.nodeId, workdir = stored.workdir, wasVoice = stored.wasVoice, held = true,
+            model = stored.model, mode = stored.mode, effort = stored.effort,
             attachments = stored.attachments.map {
                 PendingAttachment(Uri.parse(it.uri), it.filename, it.isImage, it.serverId)
             },
@@ -66,6 +70,7 @@ class QueueStore(private val context: Context) {
             StoredPrompt(
                 item.prompt, item.conversationId, item.engine, item.nodeId, item.workdir, item.wasVoice, item.id,
                 item.attachments.mapIndexedNotNull { index, attachment -> keep(item.id, index, attachment, kept) },
+                item.model, item.mode, item.effort,
             )
         }
         prefs.edit().putString("queue", encodeQueue(stored)).apply()

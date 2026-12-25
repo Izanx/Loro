@@ -415,7 +415,7 @@ const LoroWorkspace = (() => {
           ${rows || `<p class="p-2 text-sm text-on-surface-variant">${model.loading ? LoroI18n.t('Loading files…') : LoroI18n.t('No files to show.')}</p>`}
           ${model.nextOffset != null ? button(LoroI18n.t('Load more'), 'more') : ''}`}
         </div>
-        ${model.picked.size ? `<div class="shrink-0 border-t border-outline-variant px-3 py-1 flex flex-wrap items-center justify-between gap-1"><span class="text-xs">${model.picked.size} seleccionados</span>${button(LoroI18n.t('Download ZIP'), 'archive')}${button('Limpiar', 'clear-selection')}</div>` : ''}
+        ${model.picked.size ? `<div class="shrink-0 border-t border-outline-variant px-3 py-1 flex flex-wrap items-center justify-between gap-1"><span class="text-xs">${LoroI18n.t('{} selected').replace('{}', model.picked.size)}</span>${button(LoroI18n.t('Download ZIP'), 'archive')}${button(LoroI18n.t('Clear'), 'clear-selection')}</div>` : ''}
         </div>
         ${tab ? `<div class="lo-ws-editor">${editor(tab)}</div>` : ''}
       </div>`;

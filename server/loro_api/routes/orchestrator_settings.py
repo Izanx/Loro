@@ -23,6 +23,7 @@ from .. import (
     spoken,
     team_versions,
 )
+from ..adapters.base import list_models_in
 from ..context_hints import CAN_COMPACT
 from ..live_run import LiveRun
 from ..orchestrator import (
@@ -372,12 +373,15 @@ def register(app: FastAPI, ctx: ServerContext) -> dict[str, Any]:
         return {"ok": True}
 
     @app.get("/orchestrator/models/{engine}")
-    async def orchestrator_models(engine: str) -> dict[str, Any]:
+    async def orchestrator_models(engine: str, workdir: str = "") -> dict[str, Any]:
         """List one participant's models without changing the direct chat's active engine."""
         if engine not in available_engines():
             raise HTTPException(status_code=404, detail="Engine not available")
+        if not workdir:
+            async with ctx.state_lock:
+                workdir = str(ctx.load_state().get("workdir") or "")
         try:
-            models = await asyncio.wait_for(get_adapter(engine).list_models(cfg_mgr.config), timeout=12)
+            models = await asyncio.wait_for(list_models_in(get_adapter(engine), cfg_mgr.config, workdir), timeout=12)
         except (RuntimeError, TimeoutError, OSError) as exc:
             logger.warning("Orchestrator models unavailable for %s: %s", engine, exc)
             models = []
@@ -703,6 +707,7 @@ def register(app: FastAPI, ctx: ServerContext) -> dict[str, Any]:
                 record_prompt=not follow_up,
                 start_round=start_round,
                 note=instructions + note,
+                cross_review=cfg_mgr.config.automation.cross_review,
                 changed_before=changed_before,
                 work_running=lambda: bool(background_jobs.get(orch["id"])),
                 probe=capability_prober(work, slot),

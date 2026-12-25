@@ -72,9 +72,139 @@ const openConversation = async (id, activate) => {
   assert.equal(opened, 2);
 })().catch(error => { console.error(error); process.exitCode = 1; });
 """
-        result = subprocess.run([NODE or "", "-"], input=script, capture_output=True, text=True, timeout=15)
+        result = subprocess.run([NODE or "", "-"], input=script, capture_output=True, text=True, encoding="utf-8", timeout=15)
         self.assertEqual(result.returncode, 0, result.stderr)
 
+
+    @unittest.skipUnless(NODE, "needs Node")
+    def test_a_running_turn_already_in_the_history_shows_once(self) -> None:
+        script = """
+const assert = require('node:assert/strict');
+let isStreaming = false, activeRunPollTimer = 1, messages;
+const updateButtons = () => {}, renderMessages = () => {}, activityExpandedByDefault = () => false;
+const formatStepEvent = name => ({ label: name }), pollActiveRun = () => {};
+const LoroI18n = { t: s => s }, LoroSubagents = { mergeAll: (a, b) => [...a, ...(b || [])] };
+const LoroLoop = { fromSnapshot: () => {} }, LoroTaskState = { mark: () => {} };
+const run = { running: true, prompt: 'sigue', started_at: '2026-12-23T08:24:00Z',
+              text: 'Leo el código.\\n\\nPaso lint y tipos y hago un commit intermedio.' };
+const user = at => ({ role: 'user', text: 'sigue', createdMs: Date.parse(at) });
+const answer = text => ({ role: 'assistant', text, streaming: false });
+""" + function_source("attachToActiveRun") + """
+// The engine wrote the turn's text so far down: the live bubble takes its place.
+messages = [user('2026-12-23T08:00:00Z'), answer('Earlier answer'), user('2026-12-23T08:24:01Z'),
+            answer('Leo el código.'), answer('Paso lint y tipos y hago un commit intermedio.')];
+attachToActiveRun(run);
+assert.deepEqual(messages.map(m => [m.role, m.text, Boolean(m.streaming)]), [
+  ['user', 'sigue', false], ['assistant', 'Earlier answer', false], ['user', 'sigue', false],
+  ['assistant', run.text, true]]);
+// The same words said in an earlier turn: that answer stays and the new prompt is added.
+messages = [user('2026-12-23T08:00:00Z'), answer('Earlier answer')];
+attachToActiveRun(run);
+assert.deepEqual(messages.map(m => [m.role, m.text]), [
+  ['user', 'sigue'], ['assistant', 'Earlier answer'], ['user', 'sigue'], ['assistant', run.text]]);
+// REV10-B11: the earlier prompt has no date, but its answer finished before this run began: it stays.
+messages = [{ role: 'user', text: 'sigue', createdMs: 0 },
+            { role: 'assistant', text: 'Earlier answer', streaming: false, createdMs: Date.parse('2026-12-23T08:10:00Z') }];
+attachToActiveRun(run);
+assert.deepEqual(messages.map(m => [m.role, m.text]), [
+  ['user', 'sigue'], ['assistant', 'Earlier answer'], ['user', 'sigue'], ['assistant', run.text]]);
+"""
+        result = subprocess.run([NODE or "", "-"], input=script, capture_output=True, text=True, encoding="utf-8", timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    @unittest.skipUnless(NODE, "needs Node")
+    def test_live_bubbles_kept_over_a_reload_replace_the_history_copy(self) -> None:
+        source = chat_page_source()
+        self.assertIn("if (sameTurn) messages.splice(at + 1);", source)
+
+    @unittest.skipUnless(NODE, "needs Node")
+    def test_a_late_answer_about_another_conversation_does_not_end_the_visible_turn(self) -> None:
+        script = """
+const assert = require('node:assert/strict');
+let sessionReady = true, activeConversationId = 'A', activeRunPollTimer = 7, isStreaming = true;
+let socketOwnsTurn = false, replayAbort = null, lastRunCheck = 0, opened = [], liveTurnEpoch = 0;
+const FED_RUN_CHECK_MS = 15000, wsIsOpen = () => false, statusPath = () => '/status';
+const clearInterval = () => {}, updateButtons = () => {}, loadConversations = () => {}, loadUsageSummary = () => {};
+const openConversation = async id => { opened.push(id); };
+let answer;
+const apiFetch = () => new Promise(resolve => { answer = resolve; });
+""" + function_source("pollActiveRun") + """
+(async () => {
+  const asked = pollActiveRun(true);
+  activeConversationId = 'B';  // the owner moved to B, which has its own turn running
+  answer({ ok: true, json: async () => ({ active_run: null }) });  // A's answer: A finished
+  await asked;
+  assert.equal(activeRunPollTimer, 7, "B's turn is still followed");
+  assert.equal(isStreaming, true);
+  assert.deepEqual(opened, []);
+})().catch(error => { console.error(error); process.exitCode = 1; });
+"""
+        result = subprocess.run([NODE or "", "-"], input=script, capture_output=True, text=True, encoding="utf-8", timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    @unittest.skipUnless(NODE, "needs Node")
+    def test_a_late_answer_does_not_end_a_new_turn_of_the_same_conversation(self) -> None:
+        """REV10-B10: the answer said «finished» for the turn before; a new one had started in the same conversation."""
+        script = """
+const assert = require('node:assert/strict');
+let sessionReady = true, activeConversationId = 'A', activeRunPollTimer = 7, isStreaming = true;
+let socketOwnsTurn = false, replayAbort = null, lastRunCheck = 0, opened = [], liveTurnEpoch = 0;
+const FED_RUN_CHECK_MS = 15000, wsIsOpen = () => false, statusPath = () => '/status';
+const clearInterval = () => {}, updateButtons = () => {}, loadConversations = () => {}, loadUsageSummary = () => {};
+const openConversation = async id => { opened.push(id); };
+let answer;
+const apiFetch = () => new Promise(resolve => { answer = resolve; });
+""" + function_source("pollActiveRun") + """
+(async () => {
+  const asked = pollActiveRun(true);
+  liveTurnEpoch++;  // a new message started in A while the answer travelled
+  answer({ ok: true, json: async () => ({ active_run: null }) });
+  await asked;
+  assert.equal(activeRunPollTimer, 7);
+  assert.equal(isStreaming, true);
+  assert.deepEqual(opened, []);
+})().catch(error => { console.error(error); process.exitCode = 1; });
+"""
+        result = subprocess.run([NODE or "", "-"], input=script, capture_output=True, text=True, encoding="utf-8", timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    @unittest.skipUnless(NODE, "needs Node")
+    def test_the_changed_files_card_shows_the_name_of_a_windows_path_too(self) -> None:
+        """The card showed `C:\\Users\\…\\file.ts` whole and ran past its box: only `/` was split."""
+        script = function_source("pathBase") + function_source("pathFolder") + """
+const assert = require('node:assert/strict');
+const win = 'C:\\\\Users\\\\x\\\\src\\\\app\\\\a.service.ts';
+assert.equal(pathBase(win), 'a.service.ts');
+assert.equal(pathFolder(win), 'C:\\\\Users\\\\x\\\\src\\\\app');
+assert.equal(pathBase('/home/u/src/b.ts'), 'b.ts');
+assert.equal(pathFolder('/home/u/src/b.ts'), '/home/u/src');
+"""
+        result = subprocess.run([NODE or "", "-"], input=script, capture_output=True, text=True, encoding="utf-8", timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    @unittest.skipUnless(NODE, "needs Node")
+    def test_from_the_orchestrator_an_engine_chat_opens_in_its_own_history_and_back(self) -> None:
+        script = """
+const assert = require('node:assert/strict');
+let activeEngine = 'orchestrator', calls = [];
+const LoroOrch = { ID: 'orchestrator', isActive: () => activeEngine === 'orchestrator' };
+const engineOf = () => '';
+const selectEngine = async (engine, options) => { calls.push(['select', engine, options.conversationId]); };
+const openConversation = async cid => { calls.push(['open', cid]); };
+""" + function_source("openSearchResult") + """
+(async () => {
+  await openSearchResult('c9', 'codex');  // a Codex chat found from the orchestrator
+  activeEngine = 'claude';
+  await openSearchResult('o1', 'orchestrator');  // an orchestration found from a Claude chat
+  await openSearchResult('c2', 'claude');  // same engine: just open it
+  assert.deepEqual(calls, [['select', 'codex', 'c9'], ['select', 'orchestrator', 'o1'], ['open', 'c2']]);
+})().catch(error => { console.error(error); process.exitCode = 1; });
+"""
+        result = subprocess.run([NODE or "", "-"], input=script, capture_output=True, text=True, encoding="utf-8", timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        page = chat_page_source()
+        self.assertIn("if (eid === LoroOrch.ID) { await enterOrchestrator(conversationId); return; }", page)
+        self.assertIn("activeConversationId = conversationId || LoroOrch.lastConversation();", page)
 
 @unittest.skipUnless(OSASCRIPT, "needs a JavaScript engine (macOS)")
 class WebPollingTests(unittest.TestCase):
@@ -122,7 +252,7 @@ class WebPollingTests(unittest.TestCase):
     def test_a_turn_fed_by_the_socket_is_not_polled_every_second_and_a_half(self) -> None:
         script = (
             "var asked = 0; var now = 100000; var Date = { now: function () { return now; } };\n"
-            "var sessionReady = true; var activeConversationId = 'c1'; var activeRunPollTimer = 3;\n"
+            "var sessionReady = true; var activeConversationId = 'c1'; var activeRunPollTimer = 3; var liveTurnEpoch = 0;\n"
             "var socketOwnsTurn, open, replayAbort = null; var wsIsOpen = function () { return open; };\n"
             "var statusPath = function () { return '/status'; };\n"
             "var apiFetch = function () { asked++; return new Promise(function () {}); };\n"

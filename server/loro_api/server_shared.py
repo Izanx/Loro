@@ -14,7 +14,7 @@ from typing import Any, ParamSpec, TypeVar
 import qrcode
 
 from . import i18n
-from .engines import terminate_process_tree
+from .engines import kill_session_leftovers, snapshot_descendants, terminate_process_tree
 from .logging_setup import setup_ring_logger
 from .owner_permission import answer_tool_permission
 from .timed_value import TimedValue
@@ -174,7 +174,11 @@ async def cancel_runtime_proc(state: dict[str, Any]) -> bool:
     proc = state.get("active_proc")
     if proc is not None and proc.returncode is None:
         state["cancel_requested"] = True
+        sweep = isinstance(getattr(proc, "pid", None), int) and state.get("orphan_session") == proc.pid  # engine asked (Claude, OpenCode)
+        children = await snapshot_descendants(proc.pid) if sweep else []  # before it dies: then nothing links them
         await terminate_process_tree(proc)
+        if sweep:  # what the agent left outside the group of its CLI
+            await kill_session_leftovers(proc.pid, children, str(state.get("orphan_mark") or ""))
         return True
     return False
 
@@ -204,6 +208,7 @@ SERVER_FEATURES = (
     "notify_webhook",  # a short notice can go out to a webhook
     "server_queue",  # queued messages are kept and sent by the server (/queue)
     "quota_notices",  # «out of quota» notices on the chat socket and in /status (C-59)
+    "status_by_folder",  # /status?workdir= answers about that folder only; an older server ignores it (REV10-M11)
 )
 
 

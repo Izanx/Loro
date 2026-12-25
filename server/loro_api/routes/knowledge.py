@@ -9,6 +9,7 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Query, Request
 
 from .. import audit, commands, external_mcp, i18n, mcp_discovery, skill_discovery
+from ..knowledge_stale import head_commit
 from ..knowledge_store import CATEGORIES, KnowledgeError
 from ..middleware import is_direct_local_scope
 from ..prompt_store import PromptError
@@ -28,6 +29,7 @@ from ..schemas import (
     SkillSourceRequest,
     SkillToggleRequest,
 )
+from ..server_shared import logger
 from .context import ServerContext
 
 
@@ -181,16 +183,30 @@ def register(app: FastAPI, ctx: ServerContext) -> dict[str, Any]:
         project = await _knowledge_read_project(project)
         entries = await asyncio.to_thread(knowledge_store.entries, project=project)
         skills = await asyncio.to_thread(knowledge.skills, project)
+        active = [e for e in entries if e["status"] == "active"]
+        outdated = await asyncio.to_thread(knowledge.stale, active, project)  # one Git question per distinct commit
         return {
             "project": project,
             "categories": list(CATEGORIES),
-            "memories": [e for e in entries if e["status"] == "active"],
-            "proposals": [e for e in entries if e["status"] == "pending"],
+            "memories": [{**e, "stale": e["id"] in outdated, "stale_paths": outdated.get(e["id"], [])} for e in active],
+            "proposals": await _with_origin([{**e, "stale": False, "stale_paths": []} for e in entries if e["status"] == "pending"]),
             "skills": [s.as_dict() for s in skills],
             "skill_proposals": await asyncio.to_thread(knowledge_store.skill_proposals, project),
             "skill_sources": await asyncio.to_thread(knowledge_store.skill_sources),
             "memory_budget": await asyncio.to_thread(knowledge.memory_budget, project),
         }
+
+    async def _with_origin(proposals: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """A rule Loro proposed from the owner's corrections carries the reasons it came from («From your corrections»)."""
+        learned = [p["id"] for p in proposals if p.get("origin") == "learned"]
+        if not learned:
+            return proposals
+        try:
+            origin = await asyncio.to_thread(ctx.corrections.origin_of, learned)
+        except Exception:  # noqa: BLE001 - the list of proposals must show even if the corrections cannot be read
+            logger.warning("The origin of the learned proposals could not be read", exc_info=True)
+            origin = {}
+        return [{**p, "learned_from": origin.get(p["id"], [])} if p.get("origin") == "learned" else p for p in proposals]
 
     async def _checked_project(project: str | None) -> str | None:
         """A project named by the client must be one the owner opened: skills written into any other folder would end
@@ -245,6 +261,18 @@ def register(app: FastAPI, ctx: ServerContext) -> dict[str, Any]:
             raise _knowledge_error(exc) from exc
         metrics.record("memoria_aprobada", "", i18n.t("keep both") if keep_both else "")
         return approved
+
+    @app.post("/knowledge/memories/{entry_id}/confirm")
+    async def confirm_memory(entry_id: str) -> dict[str, Any]:
+        """«Still valid»: the memory is compared with the project as it is now, not as it was when it was written."""
+        entry = await asyncio.to_thread(knowledge_store.get, entry_id)
+        if entry is None or entry["status"] == "discarded":
+            raise HTTPException(status_code=404, detail=i18n.t("The memory does not exist."))
+        if entry["scope"] != "project" or not entry["project"]:
+            raise HTTPException(status_code=409, detail=i18n.t("Only a project memory can be confirmed."))
+        commit = await asyncio.to_thread(head_commit, Path(entry["project"]))
+        confirmed = await asyncio.to_thread(knowledge_store.confirm, entry_id, commit)
+        return {**confirmed, "stale": False, "stale_paths": []}
 
     @app.delete("/knowledge/memories/{entry_id}")
     async def discard_memory(entry_id: str) -> dict[str, bool]:

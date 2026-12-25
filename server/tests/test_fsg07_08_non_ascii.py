@@ -45,7 +45,7 @@ class NonAsciiTest(unittest.TestCase):
         git(self.root, "config", "color.ui", "always")
         git(self.root, "config", "core.quotepath", "true")
         from loro_api.git_extras import PLAIN_DIFF
-        out = subprocess.run(["git", "-C", str(self.root), *PLAIN_DIFF], capture_output=True, text=True, check=True).stdout
+        out = subprocess.run(["git", "-C", str(self.root), *PLAIN_DIFF], capture_output=True, text=True, encoding="utf-8", check=True).stdout
         self.assertIn("+++ b/canción.txt", out)
         self.assertNotIn("\x1b[", out)
         self.assertEqual(diffstat.parse(out), {"canción.txt": (1, 0)})

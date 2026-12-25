@@ -1,5 +1,6 @@
 package dev.sergiomoral.loro.ui
 
+import dev.sergiomoral.loro.network.UnreadableAttachmentException
 import dev.sergiomoral.loro.ui.i18n.tr
 import androidx.lifecycle.viewModelScope
 import dev.sergiomoral.loro.data.ChatMessage
@@ -58,6 +59,7 @@ internal fun MainViewModel.sendPrompt(prompt: String, attachmentsOverride: List<
 
     // Antigravity-style & offline queue: enqueue if streaming, speaking audio, or disconnected
     if (state.isStreaming || voice.isSpeaking.value || !state.isConnected) {
+        pendingContract = null  // it does not go out now: a later message must not take it (REV10-M1)
         val queued = QueuedPrompt(
             prompt = prompt,
             attachments = attachments,
@@ -66,6 +68,7 @@ internal fun MainViewModel.sendPrompt(prompt: String, attachmentsOverride: List<
             engine = state.activeEngine,
             nodeId = state.settings.activeNode.id,
             workdir = state.activeWorkdir,
+            model = state.activeModel, mode = state.activeMode, effort = state.activeEffort,
         )
         _uiState.update {
             it.copy(
@@ -192,6 +195,13 @@ internal fun MainViewModel.queueAction(path: String, method: String = "POST", bo
     }
 }
 
+/** A refusal of this message itself (its folder, conversation, engine or file), not of the network or a busy server. */
+internal fun refusedForGood(failure: Throwable?): Boolean {
+    if (failure is java.io.FileNotFoundException || failure is SecurityException || failure is UnreadableAttachmentException) return true
+    val code = Regex("^HTTP (\\d{3})").find(failure?.message.orEmpty())?.groupValues?.get(1)?.toInt() ?: return false
+    return code in 400..499 && code !in setOf(401, 403, 408, 409, 425, 429)
+}
+
 /** Hands the messages this phone still holds to the server, in order. */
 internal fun MainViewModel.flushOutbox() {
     if (outboxJob?.isActive == true) return
@@ -217,18 +227,38 @@ internal fun MainViewModel.flushOutbox() {
                     base, token,
                     ServerQueueItem(
                         id = next.id, prompt = next.prompt, engine = next.engine, workdir = next.workdir,
-                        conversationId = next.conversationId, model = st.activeModel, mode = st.activeMode,
-                        effort = st.activeEffort, voiceMode = st.isLiveMode, hold = next.held,
+                        // The ones it was written with, not those on screen now; an older queue has none and the server decides.
+                        conversationId = next.conversationId, model = next.model, mode = next.mode, effort = next.effort,
+                        voiceMode = st.isLiveMode, hold = next.held,
                         attachments = ids.zip(ordered).map { (id, a) -> ServerQueueAttachment(id, a.filename, a.isImage) },
                     ),
                 )
             }
             if (sent.isFailure) {
                 dev.sergiomoral.loro.util.LocalDiagnostics.log("WS", "Queue: ${sent.exceptionOrNull()?.message}")
-                break
+                val failure = sent.exceptionOrNull()
+                if (!refusedForGood(failure)) break
+                // It will never be accepted as it is: it waits for the user, says why, and does not stop the others.
+                handedToServer.remove(next.id)
+                _uiState.update { s ->
+                    s.copy(
+                        queuedPrompts = s.queuedPrompts.map { if (it.id == next.id) it.copy(paused = true) else it },
+                        bannerMessage = tr("A queued message could not be sent and is paused:") + " " + readableError(failure?.message.orEmpty()),
+                    )
+                }
+                continue
+            }
+            // While it travelled the owner may have removed it or edited it here: the server must end up with that
+            // (REV10-B9). Its copy of the local message is still the one that was sent.
+            val meanwhile = _uiState.value.queuedPrompts.firstOrNull { q -> q.id == next.id }
+            when {
+                meanwhile == null -> queueAction("/${next.id}", "DELETE")
+                meanwhile.prompt != next.prompt ->
+                    queueAction("/${next.id}", "PATCH", buildJsonObject { put("prompt", meanwhile.prompt) }.toString())
             }
             _uiState.update { it.copy(queuedPrompts = it.queuedPrompts.filterNot { q -> q.id == next.id }) }
-            if (stopOthersFor.remove(next.id)) sendServerQueuedNow(next.id, stop = true)
+            if (meanwhile == null) stopOthersFor.remove(next.id)
+            else if (stopOthersFor.remove(next.id)) sendServerQueuedNow(next.id, stop = true)
         }
     }
 }
@@ -242,6 +272,7 @@ internal fun MainViewModel.showQueuedTurn(item: ServerQueueItem) {
         return
     }
     if (isOrchestrating() || !isServerItemInActiveChat(item)) return
+    sendSerial++  // a history load in flight was read before this turn: it must not erase it (ADV-05, 21-dic)
     shownStreamId = item.id
     lastSent = null
     val state = _uiState.value
@@ -252,6 +283,7 @@ internal fun MainViewModel.showQueuedTurn(item: ServerQueueItem) {
     activeTurnStartMs = System.currentTimeMillis()
     replayHeardChars = 0
     lastPromptSent = item.prompt
+    lastAttachmentsSent = original?.attachments.orEmpty()
     setLastTurnWasVoice(original?.wasVoice == true)
     pendingDisplayBuffer.clear()
     // The previous answer may still be read aloud: let it finish, the new one is read after it.
@@ -297,6 +329,11 @@ fun MainViewModel.interruptAndSendQueued(itemId: String, confirmed: Boolean = fa
     if (item == null) {
         if (_uiState.value.serverQueue.none { it.id == itemId }) return
         sendServerQueuedNow(itemId)  // the server stops the turn and sends this one next
+        return
+    }
+    if (!confirmed && waitsForBackgroundWork(_uiState.value.isStreaming, _uiState.value.messages.lastOrNull()?.steps.orEmpty())) {
+        // The agent already answered: sending now ends the commands it left running, so ask as the composer's Stop does.
+        _uiState.update { it.copy(confirmStopBackground = true, stopBackgroundFor = itemId) }
         return
     }
     val turnMs = _uiState.value.messages.lastOrNull { it.isStreaming }?.turnStartedMs ?: 0L
@@ -369,7 +406,7 @@ internal fun MainViewModel.sendServerQueuedNow(itemId: String, stop: Boolean = f
                 val item = _uiState.value.serverQueue.firstOrNull { it.id == itemId } ?: return@onSuccess
                 val prompt = QueuedPrompt(
                     id = item.id, prompt = item.prompt, conversationId = item.conversationId, engine = item.engine,
-                    nodeId = s.activeNode.id, workdir = item.workdir,
+                    nodeId = s.activeNode.id, workdir = item.workdir, model = item.model, mode = item.mode, effort = item.effort,
                     attachments = item.attachments.map { PendingAttachment(android.net.Uri.EMPTY, it.filename, it.isImage, it.id) },
                 )
                 val reason = tr("An orchestration is working in this project and would stop halfway. The message can go in a copy instead, beside it, without stopping anything.")
@@ -410,6 +447,11 @@ fun MainViewModel.openInbox() {
                 inboxLoading = false, inboxItems = items, inboxCount = items.count { item -> item.kind != "proposals" },
                 history = history?.items.orEmpty(), historyNext = history?.next, historyFailed = history == null,
             )
+        }
+        // A post that reads its report aloud: the newest one not yet heard on this device, once.
+        items.firstOrNull { it.speech.isNotBlank() && it.runId != null && it.runId !in heardReports }?.let { report ->
+            heardReports.add(report.runId.orEmpty())
+            voice.speakOneShot(report.speech)
         }
     }
 }
@@ -455,6 +497,7 @@ fun MainViewModel.openInboxItem(item: dev.sergiomoral.loro.data.InboxItem) {
     else if (!cid.isNullOrBlank()) selectConversation(cid)
     else if (item.kind == "proposals" && (item.target == "orchestrator" || item.target == "adjustment")) orchestratorConfig.reviewOwnerNotices()
     else if (item.kind == "proposals") knowledge.openKnowledge(KnowledgeTab.Proposals)
+    else if (item.kind == "memories") knowledge.openKnowledge(KnowledgeTab.Memories, reviewOnly = true)
 }
 
 /** «¿Qué me espera?»: the server says it in a sentence, without spending a turn (IDEA-14). */
@@ -509,7 +552,9 @@ internal fun MainViewModel.executePromptNow(prompt: String, attachments: List<Pe
         prompt = prompt, attachments = attachments, wasVoice = wasVoice,
         conversationId = _uiState.value.activeConversationId, engine = _uiState.value.activeEngine,
         nodeId = _uiState.value.settings.activeNode.id, workdir = _uiState.value.activeWorkdir,
+        model = _uiState.value.activeModel, mode = _uiState.value.activeMode, effort = _uiState.value.activeEffort,
     )
+    lastAttachmentsSent = attachments
     replayHeardChars = 0
     _uiState.update { it.copy(queuePaused = false) }
     val state = _uiState.value
@@ -546,6 +591,7 @@ internal fun MainViewModel.executePromptNow(prompt: String, attachments: List<Pe
         )
     }
     if (isOrchestrating()) {
+        pendingContract = null  // it does not go out with an orchestrator's message (REV10-M1)
         orchestrator.sendTurn(state.activeConversationId, prompt) {
             catchingNonCancellation {
                 attachments.mapNotNull { it.serverId } + api.uploadImages(
@@ -560,6 +606,7 @@ internal fun MainViewModel.executePromptNow(prompt: String, attachments: List<Pe
         return
     }
 
+    val contractId = takeContractFor(state.activeWorkdir, state.activeConversationId)  // goes with this message only
     viewModelScope.launch {
         try {
             val uploadedIds = attachments.mapNotNull { it.serverId } + api.uploadImages(
@@ -585,6 +632,7 @@ internal fun MainViewModel.executePromptNow(prompt: String, attachments: List<Pe
                 engine = state.activeEngine,
                 voiceMode = state.isLiveMode,
                 clientMessageId = clientMessageId,
+                contractId = contractId,
                 )
             }
             // Only a server that acknowledges can tell a repeated send from a new one.
@@ -617,11 +665,15 @@ internal fun MainViewModel.startStreamWatchdog(expectedMsgId: String) {
             val s = _uiState.value.settings
             val baseUrl = activeBaseUrl(s)
             if (s.apiToken.isBlank() || baseUrl.isBlank() || isHttpsBlocked(s)) continue
-            val st = catchingNonCancellation { api.fetchStatus(baseUrl, s.apiToken, _uiState.value.activeConversationId) }
-                .getOrNull() ?: continue
+            // Asked about this chat (or, still without an id, about its folder); never the shared session's chat,
+            // which may be another client's: that attached this chat to a foreign turn or ended its own.
+            val cid = _uiState.value.activeConversationId
+            if (cid == null && _uiState.value.activeWorkdir.isBlank()) continue  // nothing to ask about yet: keep waiting
+            val st = catchingNonCancellation {
+                api.fetchStatus(baseUrl, s.apiToken, cid, workdir = _uiState.value.activeWorkdir.takeIf { cid == null }, engine = myEngine())
+            }.getOrNull() ?: continue
             val run = st.activeRun
-            val cid = _uiState.value.activeConversationId ?: st.session.conversationId
-            if (run != null && run.running && (run.conversationId == null || cid == null || run.conversationId == cid)) {
+            if (run != null && runIsThisChats(run, cid, askedByFolder = cid == null && "status_by_folder" in st.features, unnamedIsMine = true, engine = myEngine())) {
                 attachToActiveRun(run)
                 if (!_uiState.value.isConnected) {
                     reconnectAndLoadContext(s)
@@ -637,4 +689,18 @@ internal fun MainViewModel.startStreamWatchdog(expectedMsgId: String) {
             }
         }
     }
+}
+
+/** The approved contract, once, and only if this message is for the project and chat it was approved in. */
+internal fun MainViewModel.takeContractFor(workdir: String, conversationId: String?): String {
+    val found = pendingContract
+    pendingContract = null
+    return contractIdFor(found, workdir, conversationId)
+}
+
+/** The id of [found] when a message of [workdir] and [conversationId] may carry it, else "" (REV10-M1). */
+internal fun contractIdFor(found: PendingContract?, workdir: String, conversationId: String?): String {
+    if (found == null || found.workdir != workdir) return ""
+    if (found.conversationId.isNotEmpty() && found.conversationId != conversationId.orEmpty()) return ""
+    return found.id
 }

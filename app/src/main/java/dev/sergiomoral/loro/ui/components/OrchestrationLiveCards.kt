@@ -206,7 +206,7 @@ private fun LiveTaskNow(task: LiveTask) {
     if (task.open) {
         Body(liveRunningText(task), muted = true)  // C-61: counted on the phone
         val tools = LocalLiveTaskTools.current
-        if (task.executorId.isNotBlank() && !tools.conversation) LoroTextButton(style = LoroButtonStyle.Danger, onClick = { tools.stop(task) }) {
+        if (task.executorId.isNotBlank() && !tools.conversation) LoroTextButton(style = LoroButtonStyle.Danger, onClick = { tools.stop(task) }, autoIcon = false) {
             Icon(Icons.Rounded.StopCircle, contentDescription = null, modifier = Modifier.size(16.dp))
             Text("Stop", Modifier.padding(start = 6.dp))
         }
@@ -443,7 +443,7 @@ internal fun OrchestrationTeamPill(
                     val people = liveTeamPeople(data?.participants.orEmpty())
                     if (people.isEmpty()) Text("Loading…", style = MaterialTheme.typography.bodySmall, color = GeminiTextMuted)
                     if (people.isNotEmpty()) LiveTeamList(people, data?.tasks.orEmpty(), engines)
-                    LoroTextButton(onClick = onOpenLive) {
+                    LoroTextButton(onClick = onOpenLive, autoIcon = false) {
                         Icon(Icons.Rounded.Insights, contentDescription = null, modifier = Modifier.size(16.dp))
                         Text("Open the live view", Modifier.padding(start = 6.dp))
                     }

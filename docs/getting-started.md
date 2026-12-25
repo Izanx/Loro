@@ -50,13 +50,14 @@ You can skip any step and come back later in **Settings**. Nothing you choose is
 ## 4. Your first conversation
 
 1. Open Loro on your phone or at `http://127.0.0.1:8765`.
-2. Pick the **engine** (Claude Code, Codex, Antigravity or OpenCode) and the **project folder**.
+2. Pick the **engine** (Claude Code, Codex, Antigravity, OpenCode, or another one you added in **Settings → Engines**) and the **project folder**.
 3. Type, or tap the microphone, and ask for something small: *"Explain what this project does."* The agent works on your computer; you see its steps live on the screen.
 4. When an agent wants to do something sensitive, Loro asks you. You can approve from the phone or from **Activity** (the inbox icon).
 
 Useful next steps:
 
 - **Work as a team:** set up the orchestrator in Settings so one agent plans and others execute. The [user guide](user-guide.md) explains it (also in [Spanish](user-guide.es.md)).
+- **Leave work for later:** in **Bots**, a post reviews the project or tells you what is waiting each morning, within the limits you set.
 - **Keep it private:** read [SECURITY.md](../SECURITY.md) to see what Loro protects and what leaves your computer (almost nothing).
 - **Update:** run the install command again, or use **Settings → Maintenance → Updates**.
 

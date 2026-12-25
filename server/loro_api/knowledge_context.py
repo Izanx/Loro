@@ -9,6 +9,7 @@ path; the agent proposes new memories with a validated text marker that only cre
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 from typing import Any
@@ -59,12 +60,14 @@ def build_context(
     mcp: bool = False,
     knowledge: str = "all",
     proposals: bool = True,
+    stale: dict[str, list[str]] | None = None,
 ) -> str:
     """Return the delimited context block. Even with no knowledge yet it explains how to propose
     memories, otherwise agents could never start filling it.
 
     `knowledge` trims what is shown ("all", "memories" without skills, "titles" only, "none") and `proposals`
-    False leaves out the invitation to propose memories and skills (both from the user's context options)."""
+    False leaves out the invitation to propose memories and skills (both from the user's context options).
+    `stale` (entry id -> files) names the memories that may be outdated: they go as titles only, marked, never in full."""
     skills = [s for s in skills if s.get("enabled", True)]
     if knowledge in ("memories", "none"):
         skills = []
@@ -83,15 +86,29 @@ def build_context(
                          + "; ".join(f"{e['title']} (id {e['id']})" for e in entries))
         entries = []
     elif entries:
+        outdated = [e for e in entries if e.get("id") in (stale or {})]
+        entries = [e for e in entries if e.get("id") not in (stale or {})]
+        # What was tried and did not work goes apart, with a third of the budget at most: it never pushes out how the
+        # project works.
+        dead_ends = [e for e in entries if e.get("category") == "descartado"]
+        others = [e for e in entries if e.get("category") != "descartado"]
+        fit_dead, left_dead, used = fit_memories(dead_ends, budget // 3)
+        fit, left, _used = fit_memories(others, budget - used)
+        left = [*left, *left_dead]
         lines.append("Memorias:")
-        fit, left, _used = fit_memories(entries, budget)
         for entry in fit:
             lines.append(f"- [{entry['category']}] {memory_text(entry)}")
+        if fit_dead:
+            lines.append(i18n.t("Already tried and discarded (do not repeat it unless the reason no longer holds):"))
+            lines.extend(f"- {memory_text(entry)}" for entry in fit_dead)
         if left and mcp:
             lines.append(i18n.t("Other memories (read them with loro_read_memory only if needed): ")
                          + "; ".join(f"{e['title']} (id {e['id']})" for e in left))
         elif left:
             lines.append(i18n.t("Other memories (title only): ") + "; ".join(e["title"] for e in left))
+        if outdated:
+            shown = "; ".join(f"{e['title']} (id {e['id']})" if mcp else e["title"] for e in outdated)
+            lines.append(i18n.t("Other memories (may be outdated, check before trusting): ") + shown)
     if skills and knowledge == "titles":
         lines.append(i18n.t("Available skills (title only): ") + "; ".join(str(s["name"]) for s in skills))
     elif skills and mcp:
@@ -262,6 +279,38 @@ def extract_title(response: str, turn_id: str) -> tuple[str, str]:
         return response, ""
     title = " ".join(found.group(1).split()).strip(" \"'«»")
     return pattern.sub("", response).rstrip(), title[:80]
+
+
+def state_request(turn_id: str, *, mcp: bool) -> str:
+    """The short invitation to write down where a long task stands (only while the switch is on). With MCP it is a tool;
+    without it, a hidden block at the end of the answer, read when the turn ends."""
+    if mcp:
+        text = i18n.t("In a long task, call loro_save_state when a phase ends, so the work can go on after a cut.")
+        return f"{CONTEXT_OPEN}\n{text}\n{CONTEXT_CLOSE}\n\n"
+    text = i18n.t("In a long task, when a phase ends, end your answer with this block so the work can go on after a cut "
+                  "(it is hidden from the user; keep the JSON short):")
+    return (f"{CONTEXT_OPEN}\n{text}\n[[LORO:state turn={turn_id}]]\n"
+            '{"goal": "…", "done_when": [], "done": [], "failed": [], "next": "…", "notes": ""}\n'
+            f"{_MARK_CLOSE}\n{CONTEXT_CLOSE}\n\n")
+
+
+def extract_state(response: str, turn_id: str) -> tuple[str, dict[str, Any] | None]:
+    """The task state the agent put at the end of its answer, and the answer without that block. A block of another
+    turn (text pasted by the user) is left alone. None when there is no block or its JSON is not an object."""
+    response = legacy_markers.normalize(response)
+    pattern = re.compile(
+        r"^[ \t]*\[\[LORO:state turn=" + re.escape(turn_id) + r"\]\][ \t]*\n([\s\S]{1,6000}?)\n[ \t]*"
+        + re.escape(_MARK_CLOSE) + r"[ \t]*$\n?",
+        re.MULTILINE,
+    )
+    found = pattern.search(response)
+    if not found:
+        return response, None
+    try:
+        payload = json.loads(found.group(1))
+    except ValueError:
+        payload = None
+    return pattern.sub("", response, count=1).rstrip(), payload if isinstance(payload, dict) else None
 
 
 def read_only_request(turn_id: str) -> str:

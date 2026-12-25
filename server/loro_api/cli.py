@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import os
 import platform
 import sys
 from pathlib import Path
@@ -15,6 +16,7 @@ from loro_api.autostart import (
     enable_autostart,
     is_autostart_enabled,
     migrate_legacy_autostart,
+    refresh_windows_entry,
 )
 from loro_api.config import (
     ConfigManager,
@@ -123,13 +125,31 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def restore_library_path() -> None:
+    """The packaged Linux program points `LD_LIBRARY_PATH` at its own unpacked libraries: git, ssh and the terminals started
+    from it would load those instead of the system's and fail. This process already has its own loaded."""
+    if not getattr(sys, "frozen", False) or not sys.platform.startswith("linux"):
+        return
+    original = os.environ.get("LD_LIBRARY_PATH_ORIG")
+    if original:
+        os.environ["LD_LIBRARY_PATH"] = original
+    else:
+        os.environ.pop("LD_LIBRARY_PATH", None)
+
+
 def main(argv: list[str] | None = None) -> int:
+    restore_library_path()
     args_in = sys.argv[1:] if argv is None else argv
     if args_in[:1] == ["--mcp-stdio"]:
         # An engine launched Loro's MCP server: stdout belongs to JSON-RPC, so nothing else runs.
         from loro_api.mcp_server import serve
 
         return serve(args_in[1] if len(args_in) > 1 else "")
+    if args_in[:1] == ["--canary-tap"]:
+        # The compatibility canary runs an engine's CLI through Loro to keep a copy of what it writes.
+        from loro_api.engine_canary import tap_main
+
+        return tap_main(args_in[1:])
     if args_in[:1] == ["doctor"]:
         # `loro doctor`: a report to paste in an issue, with nothing private in it.
         from loro_api.doctor import run as run_doctor
@@ -172,6 +192,7 @@ def main(argv: list[str] | None = None) -> int:
             autostart_moved = migrate_legacy_autostart()
             if autostart_moved != "none":
                 print(f"Arranque automático de VoxNode: {autostart_moved}")  # compat
+            refresh_windows_entry()
     cfg_mgr = ConfigManager(data_dir=args.data_dir)
     patch = {}
     if args.host:

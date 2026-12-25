@@ -106,8 +106,9 @@ internal fun ChatMessageRow(
     onSavePrompt: (String) -> Unit = {},
     onBranch: () -> Unit = {},
     onRate: ((Boolean) -> Unit)? = null,
+    onCrossReview: (() -> Unit)? = null,
     onRespondPermission: (String, String, Boolean, String) -> Unit = { _, _, _, _ -> },
-    onResolveSandbox: (String, String, Boolean) -> Unit = { _, _, _ -> },
+    onResolveSandbox: (String, String, Boolean, String) -> Unit = { _, _, _, _ -> },
     onOpenDiff: (String?) -> Unit,
     onPreviewImage: (Any, String) -> Unit,
     /** SUB-1: «See activity» of a subagent: the «Team» view on its card (its id; blank for the whole team). */
@@ -138,9 +139,10 @@ internal fun ChatMessageRow(
     )
 
     when (msg.role) {
-        MessageRole.USER -> UserMessageBubble(
-            msg, longPress, onPreviewImage, onRetryPrompt, onEditPrompt, onSaveMemory, onSavePrompt, onBranch,
-        )
+        MessageRole.USER -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            UserMessageBubble(msg, longPress, onPreviewImage, onRetryPrompt, onEditPrompt, onSaveMemory, onSavePrompt, onBranch)
+            TaskStateChip(msg)  // «Resumed from the saved state», only when the turn began with it
+        }
         MessageRole.ASSISTANT -> {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -164,6 +166,9 @@ internal fun ChatMessageRow(
                         AgentStepsBlock(msg, workSteps, expandActivity, compactSteps, onOpenDiff, onWorkspaceFile, onUseOutput)
                     }
 
+                    LoopNoticeCard(msg)  // «looks like it is repeating itself», under the steps; nothing when there is no notice
+                    if (!msg.isStreaming) CrossReviewBadge(msg.reviewState)  // nothing for an answer without adversarial review
+
                     if (eventSteps.isNotEmpty()) {
                         OrchestratorEventRows(
                             events = eventSteps,
@@ -175,7 +180,10 @@ internal fun ChatMessageRow(
 
                     if (msg.text.isNotBlank()) AssistantTextBody(msg, isLastMessage, onRegenerate, onWorkspaceFile)
 
-                    AssistantFollowUps(msg, isLastMessage, onWorkspaceFile, onOpenDiff, onUseOutput)
+                    if (!msg.isStreaming) ProofBookCard(msg.proof)  // nothing when the answer claimed no check
+                    if (!msg.isStreaming) ContractCard(msg.contract)  // nothing without a task contract
+
+                    AssistantFollowUps(msg, isLastMessage, onWorkspaceFile, onOpenDiff)
 
                     msg.sandbox?.let { SandboxDraftCard(msg.id, it, onResolveSandbox) }
 
@@ -209,6 +217,7 @@ internal fun ChatMessageRow(
                             onBranch = onBranch,
                             onRate = onRate,
                             onRetryWithModel = onRetryWithModel,
+                            onCrossReview = onCrossReview,
                         )
                     }
                 }
@@ -333,7 +342,11 @@ internal fun ErrorCard(detail: String, kind: String, onRetry: (() -> Unit)?, onC
             if (hint.isNotEmpty()) {
                 Text(hint, style = MaterialTheme.typography.bodySmall, color = GeminiTextMuted)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 if (onRetry != null) LoroTextButton(style = LoroButtonStyle.Tonal, onClick = onRetry) { Text("Try again") }
                 LoroTextButton(onClick = onCopy) { Text("Copy the detail") }
             }

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
@@ -24,6 +25,17 @@ from .context_options import clean_override
 from .engine_paths import find_program
 
 logger = logging.getLogger(__name__)
+
+
+def keep_unreadable(path: Path) -> None:
+    """A JSON file that cannot be read is put aside as `<name>.unreadable` before anything writes over it, so what
+    was in it can still be recovered by hand (REV10)."""
+    try:
+        aside = path.with_name(path.name + ".unreadable")
+        if path.exists() and not aside.exists():
+            os.replace(path, aside)
+    except OSError:
+        pass
 
 
 def atomic_write_text(path: Path, content: str, *, mode: int | None = None) -> None:
@@ -169,7 +181,7 @@ def _link_folder(link: Path, target: Path) -> None:
         import subprocess
 
         # A symbolic link needs a privilege most Windows users lack; a junction needs none (same idea as worktree_include).
-        done = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], capture_output=True, text=True, timeout=30)
+        done = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], capture_output=True, text=True, encoding="oem", errors="replace", timeout=30)
         if done.returncode != 0:
             raise
 
@@ -213,10 +225,12 @@ def get_default_data_dir() -> Path:
     if env_dir:
         return Path(env_dir).expanduser().resolve()
 
-    # Preserve existing server deployment if .env is alongside cwd
-    cwd_env = Path.cwd() / ".env"
-    if cwd_env.is_file() and (Path.cwd() / "state.json").exists():
-        return Path.cwd().resolve()
+    # A server from before the standard folder, started where its data is. Many projects have a `.env` and a
+    # `state.json` of their own: only Loro's database tells, and never a repository (review 0.9.0, I-1).
+    here = Path.cwd()
+    if (here / ".env").is_file() and (here / "state.json").is_file() and (here / "knowledge.sqlite3").is_file() \
+            and not (here / ".git").exists():
+        return here.resolve()
 
     base, name, _ = _standard_data_dir_parts()
     return base / name
@@ -426,6 +440,115 @@ class LogSettings:
 
 
 @dataclass
+class AutomationSettings:
+    """What Loro does by itself, one switch each (the «Automation» section of the settings). New ones are added here."""
+
+    # Keeps a record of every finished task (what was asked, the project before and after, what the owner did with
+    # the result) so later it can be measured. It stays on this computer and uses no AI.
+    case_bank: bool = True
+    # A memory that names files which changed after it was written stops being sent in full (title only, «may be
+    # outdated») until the owner confirms it still holds.
+    stale_memories: bool = True
+    # Tells the owner when the agent repeats the same failure while it edits files («Watch for loops»), after this many
+    # identical failures (2 to 10). It only tells: nothing is stopped.
+    loop_watch: bool = True
+    loop_attempts: int = 3
+    # The agent writes down where a long task stands (`loro_save_state`) and gets it back after a cut: a quota
+    # error, a restart, a change of model. Off: the tool says so, nothing is delivered and the files stay as they are.
+    task_state: bool = True
+    # After a large change, a cheaper agent reads it in a copy of the project and reports only what it finds. Off by
+    # default: it spends quota nobody asked for. Empty engine/model: chosen by Loro (another engine, its cheapest model).
+    day_after: bool = False
+    day_after_engine: str = ""
+    day_after_model: str = ""
+    # In the orchestrator, the final review becomes adversarial: another engine tries to break the change and the author
+    # fixes, once, what is proven. Off by default: it uses more quota. Needs «Final review» in the active profile.
+    cross_review: bool = False
+    # Discarding a change or going back to an earlier point may carry a reason; with three alike, a cheap engine words one
+    # short rule, proposed as a pending memory. Off by default: the reasons of the owner go to an engine.
+    learn_corrections: bool = False
+    # Each night every installed engine answers two fixed requests in an empty folder, to tell the owner when Loro stops
+    # understanding one or its output changes. Off by default: it spends a little quota every day.
+    engine_canary: bool = False
+    # Who does Loro's small jobs (commit message, summary and name of a conversation, rule learnt from corrections):
+    # empty = none, each job uses the engine it used before; else an engine and a model (empty = its cheapest).
+    helper_engine: str = ""
+    helper_model: str = ""
+    # When an engine lists a model Loro did not know, that night it replays a few of the owner's tasks with the new one
+    # and the one in use, in copies, and the morning report says how it went. Off by default: it spends quota.
+    compare_new_models: bool = False
+    # What counts as a «large» change for the review after big changes: this many files or this many changed lines
+    # (either one is enough).
+    big_change_files: int = 5
+    big_change_lines: int = 150
+    # The quota every automatic job (review after big changes, nightly canary, model comparison, helper engine, rules
+    # learnt from corrections) leaves for the owner's own work: below this percent left on an engine they do not use it.
+    quota_floor: int = 20
+    # The night window, the computer's hours [from, to): the model comparison runs inside it and the canary starts
+    # at its first hour. «To» may be smaller than «from» (a window through midnight).
+    night_from: int = 2
+    night_to: int = 6
+
+    FLAGS = ("case_bank", "stale_memories", "loop_watch", "task_state", "day_after", "cross_review", "learn_corrections",
+             "engine_canary", "compare_new_models")  # the names that are switches
+    TEXTS = ("day_after_engine", "day_after_model", "helper_engine", "helper_model")  # free choices, checked for shape only
+    # The whole numbers and what each may be, lowest and highest.
+    NUMBERS = {"loop_attempts": (2, 10), "big_change_files": (1, 100), "big_change_lines": (10, 5000),
+               "quota_floor": (0, 50), "night_from": (0, 23), "night_to": (0, 23)}
+    ATTEMPTS = NUMBERS["loop_attempts"]  # what `loop_attempts` may be
+
+    @classmethod
+    def _number_ok(cls, name: str, value: object) -> bool:
+        low, high = cls.NUMBERS[name]
+        return isinstance(value, int) and not isinstance(value, bool) and low <= value <= high
+
+    @classmethod
+    def _attempts_ok(cls, value: object) -> bool:
+        return cls._number_ok("loop_attempts", value)
+
+    @staticmethod
+    def _text_ok(value: object) -> bool:
+        return isinstance(value, str) and len(value) <= 120 and value == value.strip() and "\n" not in value
+
+    @classmethod
+    def valid(cls, patch: object) -> bool:
+        """Whether a client's patch is one this version understands: only known names, switches that are booleans and
+        the number of failures inside its range (a request that is not is refused, not half applied)."""
+        if not isinstance(patch, dict) or not patch:
+            return False
+        return all(
+            (isinstance(value, bool) if name in cls.FLAGS else cls._number_ok(name, value) if name in cls.NUMBERS
+             else cls._text_ok(value) if name in cls.TEXTS else False)
+            for name, value in patch.items())
+
+    def apply(self, patch: dict[str, Any]) -> None:
+        for name in self.FLAGS:
+            if isinstance(patch.get(name), bool):
+                setattr(self, name, patch[name])
+        for name in self.TEXTS:
+            if self._text_ok(patch.get(name)):
+                setattr(self, name, patch[name])
+        for name in self.NUMBERS:  # out of range: it stays as it was (the default when loading)
+            if self._number_ok(name, patch.get(name)):
+                setattr(self, name, patch[name])
+
+    def is_night(self, hour: int) -> bool:
+        """Whether this hour of the computer's clock is inside the night window (one that wraps midnight works too;
+        «from» equal to «to» is a window of no hours)."""
+        if self.night_from <= self.night_to:
+            return self.night_from <= hour < self.night_to
+        return hour >= self.night_from or hour < self.night_to
+
+
+def _load_automation(raw: object) -> AutomationSettings:
+    """Unknown keys are ignored and wrong types fall back to the default: an older or hand-edited file never stops the server."""
+    settings = AutomationSettings()
+    if isinstance(raw, dict):
+        settings.apply(raw)
+    return settings
+
+
+@dataclass
 class ServerConfig:
     api_token: str = ""
     host: str = "127.0.0.1"
@@ -443,6 +566,11 @@ class ServerConfig:
     # Off by default: keeps this computer from going to idle sleep while the server runs (the screens may still turn off).
     keep_awake: bool = False
     sandbox_turns: bool = False
+    # Block 13: when the system holds the engines ("off", "team": the posts in Bots, "all": every turn), whether
+    # their network goes only through Loro's proxy, and the hosts the owner allowed there besides the makers' own.
+    system_limits: str = "team"
+    limit_network: bool = False
+    allowed_hosts: list[str] = field(default_factory=list)
     # Which kinds of file a turn creates go to the artifact gallery (turn_documents.DOCUMENT_KINDS); an empty list: none.
     artifact_kinds: list[str] = field(default_factory=lambda: ["md", "html", "txt"])
     # What happens with what a conversation changes in its copy: "approve" in Loro, or a Git "branch" to merge.
@@ -462,14 +590,31 @@ class ServerConfig:
     tls_cert_path: str = ""
     tls_key_path: str = ""
     logs: LogSettings = field(default_factory=LogSettings)
+    automation: AutomationSettings = field(default_factory=AutomationSettings)
 
     def engine(self, engine_id: str) -> EngineSettings:
+        """Settings of an engine; one added while running (an ACP agent) starts with the defaults."""
+        if engine_id not in self.engines:
+            self.engines[engine_id] = EngineSettings.from_dict(engine_id, {})
         return self.engines[engine_id]
 
     def to_public_dict(self) -> dict[str, Any]:
         d = asdict(self)
         d.pop("api_token", None)
         return d
+
+
+def _system_limits_mode(raw: Any) -> str:
+    from .system_limits import DEFAULT_MODE, MODES
+    return raw if isinstance(raw, str) and raw in MODES else DEFAULT_MODE
+
+
+def _hosts(raw: Any) -> list[str]:
+    """The owner's allowed hosts, cleaned, without repeats, at most 100."""
+    from .egress_proxy import normalize_host
+    if not isinstance(raw, list):
+        return []
+    return list(dict.fromkeys(host for host in (normalize_host(str(item)) for item in raw) if host))[:100]
 
 
 def _artifact_kinds(raw: Any) -> list[str]:
@@ -484,9 +629,11 @@ def _load_engines(raw: dict[str, Any], env_str: Callable[..., str]) -> dict[str,
     """Read per-engine settings, migrating the flat keys used before Loro 1.1."""
     stored = raw.get("engines")
     if isinstance(stored, dict):
+        kept = [*engine_manifests.ids(), *(key for key in stored if key not in engine_manifests.ids()
+                                         and isinstance(stored[key], dict))]  # ACP agents register later
         engines = {
             engine_id: EngineSettings.from_dict(engine_id, stored.get(engine_id) or {})
-            for engine_id in engine_manifests.ids()
+            for engine_id in kept
         }
     else:
         legacy_timeout = raw.get("agy_timeout_seconds") or env_str("LORO_AGY_TIMEOUT_SECONDS", "AGY_TIMEOUT_SECONDS")
@@ -516,10 +663,35 @@ def _load_engines(raw: dict[str, Any], env_str: Callable[..., str]) -> dict[str,
     return engines
 
 
+def _read_settings(path: Path) -> str:
+    """The settings file. One that exists and cannot be read stops the start: going on with the defaults would write a new
+    access key over it, and every paired device would be left out."""
+    for attempt in range(5):
+        try:
+            return path.read_text(encoding="utf-8-sig", errors="replace")
+        except OSError:
+            if attempt == 4:
+                raise
+            time.sleep(0.2)
+    return ""
+
+
+def _number(value: object, default: int, low: int, high: int) -> int:
+    """A number of the settings file, which may have been edited by hand."""
+    try:
+        found = int(str(value))
+    except ValueError:
+        return default
+    return found if low <= found <= high else default
+
+
 class ConfigManager:
     def __init__(self, data_dir: Path | None = None) -> None:
         self.data_dir = (data_dir or get_default_data_dir()).resolve()
         self.data_dir.mkdir(parents=True, exist_ok=True)
+        if os.name == "posix":  # conversations, memories and logs: not for this computer's other users
+            with contextlib.suppress(OSError):
+                self.data_dir.chmod(0o700)
         self.config_file = self.data_dir / "config.json"
         self.state_file = self.data_dir / "state.json"
         self.log_file = self.data_dir / "loro-api.log"
@@ -534,8 +706,9 @@ class ConfigManager:
 
         raw: dict[str, Any] = {}
         if self.config_file.is_file():
+            written = _read_settings(self.config_file)
             try:
-                loaded = json.loads(self.config_file.read_text(encoding="utf-8-sig"))
+                loaded = json.loads(written)
                 if isinstance(loaded, dict):
                     raw = loaded
             except Exception:
@@ -571,7 +744,7 @@ class ConfigManager:
         cfg = ServerConfig(
             api_token=token,
             host=str(raw.get("host") or env_str("LORO_HOST", "HOST") or "127.0.0.1").strip(),
-            port=int(raw.get("port") or env_str("LORO_PORT", "PORT") or 8765),
+            port=_number(raw.get("port") or env_str("LORO_PORT", "PORT"), 8765, 1, 65535),
             public_url=str(raw.get("public_url") or env_str("LORO_PUBLIC_URL", "PUBLIC_URL")).strip().rstrip("/"),
             notify_webhook_url=str(raw.get("notify_webhook_url") or "").strip(),
             default_workdir=str(
@@ -583,14 +756,17 @@ class ConfigManager:
             allow_cloud_voice=bool(raw.get("allow_cloud_voice", False)),
             keep_awake=bool(raw.get("keep_awake", False)),
             sandbox_turns=bool(raw.get("sandbox_turns", False)),
+            system_limits=_system_limits_mode(raw.get("system_limits")),
+            limit_network=bool(raw.get("limit_network", False)),
+            allowed_hosts=_hosts(raw.get("allowed_hosts")),
             artifact_kinds=_artifact_kinds(raw.get("artifact_kinds")),
             copy_changes="branch" if raw.get("copy_changes") == "branch" else "approve",
             shared_folders=[str(p) for p in raw.get("shared_folders") or []],
-            backup_every_hours=max(0, int(raw.get("backup_every_hours", 24))),
+            backup_every_hours=_number(raw.get("backup_every_hours"), 24, 0, 720),
             language=str(raw.get("language")) if raw.get("language") in i18n.SETTINGS else "es",
             mcp_disabled_tools=[current_tool_name(str(t)) for t in raw.get("mcp_disabled_tools") or []],
             context_defaults=clean_override(raw.get("context_defaults")),
-            mcp_action_timeout=int(raw.get("mcp_action_timeout") or 240),
+            mcp_action_timeout=_number(raw.get("mcp_action_timeout"), 240, 1, 86400),
             update_repository=str(raw.get("update_repository") or ""),
             auto_update=bool(raw.get("auto_update", False)),
             onboarding_completed=bool(raw.get("onboarding_completed", False)),
@@ -599,6 +775,7 @@ class ConfigManager:
             tls_cert_path=str(raw.get("tls_cert_path") or env_str("LORO_TLS_CERT_PATH")).strip(),
             tls_key_path=str(raw.get("tls_key_path") or env_str("LORO_TLS_KEY_PATH")).strip(),
             logs=LogSettings.from_dict(raw.get("logs") if isinstance(raw.get("logs"), dict) else None),
+            automation=_load_automation(raw.get("automation")),
         )
         # Also persist once after migrating the legacy flat engine keys.
         if not self.config_file.is_file() or not raw.get("api_token") or "engines" not in raw:
@@ -629,14 +806,16 @@ class ConfigManager:
         engines_patch = patch.get("engines")
         if isinstance(engines_patch, dict):
             for engine_id, engine_patch in engines_patch.items():
-                if engine_id in c.engines and isinstance(engine_patch, dict):
-                    c.engines[engine_id].apply(engine_id, engine_patch)
+                if (engine_id in c.engines or engine_id in engine_manifests.ids()) and isinstance(engine_patch, dict):
+                    c.engine(engine_id).apply(engine_id, engine_patch)
         if "allow_remote_terminal" in patch:
             c.allow_remote_terminal = bool(patch["allow_remote_terminal"])
         if "allow_cloud_voice" in patch:
             c.allow_cloud_voice = bool(patch["allow_cloud_voice"])
         if "keep_awake" in patch:
             c.keep_awake = bool(patch["keep_awake"])
+        if isinstance(patch.get("automation"), dict):
+            c.automation.apply(patch["automation"])
         if "language" in patch and patch["language"] in i18n.SETTINGS:
             c.language = str(patch["language"])
         if "backup_every_hours" in patch:
@@ -645,6 +824,12 @@ class ConfigManager:
             c.artifact_kinds = _artifact_kinds(patch["artifact_kinds"])
         if "sandbox_turns" in patch:
             c.sandbox_turns = bool(patch["sandbox_turns"])
+        if "system_limits" in patch:
+            c.system_limits = _system_limits_mode(patch["system_limits"])
+        if "limit_network" in patch:
+            c.limit_network = bool(patch["limit_network"])
+        if "allowed_hosts" in patch:
+            c.allowed_hosts = _hosts(patch["allowed_hosts"])
         if patch.get("copy_changes") in ("approve", "branch"):
             c.copy_changes = str(patch["copy_changes"])
         if "shared_folders" in patch:

@@ -52,7 +52,18 @@ data class MemoryEntry(
     @SerialName("replaces_id") val replacesId: String? = null,
     val version: Int = 1,
     @SerialName("updated_at") val updatedAt: String = "",
+    /** Project files the memory names, relative to the project (empty with a server that does not send them). */
+    val paths: List<String> = emptyList(),
+    /** The files it names changed after it was written: it may be outdated (only an active project memory). */
+    val stale: Boolean = false,
+    @SerialName("stale_paths") val stalePaths: List<String> = emptyList(),
+    /** A rule Loro proposed from the owner's corrections (origin "learned"): the reasons it came from. */
+    @SerialName("learned_from") val learnedFrom: List<LearnedReason> = emptyList(),
 )
+
+/** One of the owner's reasons a learned rule was proposed from, with when it was written (ISO). */
+@Serializable
+data class LearnedReason(val reason: String = "", val at: String = "")
 
 @Serializable
 data class SkillInfo(

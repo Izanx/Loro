@@ -10,7 +10,7 @@ import logging
 import subprocess
 from typing import Any
 
-from . import i18n, worktree_include, worktrees
+from . import i18n, team_posts, worktree_include, worktrees
 from .config import ConfigManager
 from .conversation_copies import Copy, CopyStore
 from .knowledge_context import extract_needs_write
@@ -90,12 +90,14 @@ class TurnCopies:
 
     async def with_draft(self, ev: dict[str, Any], copy: Copy) -> dict[str, Any]:
         draft = await asyncio.to_thread(self.copies.draft, copy)
-        if draft and self.cfg_mgr.config.copy_changes == "branch":
+        # A post's changes are judged first (its mandate, the auditor): `routes/schedules.py` leaves them in the branch.
+        if draft and self.cfg_mgr.config.copy_changes == "branch" and not team_posts.is_sealed(copy.root):
             if await asyncio.to_thread(self.copies.to_branch, copy):
                 draft = await asyncio.to_thread(self.copies.in_branch, copy)
             else:  # approving them here still works
                 draft = {**draft, "branch_failed": True}
-        return {**ev, "sandbox": draft} if draft else ev
+        # The engine travels along: «Review» from another chat opens the conversation with its own engine.
+        return {**ev, "sandbox": draft, "engine": ev.get("engine") or copy.engine} if draft else ev
 
     async def drop_unused(self, copy: Copy) -> None:
         """A turn that never got a conversation and changed nothing leaves no copy behind."""

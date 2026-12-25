@@ -16,6 +16,7 @@ from ..adapters.opencode import DEFAULT_MODEL as OPENCODE_DEFAULT_MODEL
 from ..handoff import build_handoff_package, redact_secrets
 from ..schemas import HandoffPreviewRequest, RelayPrepareRequest
 from ..server_shared import VALID_EFFORTS
+from ..task_state import render as render_state
 from .context import ServerContext
 
 
@@ -28,6 +29,7 @@ def register(app: FastAPI, ctx: ServerContext) -> dict[str, Any]:
     orchestrations = ctx.orchestrations
     patch_adapter = ctx.patch_adapter
     task_store = ctx.task_store
+    task_state = ctx.task_state
 
     RELAY_SOURCES = {*engine_manifests.ids(), "orchestrator"}  # an orchestration can be continued elsewhere too
 
@@ -75,6 +77,7 @@ def register(app: FastAPI, ctx: ServerContext) -> dict[str, Any]:
         if task is None and req.goal is None:
             warnings.append(i18n.t("The goal was inferred from the history; check it before continuing."))
 
+        saved = await asyncio.to_thread(task_state.load, engine, cid) if task_state.enabled() else None
         packet = build_handoff_package(
             goal=goal,
             source_engine=engine,
@@ -82,6 +85,7 @@ def register(app: FastAPI, ctx: ServerContext) -> dict[str, Any]:
             user_messages=users[1:] if users else [],
             assistant_messages=assistants[-4:],
             attributed_files=attributed_files,
+            task_state=render_state(saved) if saved and not saved.get("finished") else "",
             known_secrets=project_secrets.known_with(cfg_mgr.config.api_token),
             max_chars=req.max_chars,
         )

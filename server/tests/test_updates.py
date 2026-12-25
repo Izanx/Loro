@@ -69,9 +69,30 @@ class MajorUpdateTests(unittest.TestCase):
         self.assertTrue(major_blocked("opencode", "3.0.0", "2.5.0"))
         self.assertTrue(major_blocked("unknown", "2.0.0", "1.0.0"))  # an engine not in the table has no tested major
 
-    def test_opencode_gets_the_major_flag_when_the_jump_is_allowed(self) -> None:
-        self.assertEqual(update_command("opencode", "/x/o", "2.5.0", True), ["/x/o", "upgrade", "v2.5.0", "--major"])
+    def test_an_allowed_major_jump_runs_the_same_opencode_command(self) -> None:
+        # 21-dic: `--major` does not exist in any `opencode upgrade`; 1.x on Windows printed its help and failed.
+        self.assertEqual(update_command("opencode", "/x/o", "2.5.0", True), ["/x/o", "upgrade", "v2.5.0"])
         self.assertEqual(update_command("opencode", "/x/o", "2.5.0"), ["/x/o", "upgrade", "v2.5.0"])
+
+    def test_the_output_is_read_as_utf8_and_npm_warnings_do_not_hide_a_good_update(self) -> None:
+        from unittest import mock
+
+        from loro_api import updates
+
+        out = "\U0001f389 Update ran successfully! Please restart Codex.\n"
+        err = ("npm warn cleanup Failed to remove some directories [\n"
+               "npm warn cleanup     [Error: EPERM: operation not permitted, unlink 'C:\\npm\\codex.exe'] {\n")
+        done = mock.Mock(returncode=0, stdout=out, stderr=err)
+        with mock.patch.object(updates.subprocess, "run", return_value=done) as run:
+            ok, output = updates.run_engine_update("codex", "/x/codex")
+        self.assertTrue(ok)
+        self.assertEqual(output, "\U0001f389 Update ran successfully! Please restart Codex.")
+        self.assertEqual((run.call_args.kwargs["encoding"], run.call_args.kwargs["errors"]), ("utf-8", "replace"))
+        failed = mock.Mock(returncode=1, stdout="", stderr=err)
+        with mock.patch.object(updates.subprocess, "run", return_value=failed):
+            ok, output = updates.run_engine_update("codex", "/x/codex")
+        self.assertFalse(ok)
+        self.assertIn("EPERM", output)  # a failure keeps everything that may explain it
 
     def test_a_failure_the_cli_prints_but_exits_zero_is_a_failure(self) -> None:
         from unittest import mock

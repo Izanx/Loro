@@ -23,6 +23,8 @@ hiddenimports = (
         "dotenv",
         "qrcode",
     ]
+    # Windows consoles (ConPTY): imported only on Windows, so the analysis is told about it.
+    + (["winpty"] if platform.system() == "Windows" else [])
 )
 
 a = Analysis(
@@ -30,8 +32,12 @@ a = Analysis(
     pathex=["."],
     binaries=[],
     datas=[
+        ("../LICENSE", "licenses"),
+        ("../THIRD_PARTY_NOTICES*.md", "licenses"),
+        ("../licenses/*.txt", "licenses"),
         ("loro_api/errors_es.txt", "loro_api"),
         ("loro_api/server_es.txt", "loro_api"),
+        ("loro_api/engine_canary_shapes.json", "loro_api"),  # the engines' output shapes the canary knows
         ("loro_api/builtin_skills/loro-para-agentes/SKILL.md", "loro_api/builtin_skills/loro-para-agentes"),
         ("loro_api/web/*", "loro_api/web"),
         ("loro_api/web/static/*", "loro_api/web/static"),
@@ -40,6 +46,7 @@ a = Analysis(
         ("loro_api/web/static/vendor/editor/*", "loro_api/web/static/vendor/editor"),
         ("loro_api/web/static/vendor/xterm/*", "loro_api/web/static/vendor/xterm"),
         ("loro_api/web/static/fonts/*", "loro_api/web/static/fonts"),
+        ("loro_api/web/static/avatars/*", "loro_api/web/static/avatars"),
     ]
     + collect_data_files("tzdata"),  # Windows has no system time-zone database (the package is only installed there)
     hiddenimports=hiddenimports,
@@ -107,7 +114,11 @@ elif platform.system() == "Windows":
         bootloader_ignore_signals=False,
         strip=False,
         upx=True,
-        console=False,
+        # A real console (`Loro.exe doctor`, `--print-token` print to the terminal and honour `>` and `|`), hidden at once
+        # when Windows made it for this launch (double click, autostart). `--onefile` runs the code in a child of the
+        # bootloader, so `AttachConsole(ATTACH_PARENT_PROCESS)` cannot reach the terminal (REV10-B12, tried in the VM).
+        console=True,
+        hide_console="hide-early",
     )
 else:
     exe = EXE(

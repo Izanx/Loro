@@ -16,7 +16,8 @@ from ..engines import get_docker_containers
 from ..live_run import pending_kind
 from ..quota_errors import counting_quota
 from ..request_body import json_object
-from ..run_slots import folder_key
+from ..run_service import asked
+from ..run_slots import ORCHESTRATOR, folder_key, is_working
 from ..server_shared import (
     API_LEVEL,
     SERVER_FEATURES,
@@ -116,8 +117,12 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
         return ctx.device_store.new_devices(exclude=str(auth.get("device_id") or ""))
 
     @app.get("/status")
-    async def status(request: Request = None, conversation_id: str | None = None) -> dict[str, Any]:  # type: ignore[assignment]
-        """`conversation_id`: whose turn `active_run` describes (without it, the chat the session is on)."""
+    async def status(request: Request = None, conversation_id: str | None = None,  # type: ignore[assignment]
+                     workdir: str | None = None, engine: str | None = None) -> dict[str, Any]:
+        """`conversation_id`: whose turn `active_run` describes (without it, the chat the session is on).
+        `workdir` without `conversation_id`: a client's new chat, still without an id; `active_run` is then only the
+        new conversation working in that folder (with `engine`, of that engine), never the session's chat, which may
+        be another client's."""
         vm = psutil.virtual_memory()
         if hasattr(os, "getloadavg"):
             load1, load5, load15 = os.getloadavg()
@@ -128,8 +133,11 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
         async with state_lock:
             state = load_state()
         pending_proposals = await activity.pending_proposals(state.get("workdir"))
-        shown = slots.pick(conversation_id or state.get("conversation_id"),
-                           str(state.get("workdir") or cfg_mgr.config.default_workdir))
+        if workdir and not conversation_id:
+            shown = slots.new_in(workdir, engine or "")
+        else:
+            shown = slots.pick(conversation_id or state.get("conversation_id"),
+                               str(state.get("workdir") or cfg_mgr.config.default_workdir))
         runtime = shown.runtime if shown else slots.new_runtime()
         pending_permission = shown.pending_permission_id() if shown else None
         secrets = project_secrets.every_value()  # read once: it is a file on disk (C-19)
@@ -170,11 +178,13 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
             "runs": project_secrets.hide({"runs": [runs.run_summary(slot) for slot in slots.all()]},
                                          secrets)["runs"],
             "active_run": project_secrets.hide({
-                "running": bool(runtime.get("running")),
+                "running": is_working(runtime),
                 "pending_kind": pending_kind(pending_permission, runtime.get("questions")),
                 "conversation_id": shown.conversation_id if shown else None,
+                # Whose conversation it is, so «Follow» opens it with its own engine (None for an orchestration).
+                "engine": shown.engine if shown and shown.engine != ORCHESTRATOR else None,
                 "started_at": shown.started_at if shown else None,
-                "prompt": runtime.get("prompt", ""),
+                "prompt": asked(runtime),
                 "status": runtime.get("status", ""),
                 "pending_permission_id": pending_permission,
                 "pending_permission_nonce": runtime.get("pending_permission_nonce"),
@@ -185,6 +195,10 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
                 "questions": list(runtime.get("questions") or []),
                 "subagents": list(runtime.get("subagents") or []),
                 "artifacts": list(runtime.get("artifacts") or []),
+                "task_state_resumed": bool(runtime.get("task_state_resumed")),  # the turn started with the saved state
+                "loop_notice": runtime.get("loop_notice"),  # the card «it seems to repeat itself» waiting for the owner
+                "waiting_background": int(runtime.get("waiting_background") or 0),
+                "background_labels": list(runtime.get("background_labels") or []),
             }, secrets),
             # Orchestrations whose delegations still work on their own after the principal answered: a client that
             # watches the turn must not announce «finished» while they do.

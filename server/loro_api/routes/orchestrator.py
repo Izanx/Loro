@@ -6,6 +6,7 @@ import asyncio
 import itertools
 import json
 import sqlite3
+import subprocess
 import tempfile
 import time
 from collections.abc import AsyncIterator, Callable
@@ -79,6 +80,7 @@ def register(app: FastAPI, ctx: ServerContext) -> dict[str, Any]:
     recent_engine_failure = usage.recent_failure
     record_turn_usage = usage.record_turn_usage
     run_journal = ctx.run_journal
+    case_bank = ctx.case_bank
     slots = ctx.slots
     publish_activity = ctx.activity.publish
     orchestration_quota_remaining = usage.quota_remaining
@@ -141,6 +143,7 @@ def register(app: FastAPI, ctx: ServerContext) -> dict[str, Any]:
                 # Parallel delegations: own run state and lock, so several CLIs run at once. The
                 # orchestration still holds its project (no direct chat there meanwhile).
                 ctx.runtime = slots.new_runtime()
+                ctx.runtime["engine"] = engine  # the phone's notice names the engines working in parallel (and their quota)
                 ctx.exec_lock = asyncio.Lock()
                 if slot is not None:
                     slot.children.append(ctx.runtime)
@@ -274,6 +277,11 @@ def register(app: FastAPI, ctx: ServerContext) -> dict[str, Any]:
 
                 stream = turn_changes.watched(engine_events(), cfg_mgr.data_dir, None if turn.isolated else run_workdir,
                                               conversation_id=turn.conversation_id or "", also=[str(orch["id"])])
+                if turn.role == "principal" and not turn.isolated:  # the owner's task, not the pieces the team makes of it
+                    stream = case_bank.observed(
+                        stream, kind="orchestrator", engine=engine, model=run_model, prompt=task_prompt,
+                        conversation_id=turn.conversation_id or "", workdir=run_workdir, project=workdir,
+                        runtime=ctx.runtime)
                 # A parallel delegation works in its own copy and reports its files when it is merged.
                 async for ev in stream:
                     if stop_key is not None and (reason := stops.requested(*stop_key)) is not None:
@@ -444,6 +452,7 @@ def register(app: FastAPI, ctx: ServerContext) -> dict[str, Any]:
         base = cfg_mgr.data_dir / "worktrees"
         oid = str(orch["id"])
         patches = orchestrations.patch_folder(oid)
+        unmoved: set[Path] = set()  # copies that could be neither read nor moved aside: they stay where they are
 
         async def create(name: str) -> worktrees.Worktree:
             # On its own branch at the folder's HEAD, so the executor can commit (C-35).
@@ -494,9 +503,15 @@ def register(app: FastAPI, ctx: ServerContext) -> dict[str, Any]:
             async def collect_changes() -> MergeOutcome:
                 try:
                     return await asyncio.to_thread(finish_sync, tree, delegation_id, apply, scope, busy, is_cancelled)
-                except (worktrees.WorktreeError, OSError) as exc:
+                except (worktrees.WorktreeError, OSError, subprocess.SubprocessError) as exc:
                     logger.warning("Could not collect the changes of a parallel task: %s", exc)
-                    return MergeOutcome(False, str(exc), [], "")
+                    # Its copy is about to be removed: what could not be read is moved aside, never deleted (ORQ-2).
+                    kept = await asyncio.to_thread(worktrees.set_aside, tree.root, tree.project_root,
+                                                   cfg_mgr.data_dir / "interrupted-tasks")
+                    if kept == tree.root:
+                        unmoved.add(kept)
+                    where = " " + i18n.t("Its whole working copy is kept in {}", kept) if kept else ""
+                    return MergeOutcome(False, f"{str(exc)[:500]}{where}", [], "")
 
             merging = asyncio.create_task(collect_changes())
             try:
@@ -508,7 +523,8 @@ def register(app: FastAPI, ctx: ServerContext) -> dict[str, Any]:
 
         async def remove(tree: worktrees.Worktree) -> None:
             try:
-                await asyncio.to_thread(worktrees.remove, tree)
+                if tree.root not in unmoved:
+                    await asyncio.to_thread(worktrees.remove, tree)
             finally:
                 stops.forget(oid, tree.root.name.removeprefix(f"{oid}-"))
 

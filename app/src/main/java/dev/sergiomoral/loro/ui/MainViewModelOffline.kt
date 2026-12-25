@@ -23,6 +23,8 @@ private data class OfflineKey(
     val lastId: String?,
     val lastLength: Int,
     val lastOutcome: ChatTurnOutcome?,
+    /** Files and cards that arrive after the text, when the turn ends. */
+    val lastCards: Int,
 )
 
 private const val OFFLINE_SAVE_DELAY_MS = 1500L
@@ -39,6 +41,7 @@ internal fun MainViewModel.watchOfflineCopy() {
                 st.settings.client.offlineCopy && st.activeEngine != ORCHESTRATOR && !st.loadingHistory && !st.offlineCopyShown,
                 st.messages.size, last?.id.takeIf { finished }, if (finished) last?.text.orEmpty().length else 0,
                 last?.turnOutcome.takeIf { finished },
+                if (finished) listOf(last?.downloadableFiles, last?.proof, last?.contract).hashCode() else 0,
             )
         }.distinctUntilChanged().debounce { key ->
             if (key.lastOutcome == ChatTurnOutcome.ERROR || key.lastOutcome == ChatTurnOutcome.QUOTA) 0L else OFFLINE_SAVE_DELAY_MS

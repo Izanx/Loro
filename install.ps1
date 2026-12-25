@@ -118,6 +118,8 @@ function Install-Loro {
     }
     if ($showHelp) { Show-Usage; return }
 
+    # A relative folder would leave a command that only works from this one.
+    $loroHome = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($loroHome)
     $venv = Join-Path $loroHome 'venv'
     $scripts = Join-Path $venv 'Scripts'
     $venvPython = Join-Path $scripts 'python.exe'
@@ -157,7 +159,19 @@ function Install-Loro {
         }
         if (Test-Path $binDir) { Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $binDir }
         if ((Test-Path $loroHome) -and -not (Get-ChildItem $loroHome -Force)) { Remove-Item $loroHome }
-        if ($purge -and $dataDir -and (Test-Path $dataDir)) {
+        # Deleting a folder needs proof that it is Loro's: its settings or database, and never a project or the home folder.
+        $isLoroData = $false
+        if ($dataDir -and (Test-Path -LiteralPath $dataDir)) {
+            $config = Join-Path $dataDir 'config.json'
+            $isLoroData = (-not (Test-Path -LiteralPath (Join-Path $dataDir '.git'))) -and
+                ($dataDir.TrimEnd('\') -ne $HOME.TrimEnd('\')) -and
+                ((Test-Path -LiteralPath (Join-Path $dataDir 'knowledge.sqlite3')) -or (Test-Path -LiteralPath (Join-Path $dataDir '.loro.lock')) -or
+                 ((Test-Path -LiteralPath $config) -and (Select-String -LiteralPath $config -SimpleMatch '"api_token"' -Quiet)))
+        }
+        if ($purge -and $dataDir -and (Test-Path $dataDir) -and -not $isLoroData) {
+            Write-Host ('  ' + (T '{0} does not look like Loro''s own data folder. Nothing was deleted: remove it yourself if it is.' '{0} no parece la carpeta de datos de Loro. No se ha borrado nada: b\u00f3rrala t\u00fa si lo es.' @($dataDir)))
+        }
+        elseif ($purge -and $dataDir -and (Test-Path $dataDir)) {
             $answer = 'y'
             if (-not $assumeYes) { $answer = Read-Host (T 'Delete ALL your Loro data in {0}? Type yes' '\u00bfBorrar TODOS tus datos de Loro en {0}? Escribe s\u00ed' @($dataDir)) }
             if ($answer -match '^(y|yes|s|si|s\u00ed)$') { Remove-Item -Recurse -Force $dataDir; Write-Ok (T 'Data deleted' 'Datos borrados') }
@@ -300,7 +314,7 @@ function Install-Loro {
     }
     Write-Ok ((T 'Isolated environment' 'Entorno aislado') + "  $venv")
 
-    Invoke-Step (T 'Installing Loro (a minute the first time)' 'Instalando Loro (un minuto la primera vez)') $venvPython @('-m', 'pip', 'install', '--upgrade', '--disable-pip-version-check', $source)
+    Invoke-Step (T 'Installing Loro (a minute the first time)' 'Instalando Loro (un minuto la primera vez)') $venvPython @('-m', 'pip', 'install', '--upgrade', '--prefer-binary', '--disable-pip-version-check', $source)
     Remove-Item -Force -ErrorAction SilentlyContinue $log, $logErr
 
     # `loro` in every new terminal: a small bin folder with loro.cmd goes on the user's PATH (not the whole Scripts folder,

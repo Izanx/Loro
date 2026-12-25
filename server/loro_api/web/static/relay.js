@@ -116,7 +116,7 @@ window.LoroRelay = (() => {
       await LoroDialog.alert({ title: LoroI18n.t('No other engine available'), message: LoroI18n.t('Install or sign in to another engine in Settings.') });
       return;
     }
-    const view = shell(LoroI18n.t('Continue with another agent'), `Desde ${sourceName(source.engine)}`);
+    const view = shell(LoroI18n.t('Continue with another agent'), LoroI18n.t('From {}').replace('{}', sourceName(source.engine)));
     view.body.innerHTML = '<p class="font-body text-[14px] text-on-surface-variant">Preparing the conversation summary…</p>';
     let preview;
     try {
@@ -125,15 +125,15 @@ window.LoroRelay = (() => {
       view.body.innerHTML = `<p class="${UI().note('error')}">${LoroI18n.t('Could not prepare the handoff:')} ${esc(err.message)}</p>`;
       return;
     }
-    renderForm(source, targets, preview, reason);
+    renderForm(source, targets, preview, reason, forceCopy);
   }
 
-  function renderForm(source, targets, preview, reason) {
+  function renderForm(source, targets, preview, reason, forceCopy = false) {
     let target = targets[0].id;
     const ui = UI();
     const warnings = [...(preview.warnings || [])];
-    if (preview.redacted_count) warnings.push(`Se han ocultado ${preview.redacted_count} posibles secretos.`);
-    const view = shell(LoroI18n.t('Continue with another agent'), `Desde ${sourceName(source.engine)}`);
+    if (preview.redacted_count) warnings.push(LoroI18n.t('{} possible secrets were hidden.').replace('{}', preview.redacted_count));
+    const view = shell(LoroI18n.t('Continue with another agent'), LoroI18n.t('From {}').replace('{}', sourceName(source.engine)));
     view.body.innerHTML = `
       ${reason ? `<p class="${ui.note('warning')}">${esc(reason)}</p>` : ''}
       <div class="flex flex-col gap-2"><span class="${ui.label}">${LoroI18n.t('Continue with')}</span>
@@ -166,7 +166,9 @@ window.LoroRelay = (() => {
         try { models[wanted] = (await json(`/orchestrator/models/${encodeURIComponent(wanted)}`)).models || []; } catch (_) { models[wanted] = []; }
       }
       if (!dialog || wanted !== target) return;
-      dialog.querySelector('[data-model]').innerHTML = LoroI18n.t('<option value="">Engine default</option>')
+      dialog.querySelector('[data-model]').innerHTML =
+        // An engine that lists its own default says which model it is: «Engine default» next to it says less.
+        (models[wanted].some((m) => m.id === 'default') ? '' : LoroI18n.t('<option value="">Engine default</option>'))
         + models[wanted].map((m) => `<option value="${esc(m.id)}">${esc(m.name || m.id)}</option>`).join('');
     };
     loadModels();
@@ -251,7 +253,7 @@ window.LoroRelay = (() => {
             savePending(pending);
           }
           if (ev.type === 'delta') { text += ev.text || ''; const box = dialog?.querySelector('[data-text]'); if (box) box.textContent = text.slice(-4000); setStatus(LoroI18n.t('Working…')); }
-          else if (ev.type === 'status') setStatus(ev.tool_name ? `Usando ${ev.tool_name}…` : LoroI18n.t('Thinking…'));
+          else if (ev.type === 'status') setStatus(ev.tool_name ? LoroI18n.t('Using {}…').replace('{}', ev.tool_name) : LoroI18n.t('Thinking…'));
           else if (ev.type === 'done') { finished = true; await complete(pending, ev.conversation_id); return; }
           else if (ev.type === 'error') {
             finished = true;
@@ -288,8 +290,7 @@ window.LoroRelay = (() => {
     savePending(null);
     setStatus(LoroI18n.t(`Done. Opening the conversation in ${engineName(pending.target_engine)}…`), 'check_circle', false);
     try {
-      if (activeEngine !== pending.target_engine) await selectEngine(pending.target_engine);
-      await openConversation(conversationId);
+      await openSearchResult(conversationId, pending.target_engine);
       loadConversations();
       dialog?.close();
     } catch (err) {
@@ -419,8 +420,8 @@ window.LoroRelay = (() => {
     const bar = document.createElement('div');
     bar.id = 'task-links';
     bar.className = 'w-full max-w-3xl mx-auto flex flex-wrap items-center gap-2 px-1 pb-3';
-    const count = rows.length === 1 ? LoroI18n.t('1 conversation') : `${rows.length} conversaciones`;
-    bar.innerHTML = `<span class="inline-flex items-center gap-1 font-label text-[12px] text-on-surface-variant" title="${esc(data.task?.goal || '')}"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">task_alt</span>${esc(data.task?.title || LoroI18n.t('Task'))} · ${count} · ahora ${esc(sourceName(engine))}</span>${parts.join('')}
+    const count = rows.length === 1 ? LoroI18n.t('1 conversation') : LoroI18n.t('{} conversations').replace('{}', rows.length);
+    bar.innerHTML = `<span class="inline-flex items-center gap-1 font-label text-[12px] text-on-surface-variant" title="${esc(data.task?.goal || '')}"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">task_alt</span>${esc(data.task?.title || LoroI18n.t('Task'))} · ${count} · ${LoroI18n.t('now')} ${esc(sourceName(engine))}</span>${parts.join('')}
       <button type="button" data-export title="Export the whole task to Markdown" class="btn btn-sm gap-1.5">
       <span class="material-symbols-outlined text-[16px] text-primary" aria-hidden="true">download</span>${LoroI18n.t('Export task')}</button>`;
     const messages = document.getElementById('messages');
@@ -429,8 +430,7 @@ window.LoroRelay = (() => {
       if (event.target.closest('[data-export]')) { exportTask(data.task); return; }
       const button = event.target.closest('[data-cid]');
       if (!button) return;
-      if (activeEngine !== button.dataset.engine) await selectEngine(button.dataset.engine);
-      await openConversation(button.dataset.cid);
+      await openSearchResult(button.dataset.cid, button.dataset.engine);
     };
   }
 
@@ -477,7 +477,8 @@ window.LoroRelay = (() => {
     bar.innerHTML = `<p class="flex items-start gap-2"><span class="material-symbols-outlined text-[18px] text-warning" aria-hidden="true">restart_alt</span>
       <span>${run.conversation_id ? LoroI18n.t('This turn') : esc(LoroI18n.t(`A turn starting a new conversation in ${run.workdir || ''}`))} ${LoroI18n.t('was interrupted when the server restarted')} (${esc(when)}).
       ${run.had_effects ? LoroI18n.t(' It ran commands or edited files: check the state before going on.') : ''}</span></p>
-      <p class="mt-1 line-clamp-2 pl-7 text-[12.5px] text-on-surface-variant">Pediste: «${esc(run.prompt)}»</p>
+      <p class="mt-1 line-clamp-2 pl-7 text-[12.5px] text-on-surface-variant">${LoroI18n.t('You asked')}: «${esc(run.prompt)}»</p>
+      ${LoroTaskState.savedLine(run) ? `<p class="mt-1 pl-7 text-[12.5px] text-on-surface-variant">${esc(LoroTaskState.savedLine(run))}</p>` : ''}
       <div class="mt-2 flex flex-wrap gap-2 pl-7">
         <button type="button" data-continue class="btn btn-primary btn-sm">${LoroI18n.t('Continue')}</button>
         <button type="button" data-relay class="btn btn-outline btn-sm">${LoroI18n.t('With another agent')}</button>

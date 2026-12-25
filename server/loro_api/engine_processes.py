@@ -8,9 +8,14 @@ import os
 import platform
 import shutil
 import signal
+import struct
 import subprocess
+import sys
+import uuid
 from pathlib import Path
 from typing import Any
+
+from .stream_lines import read_line
 
 
 def subprocess_kwargs() -> dict[str, Any]:
@@ -71,7 +76,7 @@ async def read_run_lines(stream: Any, silence_seconds: float) -> Any:
     """Lines of an agent's output until it ends. A turn has no total time limit: it is only cut when the agent
     goes `silence_seconds` without writing anything, which means it is stuck."""
     while True:
-        line = await asyncio.wait_for(stream.readline(), silence_seconds)
+        line = await asyncio.wait_for(read_line(stream), silence_seconds)
         if not line:
             return
         yield line
@@ -163,6 +168,137 @@ async def terminate_process_tree(proc: asyncio.subprocess.Process, grace_seconds
                 proc.kill()
     if proc.returncode is None:
         await proc.wait()
+
+
+def _process_table() -> list[tuple[int, int, int]]:
+    """(pid, parent, group) of every process, from `ps` (the same call on macOS and Linux)."""
+    try:
+        listing = subprocess.run(["ps", "-axo", "pid=,ppid=,pgid="], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10,
+                                 check=False).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    table = []
+    for row in listing.splitlines():
+        fields = row.split()
+        if len(fields) == 3 and all(field.isdigit() for field in fields):
+            table.append((int(fields[0]), int(fields[1]), int(fields[2])))
+    return table
+
+
+def _descendants(root: int) -> list[tuple[int, int]]:
+    """(pid, group) of everything the process started, however deep, while it is alive."""
+    table = _process_table()
+    children: dict[int, list[tuple[int, int]]] = {}
+    for pid, parent, group in table:
+        children.setdefault(parent, []).append((pid, group))
+    found: list[tuple[int, int]] = []
+    pending = [root]
+    while pending:
+        for pid, group in children.get(pending.pop(), []):
+            found.append((pid, group))
+            pending.append(pid)
+    return found
+
+
+RUN_MARK_VARIABLE = "LORO_RUN_MARK"
+
+
+def marked_environment(env: dict[str, str]) -> tuple[dict[str, str], str]:
+    """`env` plus a token that only this run has. Whatever the agent starts inherits it, even a command that left the
+    session and the group of its CLI and lost its parent (`setsid`, `nohup … &`), so it can be found again to be stopped.
+    POSIX only: Windows has nothing to look the token up with (and `taskkill /T` already walks the tree)."""
+    if os.name != "posix":
+        return env, ""
+    mark = uuid.uuid4().hex
+    return {**env, RUN_MARK_VARIABLE: mark}, mark
+
+
+def _has_mark(pid: int, mark: str) -> bool:
+    """Whether the environment of the process carries the token. Linux reads `/proc`; macOS asks the kernel
+    (KERN_PROCARGS2). The kernel does not tell the environment of the programs Apple protects (`/bin/sleep`, `sh`…):
+    a command the agent starts through one of those is not found by this, but what it starts is."""
+    needle = f"{RUN_MARK_VARIABLE}={mark}".encode()
+    try:
+        if sys.platform.startswith("linux"):
+            with open(f"/proc/{pid}/environ", "rb") as environ:
+                return needle in environ.read()
+        if sys.platform == "darwin":
+            import ctypes
+            import ctypes.util
+            libc = ctypes.CDLL(ctypes.util.find_library("c"), use_errno=True)
+            names = (ctypes.c_int * 3)(1, 49, pid)  # CTL_KERN, KERN_PROCARGS2
+            size = ctypes.c_size_t(0)
+            if libc.sysctl(names, 3, None, ctypes.byref(size), None, 0) != 0 or size.value <= struct.calcsize("i"):
+                return False
+            buffer = ctypes.create_string_buffer(size.value)
+            if libc.sysctl(names, 3, buffer, ctypes.byref(size), None, 0) != 0:
+                return False
+            return needle in buffer.raw[: size.value]
+    except (OSError, ValueError, AttributeError):
+        pass
+    return False
+
+
+def _leftovers(session_id: int, known: list[tuple[int, int]], mark: str = "") -> list[int]:
+    """What the agent left behind, other than this server: what carries the token of the run, whatever still belongs to
+    the session of its CLI (a command moved to a group of its own, or that lost its parent, keeps it unless it calls
+    `setsid`), and the descendants seen before the CLI was stopped with whatever is still in their groups (Claude Code
+    runs each command under a shell of a session of its own, so only looking at its parent tells)."""
+    mine, my_group = os.getpid(), os.getpgrp()
+    groups = {group for _, group in known if group > 1 and group != my_group}
+    wanted = {pid for pid, _ in known}
+    found = []
+    for pid, _, group in _process_table():
+        if pid == mine or pid <= 1:
+            continue
+        try:
+            if pid in wanted or group in groups or os.getsid(pid) == session_id or (mark and _has_mark(pid, mark)):
+                found.append(pid)
+        except OSError:
+            continue  # it ended meanwhile, or is not ours to look at
+    return found
+
+
+async def snapshot_descendants(pid: int) -> list[tuple[int, int]]:
+    """What the process has started so far, to be stopped with `kill_session_leftovers` after it is. Taken before the
+    process is stopped: afterwards its children have lost their parent and nothing links them to it any more."""
+    if os.name != "posix":
+        return []
+    return await asyncio.to_thread(_descendants, pid)
+
+
+def _signal_all(pids: list[int], sig: int) -> list[int]:
+    """Send `sig` to each; the pids that were still there."""
+    alive = []
+    for pid in pids:
+        try:
+            os.kill(pid, sig)
+            alive.append(pid)
+        except OSError:
+            pass
+    return alive
+
+
+async def kill_session_leftovers(session_id: int, known: list[tuple[int, int]] | None = None, mark: str = "",
+                                 grace_seconds: float = 1.5) -> int:
+    """Stop what the agent left running after its CLI (SIGTERM, a short grace, then SIGKILL). Only for a turn the user
+    stopped or that was cut: after a normal end an agent may leave a dev server on purpose.
+    `session_id` is the CLI's own pid (it runs as the leader of a session); `known` the `snapshot_descendants` of it;
+    `mark` the token of `marked_environment`.
+    Windows has no sessions to look through (and `taskkill /T` already walks the tree), so nothing is done there.
+    Returns how many processes were found."""
+    if os.name != "posix" or session_id <= 1 or session_id == os.getsid(0):
+        return 0  # never the server's own session
+    found = await asyncio.to_thread(_leftovers, session_id, known or [], mark)
+    if not found:
+        return 0
+    alive = _signal_all(found, signal.SIGTERM)
+    deadline = asyncio.get_running_loop().time() + grace_seconds
+    while alive and asyncio.get_running_loop().time() < deadline:
+        await asyncio.sleep(0.1)
+        alive = _signal_all(alive, 0)
+    _signal_all(alive, signal.SIGKILL)
+    return len(found)
 
 
 def agy_env() -> dict[str, str]:

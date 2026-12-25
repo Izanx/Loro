@@ -317,6 +317,8 @@ def _localized(value: Any) -> Any:
 
 async def describe_engines(cfg: ServerConfig) -> list[dict[str, Any]]:
     engine_ids = engine_manifests.ids()
+    for engine_id in engine_ids:
+        cfg.engine(engine_id)  # an ACP agent added while running has no settings yet
     statuses = await asyncio.gather(*(engine_status(engine_id, cfg) for engine_id in engine_ids))
     return [
         {

@@ -34,6 +34,7 @@
       $('cfg-terminal').checked = !!c.allow_remote_terminal;
       $('cfg-cloud-voice').checked = !!c.allow_cloud_voice;
       $('cfg-behind-proxy').checked = !!c.behind_proxy;
+      $('proxy-hint').classList.toggle('hidden', !state.proxy_hint || !!c.behind_proxy);
       $('cfg-keep-awake').checked = !!c.keep_awake;
       $('cfg-keep-awake').disabled = state.keep_awake_available === false;
       $('keep-awake-note').classList.toggle('hidden', state.keep_awake_available !== false);
@@ -64,6 +65,9 @@
       LoroEngines.render($('engines'), 'setup');
       LoroEngines.bind($('engines'), 'setup', renderSummary);
       renderSummary();
+      loadAutomation();
+      loadAcp();
+      loadLimits();
     }
 
     // ---------- events ----------
@@ -110,6 +114,7 @@
       saveConfig({ allow_remote_terminal: event.target.checked }, event.target.checked ? LoroI18n.t('Remote terminal on.') : LoroI18n.t('Remote terminal off.'));
     });
     $('cfg-behind-proxy').addEventListener('change', async (event) => {
+      if (event.target.checked) $('proxy-hint').classList.add('hidden');
       saveConfig({ behind_proxy: event.target.checked }, event.target.checked ? LoroI18n.t('Behind a proxy on.') : LoroI18n.t('Behind a proxy off.'));
     });
     $('cfg-keep-awake').addEventListener('change', (event) => {

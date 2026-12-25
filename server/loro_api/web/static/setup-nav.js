@@ -42,12 +42,14 @@
     // ---------- navigation ----------
     function showSection() {
       const wanted = SECTION_ALIASES[location.hash.slice(1)] || location.hash.slice(1);
-      const current = SECTIONS.some(([id]) => id === wanted) ? wanted : 'resumen';
+      // A server that does not know the Automation settings (an older one) has no such section.
+      const shown = SECTIONS.filter(([id]) => id !== 'automatizacion' || automation !== null);
+      const current = shown.some(([id]) => id === wanted) ? wanted : 'resumen';
       document.querySelectorAll('[data-section]').forEach((el) => el.classList.toggle('hidden', el.dataset.section !== current));
       if (current === 'seguridad' && state?.os === 'Darwin' && !$('mac-permissions-cards').innerHTML.trim()) {
         loadMacPermissions();
       }
-      $('nav').innerHTML = `<ul class="menu menu-horizontal md:menu-vertical flex-nowrap md:flex-wrap gap-1 p-0 w-full">${SECTIONS.map(([id, icon, label]) => {
+      $('nav').innerHTML = `<ul class="menu menu-horizontal md:menu-vertical flex-nowrap md:flex-wrap gap-1 p-0 w-full">${shown.map(([id, icon, label]) => {
         const active = id === current;
         return `<li class="shrink-0"><a href="#${id}" ${active ? 'aria-current="page"' : ''} class="${active ? 'active' : ''} flex items-center gap-2.5 px-3.5 py-2 text-[13.5px]">
           <span class="material-symbols-outlined text-[19px]" aria-hidden="true">${icon}</span>${label}</a></li>`;

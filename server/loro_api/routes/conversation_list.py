@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 from typing import Any, cast
 
 from fastapi import FastAPI, HTTPException, Query
 
-from .. import project_changes
+from .. import model_names, project_changes
+from ..adapters.base import list_models_in
 from ..recency import is_old, parse_time
 from .context import ServerContext
 
@@ -51,17 +53,30 @@ def register(app: FastAPI, ctx: ServerContext) -> dict[str, Any]:
     state_lock = ctx.state_lock
 
     @app.get("/models")
-    async def models(engine: str | None = Query(default=None)) -> dict[str, Any]:
+    async def models(engine: str | None = Query(default=None), workdir: str = Query(default="")) -> dict[str, Any]:
         async with state_lock:
             state = load_state()
         adapter = adapter_for(state, engine)
+        place = str(state.get("workdir") or "")
+        if isinstance(workdir, str) and workdir:  # an engine lists its models in that folder, loading what the folder brings: only an opened project
+            try:
+                place = str(await ctx.ensure_agent_folder(Path(workdir)))
+            except HTTPException:
+                pass  # not one: the models of the folder already open
         try:
-            parsed = await adapter.list_models(cfg_mgr.config)
+            parsed = await list_models_in(adapter, cfg_mgr.config, place)
         except RuntimeError as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc  # the engine failed, not the server (REV-039)
         # The model of another engine than the server's current one is the one it remembers for it.
         active = state["model"] if adapter.engine_id == state.get("engine") else (state.get("engine_models") or {}).get(adapter.engine_id, "")
+        # Saved with an alias («opus»): the exact model it stands for today, which is the one in the list.
+        active = next((str(m["id"]) for m in parsed if m.get("alias") and m["alias"] == active), active)
         return {"active_model": active, "models": parsed, "engine": adapter.engine_id}
+
+    @app.get("/models/names")
+    async def names_of_models() -> dict[str, dict[str, str]]:
+        """The name each engine gave its models, by id, for what shows a model without its engine's list at hand."""
+        return model_names.known()
 
     async def _add_changes(rows: list[dict[str, Any]]) -> None:
         """CAP-3: the project's changes on the rows that work now and on the newest row of each project."""
@@ -78,8 +93,8 @@ def register(app: FastAPI, ctx: ServerContext) -> dict[str, Any]:
         for folder, row in newest.items():
             if row not in wanted.setdefault(folder, []):
                 wanted[folder].append(row)
-        for folder in list(wanted)[:MAX_PROJECTS_SUMMARIZED]:
-            summary = await asyncio.to_thread(project_changes.of, folder)
+        known = await asyncio.to_thread(project_changes.of_many, list(wanted)[:MAX_PROJECTS_SUMMARIZED])
+        for folder, summary in known.items():
             if summary and (summary["files"] or summary["branch"]):
                 for row in wanted[folder]:
                     row["changes"] = summary
@@ -106,10 +121,11 @@ def register(app: FastAPI, ctx: ServerContext) -> dict[str, Any]:
         kept_notes = await asyncio.to_thread(ctx.conversation_notes.brief)
         working = {slot.conversation_id for slot in slots.all() if slot.conversation_id}
         enriched = []
+        projects = await asyncio.to_thread(copies.projects_of, {str(c["workdir"]) for c in convs if c.get("workdir")})
         for c in convs:
             cid = c["id"]
             if c.get("workdir"):  # one that works in a copy belongs to its project
-                c = {**c, "workdir": copies.project_of(str(c["workdir"]))}
+                c = {**c, "workdir": projects[str(c["workdir"])]}
             last_used = parse_time(c.get("modified") or c.get("updated_at"))
             enriched.append({
                 **c,

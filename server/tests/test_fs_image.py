@@ -8,6 +8,7 @@ from unittest import mock
 from urllib.parse import quote
 
 from asgi_client import request
+from posix_only import needs_symlinks
 
 from loro_api.config import ConfigManager
 from loro_api.server import UPLOAD_PREFIX, create_app, get_temp_dir
@@ -16,6 +17,7 @@ PNG = b"\x89PNG\r\n\x1a\n"
 
 
 class FsImageTests(unittest.TestCase):
+    @needs_symlinks()
     def test_only_images_of_opened_projects_and_uploads(self) -> None:
         folders = [tempfile.TemporaryDirectory() for _ in range(2)]
         for folder in folders:

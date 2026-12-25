@@ -273,6 +273,21 @@
       return res;
     }
 
+    /** An event that cannot be handled must not stop the socket, but it leaves a trace: once per kind. */
+    const reportedWsFailures = new Set();
+    function receiveWsEvent(raw) {
+      let event = null;
+      try {
+        event = JSON.parse(raw);
+        handleWsEvent(event);
+      } catch (err) {
+        const kind = event?.type || 'json';
+        if (reportedWsFailures.has(kind)) return;
+        reportedWsFailures.add(kind);
+        window.LoroReport?.('chat-ws', `${kind}: ${err.stack || err.message}`);
+      }
+    }
+
     function connectWs() {
       if (!sessionReady) return;
       if (window.LoroWs) {
@@ -296,7 +311,7 @@
               setConnectionStatus(LoroI18n.t('Reconnecting'), 'warning');
             },
             onMessage: (ev) => {
-              try { handleWsEvent(JSON.parse(ev.data)); } catch (_) {}
+              receiveWsEvent(ev.data);
             },
           });
           window.addEventListener('online', () => { if (wsClient) wsClient.forceReconnect(); });
@@ -324,7 +339,7 @@
         setTimeout(connectWs, 2500);
       };
       ws.onmessage = (ev) => {
-        try { handleWsEvent(JSON.parse(ev.data)); } catch (_) {}
+        receiveWsEvent(ev.data);
       };
     }
 

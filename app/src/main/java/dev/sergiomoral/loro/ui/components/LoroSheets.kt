@@ -8,7 +8,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.fillMaxHeight
 import dev.sergiomoral.loro.ui.i18n.tr
 import androidx.compose.material.icons.rounded.CleaningServices
-import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Diversity3
 import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Inbox
@@ -220,7 +220,7 @@ fun ChatActionsSheet(
         onOpenKnowledge?.let { action ->
             add(ActionTile(Icons.Rounded.Psychology, "Knowledge", pendingKnowledgeCount) { onDismiss(); action() })
         }
-        onOpenSchedules?.let { action -> add(ActionTile(Icons.Rounded.Schedule, "Scheduled tasks") { onDismiss(); action() }) }
+        onOpenSchedules?.let { action -> add(ActionTile(Icons.Rounded.Diversity3, "Bots") { onDismiss(); action() }) }
         onOpenContextDefaults?.let { action -> add(ActionTile(Icons.Rounded.Settings, "Sent by default") { onDismiss(); action() }) }
         if (pendingOrchestratorCount > 0) onOpenOrchestrator?.let { action ->
             add(ActionTile(OrchestratorIcon, "Orchestrator", pendingOrchestratorCount) { onDismiss(); action() })
@@ -264,10 +264,12 @@ fun ChatActionsSheet(
         }
         listOf("This chat" to chatTiles, "General" to generalTiles).filter { it.second.isNotEmpty() }.forEach { (heading, tiles) ->
             Text(heading, style = MaterialTheme.typography.labelLarge, color = GeminiTextMuted, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
-            tiles.chunked(ACTION_TILES_PER_ROW).forEach { row ->
+            // With very large text three to a row would break the words in two.
+            val perRow = if (largeText()) 2 else ACTION_TILES_PER_ROW
+            tiles.chunked(perRow).forEach { row ->
                 Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { tile -> ActionTileView(tile, Modifier.weight(1f).fillMaxHeight()) }
-                    repeat(ACTION_TILES_PER_ROW - row.size) { Spacer(Modifier.weight(1f)) }
+                    repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
@@ -275,6 +277,10 @@ fun ChatActionsSheet(
 }
 
 private const val ACTION_TILES_PER_ROW = 3
+
+/** Text so large that a layout made for normal sizes has to give it more room. */
+@Composable
+internal fun largeText(): Boolean = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.6f
 
 private class ActionTile(val icon: ImageVector, val title: String, val badge: Int = 0, val onClick: () -> Unit)
 
@@ -586,14 +592,14 @@ fun InboxSheet(
             val label = when (item.kind) {
                 "permission" -> "Decide"
                 "question", "team_question" -> "Reply"
-                "interrupted", "background", "scheduled", "undelivered" -> "Open"
+                "interrupted", "background", "scheduled", "review", "undelivered" -> "Open"
                 else -> "Review"
             }
             if (item.kind == "background" && item.team.any { !it.finished }) {
                 // One row per task working (executor, title, time) instead of the prompts.
                 SheetActionCard(Icons.Rounded.Inbox, item.title, "", extra = { BackgroundTaskRows(item, engineName) }, onClick = { onOpen(item) })
             } else SheetActionCard(
-                Icons.Rounded.Inbox,
+                if (item.kind == "review") Icons.Rounded.Search else Icons.Rounded.Inbox,  // a review of the last change
                 item.title,
                 item.detail.ifBlank { label },
             ) { onOpen(item) }

@@ -204,7 +204,7 @@ def _link_directory(source: Path, target: Path) -> None:
     except OSError:
         if sys.platform != "win32":
             raise
-        done = subprocess.run(["cmd", "/c", "mklink", "/J", str(target), str(source)], capture_output=True, text=True, timeout=30)
+        done = subprocess.run(["cmd", "/c", "mklink", "/J", str(target), str(source)], capture_output=True, text=True, encoding="oem", errors="replace", timeout=30)
         if done.returncode != 0:
             raise
 

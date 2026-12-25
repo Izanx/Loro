@@ -30,6 +30,11 @@ class SlowPlanWriter(PlanWriter):
             self.calls.append({"prompt": prompt, "mode": kwargs["mode"], "read_only": None, "wrapper": ""})
             yield {"type": "error", "message": "No se encontró la conversación"}
             return
+        if prompt == "trabaja y falla":  # an engine resuming a conversation: no `init`, but it worked
+            self.calls.append({"prompt": prompt, "mode": kwargs["mode"], "read_only": None, "wrapper": ""})
+            yield {"type": "status", "state": "tool", "tool_name": "edit_file", "detail": "migra.sql"}
+            yield {"type": "error", "message": "Límite de uso alcanzado"}
+            return
         async for event in super().stream_prompt(**kwargs):
             yield event
 
@@ -93,6 +98,15 @@ class SendNowWithOrchestrationTests(test_busy_project.BusyProjectTests):
         self.assertEqual(queue["paused"], STOPPED)  # waiting for the user, like after a failed turn
         error = next(e for e in self.stream(item) if e["type"] == "error")
         self.assertTrue(error["requeued"])  # and the conversation that follows it is told
+
+    async def test_a_message_the_engine_worked_on_never_goes_back(self) -> None:
+        """REV10-A7: it ran a second time (a migration, say) when the queue came back."""
+        await self.chat("antigua")
+        item = await self.queue_for("c-antigua", "trabaja y falla")
+        await wait_for_stream(self.received, item, "error")
+        self.assertEqual(await self.queue_items(), [])
+        error = next(e for e in self.stream(item) if e["type"] == "error")
+        self.assertNotIn("requeued", error)
 
 
 class DispatchNeverLosesTests(unittest.IsolatedAsyncioTestCase):

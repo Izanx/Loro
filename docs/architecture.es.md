@@ -2,7 +2,7 @@
 
 *English version: [architecture.md](architecture.md).*
 
-Arquitectura completa de Loro: servidor, motores, orquestador, conocimiento compartido, cliente web y app Android. Está escrito leyendo el código real (diciembre de 2026). Donde algo no se pudo confirmar, el capítulo lo dice en «Pendiente de verificar» o «Trampas».
+Arquitectura completa de Loro: servidor, motores, orquestador, conocimiento compartido, cliente web y app Android. Describe la versión 0.9 (diciembre de 2026). Las secciones «Trampas» recogen lo que es fácil hacer mal.
 
 ## Contenido
 
@@ -12,17 +12,16 @@ Arquitectura completa de Loro: servidor, motores, orquestador, conocimiento comp
 4. [Conocimiento compartido, servidor MCP, proyectos y automatización](#4-conocimiento-compartido-servidor-mcp-proyectos-y-automatización)
 5. [Cliente web](#5-cliente-web-páginas-scripts-estilos-estado-local-y-pruebas)
 6. [App Android](#6-app-android-compose-datos-red-voz-y-pruebas)
+7. [Autómatas, confianza y motores nuevos (0.9)](#7-autómatas-confianza-y-motores-nuevos-09)
 
-Cada capítulo tiene su propio índice. Las rutas HTTP se describen en los capítulos 1 a 4; los clientes (5 y 6) las citan tal como las llaman.
-
+Cada capítulo tiene su propio índice. Las rutas HTTP se describen en los capítulos 1 a 4 (las de la 0.9, en el 7); los clientes (5 y 6) las citan tal como las llaman.
 
 
 ---
 
 # 1. Servidor: núcleo, arranque, seguridad y persistencia
 
-> Capítulo técnico del servidor Loro (`server/loro_api`). Está escrito leyendo el código real; cuando algo no
-> se entiende del todo, se dice explícitamente en la sección «Trampas» o en «Pendiente de verificar».
+> Capítulo técnico del servidor Loro (`server/loro_api`). Las trampas conocidas van en la sección «Trampas».
 > Las rutas se citan tal como las registra FastAPI. Las rutas con dos decoradores (p. ej. `/config` y
 > `/api/setup/config`) son alias: responden lo mismo.
 
@@ -43,8 +42,7 @@ Cada capítulo tiene su propio índice. Las rutas HTTP se describen en los capí
 13. [Persistencia](#13-persistencia): inventario, escritura atómica, lectura defensiva, SQLite, copias cifradas, cachés
 14. [Mantenimiento y arranque](#14-mantenimiento-y-arranque): `cli.py`, bandeja, arranque automático, actualizaciones, registro, métricas, cuotas, idioma
 15. [Estructura del repositorio, pruebas y flujo de trabajo](#15-estructura-del-repositorio-pruebas-y-flujo-de-trabajo)
-16. [Comprobaciones realizadas en esta revisión](#16-comprobaciones-realizadas-en-esta-revisión)
-17. [Pendiente y riesgos del capítulo](#17-pendiente-y-riesgos-del-capítulo)
+16. [Riesgos que conviene vigilar](#16-riesgos-que-conviene-vigilar)
 
 ---
 
@@ -204,7 +202,7 @@ este capítulo están en `routes/auth.py` (§7), `routes/setup.py` (token, §7.6
 qué puerto y host usar, el token de acceso del dueño, los ajustes por motor y los de registro. También
 contiene utilidades de archivo (escritura atómica, bloqueo de la carpeta, limpieza de temporales).
 
-**Archivos.** `config.py` (649 líneas). Lo usan prácticamente todos los módulos a través de `cfg_mgr`.
+**Archivos.** `config.py` (877 líneas). Lo usan prácticamente todos los módulos a través de `cfg_mgr`.
 
 #### 3.1 Funciones y clases clave
 
@@ -214,7 +212,7 @@ contiene utilidades de archivo (escritura atómica, bloqueo de la carpeta, limpi
 | `acquire_data_dir_lock(data_dir)` | Bloqueo exclusivo no bloqueante (`fcntl.flock` en macOS/Linux, `msvcrt.locking` en Windows) sobre `.loro.lock` **y** `.voxnode.lock`. Escribe el PID en el archivo. Lanza `RuntimeError("Ya hay otro servidor Loro usando …")` |
 | `env_value(name)` | Lee `LORO_X`; si falta, `VOXNODE_X` (compatibilidad) |
 | `current_tool_name(name)` | Traduce nombres antiguos `voxnode_x` a `loro_x` |
-| `get_default_data_dir()` | Carpeta de datos: `LORO_DATA_DIR`, o el directorio actual si tiene `.env` y `state.json`, o la ruta estándar del sistema |
+| `get_default_data_dir()` | Carpeta de datos: `LORO_DATA_DIR`, o el directorio actual si es la carpeta de un servidor antiguo (`.env`, `state.json` y `knowledge.sqlite3`, sin `.git`), o la ruta estándar del sistema |
 | `migrate_default_data_dir()` / `migrate_legacy_data_dir(...)` | Mueve la carpeta de datos del nombre antiguo (`VoxNode`) al nuevo (`Loro`) y deja un enlace simbólico con el nombre antiguo. Devuelve `none`, `linked`, `moved`, `both` o `busy` |
 | `detect_agy_bin()` | Busca el binario `agy` en rutas típicas de Windows, macOS y Linux |
 | `default_projects_dirs()` | Carpetas de proyectos por defecto (`~/proyectos`, `~/Projects`, `~/Developer`…) que existan, o la carpeta personal |
@@ -309,7 +307,7 @@ Un valor no numérico en `config.json` hace fallar la carga.
 si una petición HTTP o WebSocket puede pasar. Además aplica cabeceras de seguridad, límites de tamaño de
 subida, límite de intentos fallidos y reconexión forzada de sockets y flujos cuando se revoca un dispositivo.
 
-**Archivos.** `middleware.py` (614 líneas). Dependencias: `audit`, `i18n`, `config`, `devices`, `secret_compare`.
+**Archivos.** `middleware.py` (686 líneas). Dependencias: `audit`, `i18n`, `config`, `devices`, `secret_compare`.
 
 #### 4.1 Piezas
 
@@ -871,7 +869,7 @@ específica de este caso.
 **Para qué sirve.** Es la capa de servicio que usan las rutas de chat, la cola, los relevos y el orquestador.
 No ejecuta el agente: lo lanza a través de `TurnPipeline` y lo envuelve en un `LiveRun`.
 
-**Archivo.** `run_service.py` (551 líneas). Constructor `RunService(...)` con las dependencias.
+**Archivo.** `run_service.py` (669 líneas). Constructor `RunService(...)` con las dependencias.
 
 ##### Reservar (`reserve_slot`)
 
@@ -1022,7 +1020,7 @@ cual sea la conversación en pantalla. La cola vive en el servidor, así que el 
 Tras un Stop o un error, lo que espera a ese proyecto espera al usuario; tras un corte de cuota, se reanuda solo
 cuando vuelve la cuota (MOT-04).
 
-**Archivos.** `prompt_queue.py` (501 líneas). Piezas: `QueueStore` (SQLite), `PromptQueue` (decisiones),
+**Archivos.** `prompt_queue.py` (558 líneas). Piezas: `QueueStore` (SQLite), `PromptQueue` (decisiones),
 `queue_router` (rutas `/queue`). El cableado con el servidor está en `server.py` (ver §2.4 y §2.3).
 
 #### 11.1 Almacenamiento: `queue.sqlite3`
@@ -1181,7 +1179,7 @@ si el turno falla **antes** de que el motor acepte el mensaje (sin evento `init`
 #### 12.5 Trampas
 
 - Un `attach` con un `after_seq` mayor que el último `seq` no devuelve nada hasta que llegue un evento nuevo.
-- Loro no fija límite de tamaño para los mensajes WebSocket; no se ha comprobado si Starlette lo hace por defecto.
+- Loro no fija límite de tamaño para los mensajes WebSocket; rige el de uvicorn, 16 MiB por mensaje.
   Los límites de §4.5 protegen solo las subidas HTTP.
 - Si un cliente nunca responde a `permission_request` y no está conectado, el turno se cancela a los 180 s.
 - Un flujo SSE que se corta no detiene el turno. Quien quiera parar debe llamar a `cancel` (WebSocket) o a la ruta
@@ -1313,8 +1311,6 @@ tiempo sigue en el nombre. Hay que renombrar el archivo antes de usarlo como bas
 
 **Trampa — solo copia la carpeta de primer nivel.** `glob("*.sqlite3")` no mira `db_backups/` ni subcarpetas.
 
-**Pendiente de verificar:** no se ha restaurado una copia real durante esta revisión; el flujo descrito es el del
-código y sus pruebas.
 
 #### 13.6 Cachés en memoria
 
@@ -1621,8 +1617,7 @@ teclado en una pseudoterminal) y los tests de `test_installer.py`. **Sin ejecuta
 | `server/` | Servidor Python (ver §15.2) |
 | `scripts/` | Utilidades de comprobación y capturas (ver §15.3) |
 | `tools/` | Herramientas de compilación de la web: `tailwind-build` y `editor-bundle` (ver §15.3) |
-| `docs/` | Documentación, sprints, capturas y análisis |
-| `interno/sprints/` | Un directorio por sprint (ver §15.5). Solo en el ordenador del dueño: no se sube a GitHub (está en `.gitignore`) |
+| `docs/` | Documentación y capturas |
 | `.agents/skills/` | `loro-para-agentes`: la guía de lo que un agente puede hacer dentro de Loro (se publica y va incluida en el servidor) |
 | `branding/` | Logotipos e iconos de marca |
 
@@ -1677,9 +1672,7 @@ Subpaquetes de `loro_api/`:
 cd server && ~/.cache/loro-server-venv/bin/python -m unittest discover -s tests -q
 ```
 
-El entorno virtual es `~/.cache/loro-server-venv` (en esta máquina es un enlace al entorno creado con el nombre anterior, `voxnode-server-venv`).
-
-**Resultado comprobado en esta revisión** (ver §16): `Ran 1838 tests`, `OK (skipped=4)`, tiempo de 155 s.
+El entorno virtual es `~/.cache/loro-server-venv`.
 
 Ayudas de prueba:
 
@@ -1692,57 +1685,10 @@ Ayudas de prueba:
 - Los avisos `DeprecationWarning` de Pillow en `test_tray_icon.py` no son fallos: aparecen en la salida y no cambian el
   resultado.
 - `create_app()` abre bases y purga archivos; las pruebas deben usar carpetas de datos temporales.
-- En esta revisión, la primera ejecución de la suite en segundo plano terminó sin escribir resultado (causa no
-  investigada); la ejecución en primer plano, con límite de tiempo, sí dio el resultado de §16.
-
-#### 15.5 Flujo de ramas y sprints
-
-Fuentes: `AGENTS.md` y `CONTRIBUTING.md`. La forma de trabajar del dueño (sprints, ramas, diario) vive en archivos locales que no se publican.
-
-- Cada sprint trabaja en su rama `sprint/NN-nombre`. Nunca se confirma en `main`.
-- Antes de empezar un sprint: `git merge --ff-only main` en su rama.
-- **Un commit por tarea.** Antes de cada commit, comprobar la rama (`git branch --show-current`).
-- Al cerrar un sprint, se revisa `docs/loro-readme.html` y se unen los cambios a `main` con el visto bueno del
-  dueño.
-- Los sprints se ejecutan en orden (`interno/sprints/README.md`). Los nueve están listados allí, del 01 (base segura) al
-  09 (publicación).
-- Los documentos de sprint viven en `interno/sprints/NN-nombre/`. Los de `final`, `base`, `optimizacion` y
-  `post-optimizacion` son anteriores y están cerrados.
-
-#### 15.6 Trampas del flujo
-
-- Las rutas de la documentación de sprint llevan nombres de rama anteriores (`sprint/07-publicacion`,
-  `sprint/08-post-lanzamiento`) que se renombraron; el README lo indica.
-- Un agente que trabaje en un `HEAD` suelto (copia de trabajo de un encargo) no puede confirmar si la rama del sprint
-  está abierta en otra carpeta; deja los cambios sin confirmar .
 
 ---
 
-### 16. Comprobaciones realizadas en esta revisión
-
-| Comprobación | Resultado |
-|---|---|
-| Suite del servidor: `cd server && ~/.cache/loro-server-venv/bin/python -m unittest discover -s tests -q` | `Ran 1838 tests in 155.013s`, `OK (skipped=4)`, código de salida 0 |
-| Lectura del código | Módulos del núcleo, sesiones, cola, sockets, persistencia y mantenimiento leídos en lo que define su comportamiento. De algunos (`tray.py`, `updates.py`, `logging_setup.py`, `autostart.py`, `usage_service.py`, `metrics.py`) se leyeron las funciones principales, no cada línea |
-| Verificación de endpoints | Lista extraída de los decoradores `@app.*` de `routes/` y de `server.py` |
-
-**No verificado en esta revisión:** restauración real de una copia cifrada; despliegue del ejecutable empaquetado;
-comportamiento de la bandeja en macOS (solo se leyó el código); compilación de la web. Ninguno de ellos se ha
-ejecutado.
-
----
-
-### 17. Pendiente y riesgos del capítulo
-
-**Pendiente de verificar o de documentar en otro capítulo:**
-
-- `scheduler.py` (programaciones), `orchestrator/` (salvo lo que el núcleo necesita), `adapters/` y `turn_pipeline.py`
-  tienen sus propios capítulos.
-- El comportamiento exacto de `knowledge_store.py` y de `prompt_store.py` (migraciones) no se ha leído en detalle; solo
-  se ha anotado su versión de esquema y su archivo.
-- No se ha comprobado si los mensajes WebSocket tienen un límite de tamaño propio en Starlette (no lo fija Loro).
-
-**Riesgos que conviene vigilar:**
+### 16. Riesgos que conviene vigilar
 
 1. `project_secrets.json` y `external_mcp_secrets.json` en claro (§13.1).
 2. `backup.key` sin copia en otro sitio: sin ella, las copias programadas no se pueden leer (§13.5).
@@ -1755,14 +1701,11 @@ ejecutado.
    usan `read_store` (§13.3).
 
 
-
 ---
 
 # 2. Motores y turnos
 
-> Capítulo del documento técnico de Loro. Describe el código de `server/loro_api` tal como está en la rama
-> `la rama del sprint`. Donde algo no se ha podido confirmar leyendo el código, se dice
-> expresamente («no verificado»).
+> Capítulo del documento técnico de Loro. Describe el código de `server/loro_api` de la versión 0.9.
 
 ### Índice
 
@@ -1789,7 +1732,6 @@ ejecutado.
 18. [Rutas HTTP de chat, conversaciones, contexto, motores, versiones y herramientas](#18-rutas-http)
 19. [Cómo se guarda y se reanuda una conversación](#19-cómo-se-guarda-y-se-reanuda-una-conversación)
 20. [Trampas conocidas](#20-trampas-conocidas)
-21. [Lo que no se ha podido confirmar](#21-lo-que-no-se-ha-podido-confirmar)
 
 ---
 
@@ -1805,7 +1747,7 @@ Un **turno** es una petición del usuario y la respuesta completa del motor a el
 - Empieza cuando el usuario envía un mensaje (`POST` de chat, ver §18) y acaba con un evento `done`, `error` o
   `cancelled`.
 - No tiene límite de duración total. Solo se corta si el motor **no escribe nada** durante el tiempo de «espera máxima
-  sin actividad» configurado por motor (`timeout_seconds`, en Configurar → Motores). Es un plazo de silencio, no de
+  sin actividad» configurado por motor (`timeout_seconds`, en Ajustes → Motores). Es un plazo de silencio, no de
   duración.
 - Se ejecuta bajo un **cerrojo de ejecución** (`exec_lock`) por motor: dos turnos del mismo motor no corren a la vez
   dentro del mismo proceso de Loro (salvo los motores que lo permiten, ver §4.1 `read_only_mode`). Los encargos del
@@ -1886,7 +1828,7 @@ Tabla de tipos (según el código real; las frecuencias se refieren a cuántas v
 | `delta` | Todos los que hablan en streaming | `text` (solo lo nuevo) | Texto visible que se añade a la respuesta. |
 | `status` | Claude, Codex, ACP, OpenCode, Antigravity | `state` (`thinking` / `tool`), `tool_name`, `detail`, `step_state` (`RUNNING`/`DONE`/`FAILED`), `step_index`, `command`, `output`, `exit_code`, `paths`, `started_at` | Un paso de actividad (pensamiento o herramienta). |
 | `checklist` | Claude (`TodoWrite`), Codex (`todo_list`), ACP (`plan`) | `steps: [{title, status}]` | Plan del agente. |
-| `subagent` | Claude (subagentes de `Task`), Codex (`collab_tool_call`) | Tarjetas de subagente con actividad y resultado | Equipo de subagentes del turno (ver §5). |
+| `subagent` | Claude (subagentes de `Task`), Codex (`collab_tool_call`, `sub_agent_activity`), Antigravity (su registro), OpenCode (`task`) | Tarjetas de subagente con actividad y resultado | Equipo de subagentes del turno (ver §5). |
 | `retrying` | Claude | `active`, `reason`, `attempt`, `max_retries`, `retry_delay_ms`, `error_status` | El motor reintenta una petición a la API. |
 | `permission_request` | Claude, Codex (`app-server`), ACP, Approvals | `request_id`, `request_nonce`, `tool_name`, `detail`, `title`, `full`, `reason`, `paths`, `can_explain` | Pide al usuario permiso antes de actuar (modo seguro). |
 | `question` | Antigravity (`ask_question`) | `questions`: preguntas con opciones y `allow_free_text` | El agente hace una pregunta al usuario; su siguiente mensaje es la respuesta. |
@@ -2035,7 +1977,7 @@ Loro aunque se haya empezado en la terminal.
 
 **Archivos.**
 
-- `adapters/claude.py` (1174 líneas): adaptador `ClaudeAdapter` y todas las funciones de traducción.
+- `adapters/claude.py` (1351 líneas): adaptador `ClaudeAdapter` y todas las funciones de traducción.
 - `adapters/claude_notices.py`: bloques `<task-notification>` (avisos de fin de subagente).
 - `adapters/claude_subagents.py`: lectura de los ficheros de subagentes y actividad.
 - `subagents.py` (nivel superior): `SubagentTracker`, tarjetas de subagente comunes a motores.
@@ -2170,8 +2112,10 @@ Al final (correcto), el adaptador:
 
 #### 5.7 Modelos
 
-`list_models` devuelve `default` y, por cada alias (`opus`, `sonnet`, `haiku`, `fable`), el alias y sus variantes
-`alias@nivel` para `low`, `medium`, `high`, `xhigh`, `max`. El `@nivel` se separa en `_run` y se convierte en `--effort`.
+`list_models` pregunta a Claude Code su propia lista (`claude_models.py`: petición de control `initialize`, sin enviar
+ningún mensaje ni gastar cuota; se guarda diez minutos). El id es el modelo exacto (`claude-opus-5-6`), el nombre el que
+le da el motor («Opus 5.6») y `alias` el nombre corto que apunta hoy a él (`opus`), para reconocer lo guardado antes.
+Cada nivel de esfuerzo que admite el modelo es una variante `id@nivel`. Si el motor no contesta, solo sus alias, tal cual. El `@nivel` se separa en `_run` y se convierte en `--effort`.
 
 #### 5.8 Subagentes
 
@@ -2222,10 +2166,10 @@ deniega con la indicación de preguntar en la respuesta.
 
 **Archivos.**
 
-- `adapters/codex.py` (998 líneas): `CodexAdapter` y funciones auxiliares.
-- `adapters/codex_app.py` (123 líneas): traduce las notificaciones del app-server a los mismos eventos que `exec --json`
+- `adapters/codex.py` (1055 líneas): `CodexAdapter` y funciones auxiliares.
+- `adapters/codex_app.py` (136 líneas): traduce las notificaciones del app-server a los mismos eventos que `exec --json`
   y resuelve las aprobaciones.
-- `adapters/codex_changes.py` (243 líneas): revisión y reversión de parches de archivos (ver §6.6).
+- `adapters/codex_changes.py` (248 líneas): revisión y reversión de parches de archivos (ver §6.6).
 - `mcp_grants.py` (nivel superior): concesiones de herramientas MCP para los turnos (`McpGrants`).
 
 #### 6.1 Localizar el binario
@@ -2259,7 +2203,7 @@ que busca en PATH, `/opt/homebrew/bin`, `/usr/local/bin` y `~/.local/bin`).
 |---|---|
 | `thread.started` | Guarda `conversation_id` (UUID) y emite `init`. |
 | `item.completed` con `agent_message` | Emite `delta` con el mensaje (separado por línea en blanco del anterior). |
-| `item.started` / `item.updated` / `item.completed` | Plan (`todo_list`) → `checklist`. Razonamiento (`reasoning`) → `status` con `state: "thinking"` (acumula el resumen). Comando, cambio de archivo, herramienta MCP, búsqueda web, subagente (`collab_tool_call`) → `status` con `state: "tool"`, `step_state` `RUNNING`/`DONE`/`FAILED` y `output`/`exit_code` en comandos. |
+| `item.started` / `item.updated` / `item.completed` | Plan (`todo_list`) → `checklist`. Razonamiento (`reasoning`) → `status` con `state: "thinking"` (acumula el resumen). Comando, cambio de archivo, herramienta MCP, búsqueda web, subagente (`collab_tool_call`) → `status` con `state: "tool"`, `step_state` `RUNNING`/`DONE`/`FAILED` y `output`/`exit_code` en comandos. `collab_tool_call` y `sub_agent_activity` dan además eventos `subagent` con el id del hilo (`codex_subagents.py`): empiezan con `spawn_agent` y acaban con el estado que da `wait` (`completed`, o `errored`/`shutdown`… como fallo), con su mensaje como informe. |
 | `turn.completed` | Guarda el `usage`. |
 | `error` / `turn.failed` | Guarda el mensaje de error. |
 
@@ -2323,7 +2267,7 @@ de Codex (`~/.codex/sessions/*/*/*/rollout-*<id>.jsonl`), leyendo solo los últi
 **Propósito.** Ejecutar `opencode run --format json` y leer sus eventos JSON; listar y leer sesiones con el CLI
 `opencode` (`session list`, `export`, `db`, `api`).
 
-**Archivos.** `adapters/opencode.py` (1088 líneas): `OpenCodeAdapter` y funciones auxiliares, más la consulta de cuota
+**Archivos.** `adapters/opencode.py` (1152 líneas): `OpenCodeAdapter` y funciones auxiliares, más la consulta de cuota
 de OpenRouter (`_read_openrouter_key`, `_fetch_openrouter_usage`).
 
 #### 7.1 Binario y versiones
@@ -2383,7 +2327,8 @@ Si hay JSON mal formado → `error` «respuesta incompleta». Si no hay texto �
   busca en el título.
 - `delete_conversation`: `session delete <id>` **borra la sesión en OpenCode**, a diferencia de Claude y Codex.
 - `conversation_workdir`: el `directory` de la sesión.
-- `list_models`: `models --verbose`, con respaldo en `models`.
+- `list_models`: `models --verbose` (versión 1); en la 2, `models` y los nombres, variantes y modelo por defecto de
+  `api GET /api/model`. Dos proveedores con un modelo del mismo nombre se distinguen con el proveedor delante.
 
 #### 7.5 Cuota
 
@@ -2405,10 +2350,11 @@ conversaciones desde las carpetas de Antigravity CLI y de la aplicación de escr
 
 **Archivos.**
 
-- `adapters/agy.py` (1057 líneas): `AgyAdapter`, decodificación de uso (protobuf), subagentes y bucle del turno.
+- `adapters/agy.py` (976 líneas): `AgyAdapter`, decodificación de uso (protobuf), subagentes y bucle del turno.
 - `agy_conversations.py`: listados de conversaciones de escritorio y CLI, carpeta de trabajo, títulos.
 - `agy_transcripts.py`: lectura de transcripciones y búsqueda; `agy_question_items` convierte preguntas.
 - `agy_session_changes.py`: cambios de archivos del turno reconstruidos desde `transcript_full.jsonl`, y reversión.
+- `adapters/agy_ask.py`: `AskingAgy`, el turno que pregunta antes de actuar (`agy acp`), contado con las mismas líneas que `agy -p` (§8.5).
 - `engine_processes.agy_env()`: entorno para `agy` (sin variables de PyInstaller).
 
 #### 8.1 Rutas de datos (no son de Loro)
@@ -2426,9 +2372,10 @@ conversaciones desde las carpetas de Antigravity CLI y de la aplicación de escr
 ```
 agy -p "<instrucciones + contexto + prompt + adjuntos>" --output-format stream-json --model <modelo>
     --print-timeout <7 días>s
-    [--input-format stream-json]            (modo seguro)
     [--dangerously-skip-permissions]        (si no hay modo seguro ni permiso «ask»)
     [--mode auto|plan|accept-edits] [--effort <nivel>] [--sandbox] [--conversation <id>]
+
+agy acp [--sandbox]                         (modo seguro con alguien a quien preguntar, §8.5)
 ```
 
 - `--print-timeout` se fija muy lejos a propósito: el límite real es el **silencio** (`timeout_seconds + 15`).
@@ -2449,14 +2396,13 @@ Líneas JSON con campo `event`:
 |---|---|
 | `init` | `init` con `conversation_id` (y modelo y carpeta). |
 | `permission_request` | Marca el permiso pendiente y emite `permission_request` con nonce. |
-| `step_update` | Según `step_type`: `agent_response` con `text_delta` → `delta`. Otros pasos → `status` (con `step_state`, `tool_name`, `detail`, `output` de hasta 8000 caracteres, `command`, `paths`, `exit_code`). Además: `update_steps` → `checklist`; `ask_question` → `question`; `invoke_subagent` → `subagent` (id `step:<índice>`); `write_file` de un `.md` dentro de `.gemini` → `artifact`. Los tipos `user_input`, `system_message`, `ephemeral_message`, `checkpoint`, `planner_response` no se muestran. |
+| `step_update` | Según `step_type`: `agent_response` con `text_delta` → `delta`. Otros pasos → `status` (con `step_state`, `tool_name`, `detail`, `output` de hasta 8000 caracteres, `command`, `paths`, `exit_code`). Además: `update_steps` → `checklist`; `ask_question` → `question`; los subagentes salen del registro del padre, no de estos pasos (`agy_subagents.py`: un id `agy:<paso del planificador>:<llamada>` de principio a fin, que termina con el aviso del hijo —su informe— o con el aviso de fallo del sistema, y mientras tanto la última acción del hijo); `write_file` de un `.md` dentro de `.gemini` → `artifact`. Los tipos `user_input`, `system_message`, `ephemeral_message`, `checkpoint`, `planner_response` no se muestran. |
 | `result` | Fin del turno: guarda modelo, modo, esfuerzo y carpeta (salvo `detached`), la conversación, el título propuesto (`custom_titles`, con el primer prompt si no hay), el uso (diferencia de la base de datos antes y después, `_decode_…`), y emite `done` con los subagentes actualizados. Si el resultado es `ERROR` sin texto, o con texto pero su error es un límite del plan o una sesión caducada (`classify_error`) → `error`. |
 
 Si el proceso termina sin `result`: código distinto de cero → `error` con stderr; código cero → `done` con el texto
 acumulado. Si el silencio supera el límite → se termina el árbol de procesos y `error` «Agotado el tiempo (N s)».
 
-Mientras el turno corre, cada 1,4 s se sondean los subagentes en `conversation_summaries.db` (`_read_agy_subagents`,
-`_sync_subagents`); si cambian, se emite `subagent` y un `status` con `state: "subagents"`, y eso cuenta como
+Mientras el turno corre, cada 1,4 s se sondean los subagentes en `conversation_summaries.db`; si cambian, se emite `subagent` y un `status` con `state: "subagents"`, y eso cuenta como
 actividad (no hay corte por silencio).
 
 #### 8.4 Uso, contexto y cuota
@@ -2471,9 +2417,15 @@ actividad (no hay corte por silencio).
 
 #### 8.5 Preguntas, permisos y aprobaciones
 
-- Modo seguro (o `permission == "ask"`): `--input-format stream-json` y stdin abierto; las aprobaciones pasan por
-  el teléfono (`permission_request`). El `pending_permission_id` **pausa el reloj de silencio**: el usuario puede
-  tardar.
+- Modo seguro (o `permission == "ask"`): `agy -p` no sabe preguntar (lo que no tiene permitido lo rechaza sin decirlo),
+  así que el turno va por `agy acp`, que habla ACP y comparte los identificadores de conversación. `AskingAgy` abre o
+  retoma la sesión, fija modo, modelo y esfuerzo **antes** de enviar el mensaje, y traduce sus avisos a las líneas de la
+  §8.3; el resto del adaptador no nota la diferencia. El modo `auto` de Loro se envía como `default`, porque el `auto` de
+  `agy` decide por su cuenta.
+- Las aprobaciones pasan por la web o el teléfono (`permission_request`, con la orden entera en `full`). El
+  `pending_permission_id` **pausa el reloj de silencio**: el usuario puede tardar. Dos peticiones a la vez se enseñan una
+  detrás de otra.
+- Modo seguro sin nadie a quien preguntar (turno `detached` sin `asks_owner`): modo `plan`, solo lectura.
 - Sin modo seguro: `--dangerously-skip-permissions`. La ejecución no pide nada.
 - `ask_question`: la pregunta se muestra como tarjeta; la respuesta del usuario es su siguiente mensaje (CAP-10).
 
@@ -2563,7 +2515,11 @@ clases de ejemplo están en `docs/conectores/` (`acp_antigravity.py`, `acp_openc
 
 **Carpeta.** La conversación se queda en la carpeta donde empezó (`keeps_workdir=True`).
 
-**Capacidades.** `supports_models=False`, `keeps_workdir=True`, `supports_interactive_permissions=True`. No se ofrece
+**Modelos.** El agente los dice al abrir sesión (`acp_models.py`): la opción de configuración de categoría `model` o el
+campo antiguo `models`. Para listarlos se abre una sesión sin enviarle nada; el elegido se fija antes del mensaje con
+`session/set_config_option` (o `session/set_model`). Un modelo que ya no ofrece es un error, nunca otro en silencio.
+
+**Capacidades.** `supports_models=True`, `keeps_workdir=True`, `supports_interactive_permissions=True`. No se ofrece
 acceso a archivos ni terminal de Loro, ni servidores MCP (`mcpServers: []`).
 
 **Trampas.**
@@ -2579,7 +2535,7 @@ Ver §15.
 
 ### 10. Aprobaciones y permisos
 
-**Archivo.** `adapters/approvals.py` (84 líneas): clase `Approvals`, usada por Claude, Codex (app-server), Antigravity
+**Archivo.** `adapters/approvals.py` (88 líneas): clase `Approvals`, usada por Claude, Codex (app-server), Antigravity
 (en modo seguro) y ACP cuando procede.
 
 **Regla central: una petición en pantalla a la vez.** Un agente puede pedir varios permisos seguidos; `Approvals`
@@ -2741,7 +2697,7 @@ Ver §13.
 
 ### 13. Textos del motor: títulos, envíos de archivos y limpieza
 
-**Archivo.** `engine_messages.py` (234 líneas). Se usa al leer transcripciones y al terminar cada turno.
+**Archivo.** `engine_messages.py` (260 líneas). Se usa al leer transcripciones y al terminar cada turno.
 
 | Función | Qué hace |
 |---|---|
@@ -2758,7 +2714,7 @@ agente pidió en una línea propia y que no están en un bloque de código; no s
 
 ### 14. Sonda de capacidades
 
-**Archivo.** `capability_probe.py` (175 líneas). Regla **C-55**: una capacidad que nadie ha confirmado se prueba **antes**
+**Archivo.** `capability_probe.py` (169 líneas). Regla **C-55**: una capacidad que nadie ha confirmado se prueba **antes**
 de la primera tarea que la necesita, en vez de bloquearla.
 
 - Solo un «No» bloquea. Si la capacidad no es «Sí» ni «No», Loro pide al ejecutor una **prueba mínima**: en una carpeta
@@ -2802,7 +2758,7 @@ antiguo. `loaded()` devuelve los conectores; `reset()` los quita todos.
 
 ### 16. Comandos
 
-**Archivo.** `commands.py` (239 líneas). Hay tres familias de «barras» (`/`):
+**Archivo.** `commands.py` (249 líneas). Hay tres familias de «barras» (`/`):
 
 1. **Comandos del motor** (`ENGINE_SLASH_COMMANDS`): los que trae cada CLI y se envían como mensaje.
 
@@ -3028,7 +2984,7 @@ las equivalentes de configuración.
 | GET | `/conversations/search` | `routes/conversations.py` | Buscar en el contenido. |
 | GET | `/conversations/desktop` | `routes/conversations.py` | Conversaciones de la aplicación de escritorio de Antigravity. |
 | POST | `/conversations/import` | `routes/conversations.py` | Importar una conversación de escritorio de Antigravity: toma sus últimos 8 mensajes como contexto y exige que el motor activo sea `agy` (409 si no). |
-| GET | `/conversations/{id}/messages` | `routes/conversations.py` | Mensajes del historial (con adjuntos y pasos). |
+| GET | `/conversations/{id}/messages` | `routes/conversations.py` | Mensajes del historial (con adjuntos y pasos). Sale comprimido con gzip (`compressed.py`) si el cliente lo acepta: una conversación larga pesa varios megas. |
 | PATCH | `/conversations/{id}` | `routes/conversations.py` | Cambiar título. |
 | POST | `/conversations/{id}/seen` | `routes/conversations.py` | Marcar como leída (`unread_cids`). |
 | DELETE | `/conversations/{id}` | `routes/conversations.py` | Borrar (Claude y Codex solo ocultan; OpenCode borra; 409 si hay turno). |
@@ -3135,7 +3091,7 @@ ejecutor) no cambia la conversación activa del usuario.
 13. **Un error con `willRetry` en Codex** no es un fallo; un `api_retry` de Claude no debe quedarse sin emitir.
 14. **Permisos con una sola petición en pantalla.** Si un cliente no responde, el turno queda esperando; el abandono
     lo cancela a los 180 s.
-15. **Copias en HEAD suelto.** En encargos del orquestador, no se puede hacer commit en la rama del sprint si esa rama
+15. **Copias en HEAD suelto.** En encargos del orquestador, no se puede hacer commit en una rama que
     está abierta en otra carpeta.
 16. **Cuota por familia.** Un bloqueo por cuota de un modelo no implica que otros modelos del mismo motor estén bloqueados
     (Antigravity). Y el bloqueo dura 30 minutos aunque la ventana vuelva antes.
@@ -3144,31 +3100,11 @@ ejecutor) no cambia la conversación activa del usuario.
 18. **Conectores.** Se cargan solo si nadie más puede escribirlos; un conector con permisos mal puestos se ignora
     en silencio (con aviso en el registro).
 
-### 21. Lo que no se ha podido confirmar
-
-- **Fallos de cuota exactos por motor.** Las expresiones regulares de `quota_errors.py` se aprendieron de fallos reales
-  citados en el código; no se ha verificado cada texto con las versiones actuales de cada CLI.
-- **Ventana de 30 minutos y 15 minutos de bloqueo por cuota o sesión** (`usage_service.describe_failure`): se leyó del
-  código; no se ha comprobado su efecto en la interfaz.
-- **Orden exacto de los eventos de subagentes de Antigravity** frente a `done`: el código sincroniza los subagentes
-  antes del `done`, pero no se ha probado con un turno real con subagentes que terminen tarde.
-- **Límite de 60 turnos por conversación** en `turn_changes` (`MAX_TURNS`): es lo que dice el código; no se ha revisado qué
-  pasa con las copias de esos turnos cuando se borran.
-- **`copy_changes = "branch"`**: el flujo de la rama de Git no se ha recorrido de extremo a extremo en este capítulo.
-- **Orquestador** (`orchestrator/`, `routes/orchestrator*.py`, `background.py`, `orchestration_live.py`): se menciona
-  solo en la frontera (el motor `orchestrator` no es un adaptador; sus turnos reutilizan `RunSlot` y `TurnPipeline`).
-  Su detalle corresponde a otro capítulo.
-- **Relevos** (`routes/relays.py`, `handoff.py` en uso real): se describe su construcción, no su flujo completo.
-- **`git_*`, `project_actions.py`, `project_secrets.py`, `output_guard.py`** se usan aquí solo por sus funciones de
-  cara al turno; no se han descrito en profundidad.
-
-
-
 ---
 
 # 3. El orquestador
 
-> Capítulo técnico de Loro. Describe el paquete `server/loro_api/orchestrator/` y los módulos que lo rodean (`team_*`, `worktrees*`, `orchestration_*`, `aptitude`, `executor_permissions`, `task_*`, `conversation_team`) y sus rutas. Escrito leyendo el código real; donde algo no se pudo confirmar, se dice en la sección 41.
+> Capítulo técnico de Loro. Describe el paquete `server/loro_api/orchestrator/` y los módulos que lo rodean (`team_*`, `worktrees*`, `orchestration_*`, `aptitude`, `executor_permissions`, `task_*`, `conversation_team`) y sus rutas.
 
 ### Índice
 
@@ -3212,10 +3148,8 @@ ejecutor) no cambia la conversación activa del usuario.
 - [38. Ciclo de vida de un encargo](#38-ciclo-de-vida-de-un-encargo)
 - [39. Vista de usuario](#39-vista-de-usuario-de-una-orquestación)
 - [40. Trampas consolidadas](#40-trampas-consolidadas)
-- [41. Lo que no pude verificar del todo](#41-lo-que-no-pude-verificar-del-todo)
 - [42. Glosario](#42-glosario)
 - [43. Siglas citadas](#43-índice-de-tareas-y-decisiones-citadas)
-- [44. Estado de este documento](#44-estado-de-este-documento)
 
 ### 1. Visión general
 
@@ -3717,8 +3651,6 @@ El dueño elige para cada ejecutor un **papel** (`simple`, `all` o `complex`) y 
 - Aptitudes deducidas por modo: un ejecutor en modo `plan` queda en «no» para construir, instalar o publicar (`READ_ONLY_CANNOT`). Lo demás queda en «desconocido».
 - `PARALLEL_WHEN_ON = 2`: el interruptor «Trabajar en paralelo» pone `max_parallel = 2`.
 
-Las cifras son provisionales: cada una está marcada «(decidir)» y el sprint las lista como pendientes del dueño.
-
 `simple_setup.py` añade:
 
 - **Plantillas** (`templates`): «Rápido y barato» (`fast_cheap`), «Solo Claude» (`only_claude`, solo si hay Claude), «Mezcla de motores» (`mixed`), «Máxima calidad» (`max_quality`, con revisión final) y «Libre» (`free`, sin aptitudes ni permisos: el principal elige). Las plantillas se construyen con los motores instalados.
@@ -3939,7 +3871,7 @@ Cada encargo paralelo corre en una **copia de trabajo** de Git (`git worktree`),
 #### 30.4 Trampas
 
 - El parche de una tarea fusionada **a medias** puede dejar a otra tarea sin sus cambios: por eso el informe dice qué archivos entraron y qué archivos dependen de los que faltan.
-- Una copia de HEAD suelto no puede confirmar en la rama del sprint si esa rama está abierta en otra carpeta. El ejecutor deja los cambios sin confirmar.
+- Una copia de HEAD suelto no puede confirmar en una rama que está abierta en otra carpeta. El ejecutor deja los cambios sin confirmar.
 
 ### 31. Qué necesita una copia para compilar (`worktree_include.py`, tarea 63)
 
@@ -4144,7 +4076,7 @@ Lo que ve el dueño en la web y en Android, en orden:
 6. **Dos encargos con el mismo `id`** rechazan todo el turno (`dependency_error`).
 7. **`after` que apunta a un id sin encargo** rechaza todo el turno.
 8. **Un ciclo de `after`** rechaza todos los encargos del turno, no solo los del ciclo.
-9. **La copia de un ejecutor no puede hacer commit** en la rama de un sprint abierta en otra carpeta.
+9. **La copia de un ejecutor no puede hacer commit** en una rama abierta en otra carpeta.
 10. **Un conflicto de fusión no se resuelve solo.** Se deja en `conflicts_dir` y el informe lo dice.
 11. **La comprobación no se ejecuta como texto.** Solo `test`, `lint` o `build`, con el comando detectado por Loro.
 12. **Un revisor que falla no bloquea** la respuesta final.
@@ -4154,16 +4086,6 @@ Lo que ve el dueño en la web y en Android, en orden:
 16. **Las decisiones sin respuesta** no cuentan como resueltas hasta que el principal las cierra.
 17. **Un fallo por cuota o sesión** cambia de ejecutor solo con `quota_policy = auto`. Con `offer`, el dueño decide.
 18. **Un tope de cuota por tarea** detiene el proceso del motor y no provoca relevo: el principal recibe el fallo con su causa.
-
-### 41. Lo que no pude verificar del todo
-
-- **`_measure` y los archivos protegidos** (`worktree_include.py`): leí la firma y el docstring, no el cuerpo completo de la comprobación de protegidos. El texto de este documento dice «protegido» sin entrar en la lista exacta.
-- **Constantes de `routes/orchestrator.py` (`stops`, `ctx.copies`, `foreground_board`)**: los nombres están, pero no leí cómo se rellenan en primer plano.
-- **Módulos de comprobación de capacidades** (`capability_probe.py`, `OWNER_ONLY`): solo leí cómo los usa el orquestador (sonda antes de un encargo), no su prueba.
-- **Clientes de Android en detalle**: confirmé los endpoints y el patrón «releer al avisar» en `LoroApiClient.kt`, no cada pantalla.
-- **`orchestration_export.py` y `orchestration_live.py`** (tamaño grande): leí docstrings, constantes y la forma de las funciones públicas, no el cuerpo de cada sección del informe.
-- **`prompts.principal_instructions`**: leí los textos de equipo y de cadenas, no la función completa (que arma el bloque de contexto según el perfil).
-- **`context_options.py`, `knowledge_context.py`, `engines.py`** (de los que dependen `principal_context`, `strip_title_blocks` y los bloques internos de Loro): solo los nombres y el uso desde el orquestador.
 
 ### 42. Glosario
 
@@ -4224,17 +4146,12 @@ Las siglas que aparecen en el código y en este documento, con el tema que cubre
 | SUB-1 | Subagentes de un chat | §28 |
 | 70, 72, 73, 74 | Historial del equipo, permisos, plan y encadenado | §34, §22, §15, §9 |
 
-### 44. Estado de este documento
-
-Documento escrito leyendo el código del orquestador. La mayoría de las afirmaciones salen de los docstrings y del cuerpo de las funciones; lo que no se pudo confirmar, o se leyó solo en parte, se lista en la sección 41. No se ejecutó ninguna prueba: es un documento de lectura.
-
-
 
 ---
 
 # 4. Conocimiento compartido, servidor MCP, proyectos y automatización
 
-Capítulo técnico de Loro (antes VoxNode). Describe el código tal como está en `server/loro_api` a fecha de redacción (2026-12-14). Cada sección cita los archivos reales; cuando algo no se pudo comprobar en el código, se dice expresamente.
+Capítulo técnico de Loro (antes VoxNode). Describe el código de `server/loro_api`; cada sección cita sus archivos.
 
 Convenciones: las rutas de archivo son relativas a `server/loro_api/` salvo que se indique otra cosa. `data_dir` es la carpeta de datos de Loro (`~/Library/Application Support/Loro` en macOS).
 
@@ -4260,7 +4177,6 @@ Convenciones: las rutas de archivo son relativas a `server/loro_api/` salvo que 
 18. [Voz](#18-voz)
 19. [Configuración inicial y diagnóstico](#19-configuración-inicial-y-diagnóstico)
 20. [Subagentes, copias y módulos sin capítulo propio](#20-subagentes-copias-y-módulos-sin-capítulo-propio)
-21. [Lo que no quedó claro](#21-lo-que-no-quedó-claro)
 
 ---
 
@@ -4438,7 +4354,7 @@ flowchart TD
 
 #### 2.4 Pruebas relacionadas
 
-Los tests de memoria y de contexto viven en `server/tests/` (no se han leído en este capítulo; la lista exacta no se ha comprobado).
+Los tests de memoria y de contexto viven en `server/tests/`.
 
 ---
 
@@ -4535,7 +4451,7 @@ sequenceDiagram
 
 #### 4.2 `builtin_skills/loro-para-agentes/SKILL.md`
 
-Un único archivo de 94 líneas (unos 16 KB). Explica a un agente cómo se usa Loro: herramientas `loro_*`, delegación, ámbitos, memorias y skills, marcas de texto sin MCP, permisos y trampas conocidas. No se ha leído su contenido completo en este capítulo: su resumen se basa en el nombre y en la descripción que se usa para listarla.
+Un único archivo de 94 líneas (unos 16 KB). Explica a un agente cómo se usa Loro: herramientas `loro_*`, delegación, ámbitos, memorias y skills, marcas de texto sin MCP, permisos y trampas conocidas.
 
 ---
 
@@ -4560,7 +4476,7 @@ Un único archivo de 94 líneas (unos 16 KB). Explica a un agente cómo se usa L
 
 ### 6. Rutas de memoria, skills y prompts
 
-Fichero: `routes/knowledge.py` (445 líneas). Se registra con `register(app, ctx)`.
+Fichero: `routes/knowledge.py` (474 líneas). Se registra con `register(app, ctx)`.
 
 **Ayudas internas que conviene conocer**
 
@@ -4622,7 +4538,7 @@ Fichero: `routes/knowledge.py` (445 líneas). Se registra con `register(app, ctx
 
 **Diseño:** sin dependencias, JSON-RPC 2.0 delimitado por saltos de línea por stdin/stdout. **No guarda datos ni escribe nada**: cada llamada se reenvía a `POST /mcp/call` del servidor con el token del turno. Nada debe escribir en stdout que no sea JSON-RPC.
 
-**Constantes:** `PROTOCOL_VERSION = "2025-06-18"`. `TOOLS`: lista de 24 definiciones.
+**Constantes:** `PROTOCOL_VERSION = "2025-06-18"`. `TOOLS`: lista de 25 definiciones.
 
 **Funciones clave**
 
@@ -4640,7 +4556,7 @@ Fichero: `routes/knowledge.py` (445 líneas). Se registra con `register(app, ctx
 
 ### 8. Herramientas `loro_*`: catálogo completo
 
-Hay **24 herramientas**. Las definiciones (nombre, descripción y parámetros) están en `mcp_server.TOOLS`; su ejecución en `mcp_tools.run_tool`; su título en `mcp_config.TOOL_TITLES` (en español y en inglés en `TOOL_TITLES_EN`).
+Hay **25 herramientas**. Las definiciones (nombre, descripción y parámetros) están en `mcp_server.TOOLS`; su ejecución en `mcp_tools.run_tool`; su título en `mcp_config.TOOL_TITLES` (en español y en inglés en `TOOL_TITLES_EN`).
 
 «Quién» indica quién las ve. Lo que la concesión esconde (`PRINCIPAL_ONLY_TOOLS`, `EXECUTOR_ONLY_TOOLS`, `NOT_FOR_EXECUTORS`) **no aparece** en `tools/list`, y además el servidor las rechaza si se llaman igual.
 
@@ -4689,11 +4605,12 @@ Las herramientas de equipo pasan por `_team_tool`, que toma **quién habla y par
 | `loro_search_conversations` | `query` (oblig.), `limit` (1–10) | Busca conversaciones **del mismo proyecto** por palabra clave. | Nunca de otro proyecto. |
 | `loro_server_status` | — | Motores disponibles y cuota restante de los que tienen cuota. | Lectura. |
 | `loro_report_progress` | `message` (oblig., ≤180), `level` (`milestone` o `warning`) | Envía un hito en lenguaje llano para leerlo en voz alta en modo en directo. Los hitos tienen un límite de **uno cada 10 s**; los avisos no. | Solo se ve en directo; sin ruta ni código. |
+| `loro_save_state` | `goal`, `next` (oblig.), `done_when`, `done`, `failed` (listas, ≤8), `notes` (≤600) | Guarda por dónde va una tarea larga para poder seguir después de un corte (`task_state.py`, §7.5). | Sustituye el estado anterior de la conversación. |
 
 #### 8.5 Notas sobre el catálogo
 
-- Las 24 herramientas coinciden en `mcp_server.TOOLS`, `mcp_config.TOOL_TITLES` y `mcp_config.TOOL_TITLES_EN`. Si se añade una, hay que tocar las tres (los títulos son los que muestra la pantalla de herramientas).
-- Las herramientas de equipo y las de orquestación cumplen su límite con textos de descripción; los límites numéricos exactos se aplican en `team_talk.py` y `orchestrator/`, que no se han leído en este capítulo.
+- Las 25 herramientas coinciden en `mcp_server.TOOLS`, `mcp_config.TOOL_TITLES` y `mcp_config.TOOL_TITLES_EN`. Si se añade una, hay que tocar las tres (los títulos son los que muestra la pantalla de herramientas).
+- Las herramientas de equipo y las de orquestación cumplen su límite con textos de descripción; los límites numéricos exactos se aplican en `team_talk.py` y `orchestrator/`.
 - `loro_propose_skill` usa los nombres `memory_ids` y `update_existing` hacia el cliente; por dentro se traducen a `source_memory_ids` y `overwrite`.
 
 ---
@@ -4725,7 +4642,7 @@ Las herramientas de equipo pasan por `_team_tool`, que toma **quién habla y par
 
 **Clase `McpGrants(directory, external)`**
 
-- `open(...)`: crea la concesión y escribe **tres archivos 0600** en `data_dir/mcp/`: `run-<turno12>.json` (concesión), `run-<turno12>-claude.json` (configuración para Claude Code) y `run-<turno12>-opencode.json` (configuración para OpenCode). La carpeta queda en 0700. Antes expira las concesiones de más de 6 h.
+- `open(...)`: crea la concesión y escribe **tres archivos 0600** en `data_dir/mcp/`: `run-<turno12>.json` (concesión), `run-<turno12>-claude.json` (configuración para Claude Code) y `run-<turno12>-opencode.json` (configuración para OpenCode). La carpeta queda en 0700. Antes expira las concesiones de más de 6 h. Un motor retenido por el sistema solo puede leer los tres archivos de su turno (`system_limits.wrap(..., grant=)`), nunca la carpeta.
   - Los servidores de terceros se añaden **solo si el turno no es de solo lectura** (`external`).
   - `deadline` = ahora + `turn_seconds` − 60 s.
 - `_write_grant(grant)`: escribe la lista `disabled` = desactivadas en la configuración + las ocultas por rol + el idioma.
@@ -4789,7 +4706,7 @@ Las herramientas de equipo pasan por `_team_tool`, que toma **quién habla y par
 
 ### 11. Rutas de herramientas y de actualizaciones
 
-Fichero: `routes/tools.py` (288 líneas). Registrado con `register(app, ctx)`. Reúne las preferencias de contexto por turno, la configuración de herramientas MCP, la comprobación de versiones de los motores y el endpoint **interno** que llama el proceso MCP.
+Fichero: `routes/tools.py` (376 líneas). Registrado con `register(app, ctx)`. Reúne las preferencias de contexto por turno, la configuración de herramientas MCP, la comprobación de versiones de los motores y el endpoint **interno** que llama el proceso MCP.
 
 #### 11.1 Endpoints
 
@@ -5295,9 +5212,10 @@ Fichero de 201 líneas, con **7 endpoints**.
 | GET | `/schedules` | Lista todas las tareas. |
 | POST | `/schedules` | Crea una tarea. Exige un proyecto con Git (400) y un motor conocido. Guarda el dispositivo que la creó. |
 | PUT | `/schedules/{task_id}` | Edita qué pide y cuándo. Conserva el historial y si está pausada. 404 si no existe. |
-| PATCH | `/schedules/{task_id}` | Pausa (`enabled: false`) o reanuda. 400 si la fecha ya pasó. |
-| DELETE | `/schedules/{task_id}` | Borra la tarea. |
+| PATCH | `/schedules/{task_id}` | Pausa (`enabled: false`) o reanuda. Al pausar también para lo que esté haciendo. 400 si la fecha ya pasó. |
+| DELETE | `/schedules/{task_id}` | Borra la tarea. Si estaba trabajando, la para. |
 | POST | `/schedules/resume` | Continúa una conversación **un minuto después de que vuelva la cuota** del motor (`reset_at`). Crea una tarea `once` con `resume=true`. Solo acepta fechas entre hace 1 día y dentro de 30. |
+| POST | `/schedules/{task_id}/stop` | Para la actuación en marcha y deja la tarea como está. Devuelve `stopped`. |
 | POST | `/schedules/{task_id}/run` | Ejecuta ahora, sin comprobar la huella. 409 si no hay hueco. |
 
 **Trampas**
@@ -5407,7 +5325,7 @@ flowchart LR
 **Trampas**
 
 - Los pasos se emparejan por **huella del texto**: si el motor cambia un solo carácter de la respuesta al reabrirla, no se muestran los pasos.
-- `server.py:211-212` abre **el mismo archivo** `turn-activity.sqlite3` para `ActivityStore` y para `TaskStore`. Cada uno tiene sus propias tablas, pero comparten el archivo: cualquier cambio de esquema en uno afecta al otro. No se ha verificado en este capítulo que `TaskStore` use tablas distintas (ver `task_store.py`, fuera de la lista).
+- `server.py:211-212` abre **el mismo archivo** `turn-activity.sqlite3` para `ActivityStore` y para `TaskStore`. Cada uno tiene sus propias tablas, pero comparten el archivo: cualquier cambio de esquema en uno afecta al otro. `TaskStore` crea `tasks`, `task_conversations`, `task_events` y `relay_requests`.
 
 #### 17.2 `activity_board.py`: estado de cada conversación
 
@@ -5748,7 +5666,7 @@ Fichero de 36 líneas, **2 endpoints**: `GET /artifacts?workdir=` (lista de arte
 
 #### 20.4 `routes/sandbox.py`: aplicar o descartar copias
 
-Fichero de 48 líneas, **2 endpoints**. Las «copias» (o «borradores») son las copias de trabajo donde un turno cambia archivos antes de que el dueño los apruebe. Este archivo solo las **aplica** o las **descarta**; la gestión de las copias (`CopyStore`) está en `conversation_copies.py`, que no se ha leído en este capítulo.
+Fichero de 48 líneas, **2 endpoints**. Las «copias» (o «borradores») son las copias de trabajo donde un turno cambia archivos antes de que el dueño los apruebe. Este archivo solo las **aplica** o las **descarta**; la gestión de las copias (`CopyStore`) está en `conversation_copies.py`.
 
 | Método | Ruta | Qué hace |
 |---|---|---|
@@ -5776,43 +5694,13 @@ Fichero de 69 líneas, **4 endpoints**.
 
 #### 20.6 Copias de trabajo y copias cifradas
 
-No hay un módulo de «copias cifradas» en el servidor: la búsqueda de `cifr` y `encrypt` en `server/loro_api` no encuentra ninguno. Las copias de trabajo sí existen (`conversation_copies.py`, `turn_copies.py`, y la carpeta `data_dir/copies` que usan `/fs/image`, `/fs/artifact` y las rutas de Git para reconocer copias gestionadas). Su lógica no se ha leído en este capítulo. Lo que sí consta en los archivos leídos: el aislamiento por copia se decide en `scheduler` (`reserve_slot` con `isolate`) y la aplicación o el descarte, en `routes/sandbox.py`.
-
-### 21. Lo que no quedó claro
-
-Este capítulo se ha escrito leyendo el código. Estas son las partes que **no** se han comprobado o que quedan fuera del encargo, para que quien lo revise sepa dónde mirar.
-
-1. **Módulos fuera de la lista** que aparecen en el código del capítulo y no se han leído: `team_talk.py` y `orchestrator/` (límites exactos de mensajes del equipo, p. ej. «5 por tarea»), `conversation_copies.py` y `turn_copies.py` (copias de trabajo), `task_store.py` (tablas que comparte con `ActivityStore`, ver 17.1), `engines.py` (`discover_projects`, `process_group_kwargs`), `context.py` (`workspace_root`, `ensure_registered_project`), `project_access.py` (salvo `workspace_call`), `server_shared.py` (`max_upload_bytes_for`, `ALLOWED_UPLOAD_EXTS`), `commands.py`, `one_shot.py`, `diff_limit.py`, `diffstat.py`, `turn_changes.py`, `executor_permissions.py`, `abandoned_runs.py`, `run_journal.py` y `prompt_queue.py`.
-2. **`middleware.py`** solo se ha leído en las líneas que fijan los permisos de setup, registros, terminal y vista previa. No se ha revisado la autenticación completa.
-3. **`builtin_skills/loro-para-agentes/SKILL.md`** (94 líneas) no se ha leído entero; su descripción en este capítulo se basa en su nombre y en el código que la instala.
-4. **Pruebas** (`server/tests/`) no se han leído ni ejecutado. Este capítulo es documentación: no se ha cambiado código.
-5. **`routes/sprint`** no existe en el repositorio; no hay nada que documentar.
-6. **Tiempo de espera de `POST /git/generate-commit`:** el capítulo no comprueba cuánto tarda el motor en responder; `one_shot.ask_without_tools` se trata como caja negra.
-7. **Servicio de vigilancia de tareas programadas:** la frecuencia de 30 s se toma de `server.py:340`; no se ha comprobado que el bucle se detenga limpiamente al apagar el servidor más allá de la cancelación de la tarea.
-8. **Textos sin traducir** detectados en `setup_help.py` (sección 19.2). No se han corregido: el encargo es documentar, no cambiar código.
-9. **Frases de `spoken.py`**: la forma en español de las frases (sección 18.2) no se ha verificado frase a frase contra `server_es.txt`.
-
-**Hallazgos a revisar por el equipo** (no se han corregido, porque el encargo era documentar):
-
-- `POST /git/commit` devuelve 200 aunque el `push` falle (sección 14.7).
-- `POST /git/revert` borra un archivo sin seguimiento sin pasar por la papelera (sección 14.7).
-- `POST /git/stash` no valida `action` contra una lista fija (sección 14.7).
-- `server.py:211-212` abre el mismo `turn-activity.sqlite3` para `ActivityStore` y `TaskStore` (sección 17.1).
-- `POST /terminal/exec` ejecuta cualquier comando de shell cuando la terminal remota está activa (sección 20.2).
-- `/maintenance/clean` aplica la comprobación de dueño solo a `logs`; las demás categorías quedan abiertas a cualquier dispositivo con control total, desde fuera del ordenador (sección 20.5).
-- Textos de `setup_help.py` sin `i18n.t` (sección 19.2).
-
-Esta lista recoge lo que apareció al leer; no es un análisis de seguridad completo, que el encargo no pedía.
-
-
+Las copias cifradas de las bases de datos están en `db_backup.py` (capítulo 1, §13.5). Las copias de trabajo van aparte (`conversation_copies.py`, `turn_copies.py`, y la carpeta `data_dir/copies` que usan `/fs/image`, `/fs/artifact` y las rutas de Git para reconocer copias gestionadas). El aislamiento por copia se decide en `scheduler` (`reserve_slot` con `isolate`) y la aplicación o el descarte, en `routes/sandbox.py`.
 
 ---
 
 # 5. Cliente web: páginas, scripts, estilos, estado local y pruebas
 
-> Capítulo técnico del cliente web de Loro (`server/loro_api/web`). Está escrito leyendo el código real a fecha de
-> redacción (2026-12-14). Donde no se pudo comprobar algo, se dice expresamente en «Pendiente de verificar» o en
-> «Trampas». No se describe el servidor: las rutas se citan tal como las llama el cliente; su implementación está en
+> Capítulo técnico del cliente web de Loro (`server/loro_api/web`). No se describe el servidor: las rutas se citan tal como las llama el cliente; su implementación está en
 > los capítulos 01 a 04.
 
 ### Índice
@@ -5838,8 +5726,7 @@ Esta lista recoge lo que apareció al leer; no es un análisis de seguridad comp
 19. [Pruebas del cliente web](#19-pruebas-del-cliente-web)
 20. [Comprobar sintaxis y ejecutar sin Node](#20-comprobar-sintaxis-y-ejecutar-sin-node)
 21. [Trampas conocidas](#21-trampas-conocidas)
-22. [Pendiente de verificar y riesgos](#22-pendiente-de-verificar-y-riesgos)
-23. [Comprobaciones realizadas en esta revisión](#23-comprobaciones-realizadas-en-esta-revisión)
+22. [Riesgos](#22-riesgos)
 
 ---
 
@@ -6127,8 +6014,6 @@ Los `setup-*.js` son fragmentos de la página de Ajustes: no usan `window.` para
 ámbito de `setup.html`. Su cabecera dice que son «scripts clásicos que comparten globales con los demás `setup-*.js`,
 cargados en orden desde `setup.html`».
 
-Pendiente de verificar en detalle: el contenido de `setup-overview.js`, `setup-security.js` y `setup-state.js`
-solo se revisó por su cabecera y sus llamadas a la API (§7.1 y §15); no se leyó cada función.
 
 ---
 
@@ -6212,7 +6097,6 @@ datos al servidor cuando el socket anuncia un cambio, y no con temporizadores co
 | Cronómetro de tareas (`tick`) | `orchestrator.js` | 1 s |
 | Frases de espera del modo Live | `live.js` | cada pocos segundos mientras no hay respuesta |
 
-Pendiente de verificar: el periodo exacto de `FALLBACK_REFRESH_MS` (no se buscó su valor).
 
 ### 8. El chat: `chat/01` a `chat/12`
 
@@ -6341,7 +6225,6 @@ Los globales que escribe esta parte (`activeSafeMode`, `voxEngineNames`, `voxNew
 - **Preguntas del agente:** `pendingQuestions`, `pickQuestionOption`, `sendQuestionAnswers`, `replyToQuestion`,
   `renderReplyTo`, `sendQuickReply`. Las respuestas se envían como texto normal.
 - **Reintentos:** `retryPromptFrom`, `retryAssistantMsg`, `retryAssistantWithModel`, `errorCardHtml`, `copyErrorDetail`.
-- **Respuestas sugeridas:** `suggestedReplies`, `useSuggestedReply` (`suggested_replies`).
 - **Cambios del turno:** `loadTurnChanges`, `diffOfFile`, `toggleTurnDiff`: lista de archivos tocados en la respuesta con su diferencia.
 - **Pasos:** `toggleSteps`, `stepBlock`, `stepMark`, `showFullStep`, `eventLinesHtml`, `taskStatusChip`. Un paso en curso
   lleva un círculo girando, uno terminado un check verde y uno fallido una marca roja (regla del proyecto).
@@ -6527,8 +6410,6 @@ cuando algo espera al dueño (`setBadge`, `loadBadge`, `watchSuggestions`).
 Al llegar `orchestration_live` por socket, `LoroOrchLive.onSocket(ev)` actualiza solo la tarea que cambió.
 Las preguntas del equipo se contestan con `/orchestrations/{id}/team/questions/{q}/answer`.
 
-Pendiente de verificar: no se leyó cada función de `orchestrator-live.js`; los nombres de endpoints se tomaron de
-las cadenas de las llamadas.
 
 #### 9.5 Planes, versiones y permisos
 
@@ -6590,7 +6471,6 @@ Categorías de memoria: `entorno`, `trampa`, `preferencia`, `decision`, `ubicaci
 el valor que se guarda es el original, ver §18). Hay un aviso de presupuesto (`budgetNotice`) cuando la memoria se
 acerca al límite.
 
-Pendiente de verificar: la lógica de cada pestaña (`healthView`, `installedView`, `skillEditor`) no se leyó línea a línea.
 
 #### 11.2 Prompts guardados y plantillas: `prompts.js`, `templates.js`
 
@@ -6770,7 +6650,6 @@ Modo Live: hablar sin tocar nada.
 
 Live comparte con `chat.html` las variables `isLiveOpen`, `isLiveListening`, `recognition`, `isStreaming` y `messages`.
 
-Pendiente de verificar: los tiempos exactos de la cuenta atrás y del progreso hablado no se han leído.
 
 ### 15. Ajustes (`setup.html`) y bienvenida (`welcome.html`)
 
@@ -6819,8 +6698,6 @@ Primera ejecución. Pasos: motores (`engines-ui.js`), permisos de macOS, emparej
 su estado con `/api/setup/state` y `/api/setup/config`. No carga los `chat/*.js`, ni `presentation.css`, ni
 el CSS de daisyUI: usa `theme.css` y `vendor/tailwind.css`.
 
-Pendiente de verificar: el orden exacto de los pasos de `welcome.html` y sus textos no se revisó por completo; el
-contenido de su `<script>` inline (línea 67 en adelante) no se leyó.
 
 ### 16. Componentes compartidos
 
@@ -6851,9 +6728,6 @@ da estilo a `<dialog>` en el CSS de cada módulo. `test_web_prompts.py` vigila q
 - `LoroToast` (en `dialog.js`): avisos emergentes apilados arriba a la derecha.
 - `LoroOwner` (en `dialog.js`): registro de avisos al dueño (`show`, `record`, `clear`), según su `return`.
 
-Pendiente de verificar: la relación exacta entre `LoroOwner` y los avisos del servidor (`owner_notice`, §8.3) no se
-siguió hasta el final. La campana de notificaciones que citan las reglas del proyecto (`openNotificationsCenter`) **no
-existe en el código web actual**; no se encontró ninguna referencia.
 
 #### 16.4 `context-menu.js` (`LoroMenu`): menú único
 
@@ -6897,7 +6771,7 @@ columnas se puede arrastrar; `chat-split.js` la usa para la segunda conversació
 #### 16.10 Estado recordado
 
 Pliegues, anchuras y pestañas recuerdan lo que dejó el usuario, en `localStorage`, también al refrescar
-(`test_web_remembered_state.py`, sprint 7). Ejemplos: `loro_queue_folded`, `loro_repo_collapsed`, `loro_updates_help_open`,
+(`test_web_remembered_state.py`). Ejemplos: `loro_queue_folded`, `loro_repo_collapsed`, `loro_updates_help_open`,
 `collapsed_groups`, `rp_width` por proyecto.
 
 ### 17. Preferencias y almacenamiento local
@@ -6907,7 +6781,7 @@ las de chat). Lo que sigue es el inventario de lo que encontré en el código. D
 
 | Clave | Quién la escribe | Para qué |
 |---|---|---|
-| `loro_theme`, `loro_palette`, `loro_font`, `loro_brand`, `loro_chat_size`, `loro_chat_density`, `loro_chat_width`, `loro_activity_display`, `loro_show_tokens`, `loro_show_quota`, `loro_review_images`, `loro_compact_notice`, `loro_suggested_replies`, `loro_queue_start_folded`, `loro_stats_days` | `presentation.js` (`loro_<clave>`) | Apariencia y comportamiento (§5.3). |
+| `loro_theme`, `loro_palette`, `loro_font`, `loro_brand`, `loro_chat_size`, `loro_chat_density`, `loro_chat_width`, `loro_activity_display`, `loro_show_tokens`, `loro_show_quota`, `loro_review_images`, `loro_compact_notice`, `loro_queue_start_folded`, `loro_stats_days` | `presentation.js` (`loro_<clave>`) | Apariencia y comportamiento (§5.3). |
 | `loro_lang` | `i18n.js` | Idioma (`es`, `en` o `auto`). Se copia a una cookie `loro_lang` para el servidor. |
 | `loro_lang_server` | `i18n.js` | Último idioma que tenía el servidor, visto por este navegador. Si el servidor cambia de idioma, el navegador lo adopta, salvo que el dueño haya elegido otro en este equipo. |
 | `loro_queue`, `loro_queue_folded` | `chat/02`, `chat/07` | Cola de mensajes del navegador y su plegado. |
@@ -6974,7 +6848,7 @@ Agrupadas por lo que vigilan:
 
 **Seguridad, textos y estilos**
 
-- `test_web_escape.py`: el escapado de datos en manejadores en línea (`jsArg`, sprint «optimización», A1).
+- `test_web_escape.py`: el escapado de datos en manejadores en línea (`jsArg`).
 - `test_web12_no_google_fonts.py`: WEB-12, ninguna página carga estilos ni fuentes de Google.
 - `test_web_i18n.py`: T21, cada texto fijo traducido tiene su versión en inglés.
 - `test_web_prompts.py`: la biblioteca de prompts solo usa piezas de diálogo y estilos que existen.
@@ -6991,7 +6865,7 @@ Agrupadas por lo que vigilan:
 - `test_web_task_status.py`: 68, cómo termina cada informe de ejecutor (código fijo del servidor).
 - `test_web_chat_split.py`: lógica pura de la segunda columna (qué evento es suyo, intercambio, estado recordado).
 - `test_web_chat_tabs_order.py`: CAP-19, reordenar pestañas sin perder ninguna.
-- `test_web_remembered_state.py`: sprint 7, cinco controles recuerdan lo que dejó el usuario.
+- `test_web_remembered_state.py`: cinco controles recuerdan lo que dejó el usuario.
 - `test_web_wheel_latch.py`: la rueda sigue en el elemento donde empezó.
 - `test_web_terminal_screen.py`: capa de Loro alrededor de xterm.js.
 
@@ -7008,11 +6882,9 @@ Agrupadas por lo que vigilan:
 - `test_web_subagents.py`: SUB-WEB, chip, tarjeta, pestaña Equipo y herramientas en paralelo.
 - `test_web_knowledge_project.py`: C-79, con el orquestador abierto, Conocimiento pide el proyecto de la orquestación.
 
-Lo que **no** cubren estas pruebas: el aspecto real (eso va en las capturas y en las pruebas manuales de
-`interno/sprints/`), la carga de páginas en Chrome (`scripts/verify_web_cdp.py`, con un servidor aislado)
+Lo que **no** cubren estas pruebas: el aspecto real (eso va en las capturas y en las pruebas manuales), la carga de páginas en Chrome (`scripts/verify_web_cdp.py`, con un servidor aislado)
 y los archivos de `static/` que no tienen prueba propia (la mayoría de `setup-*.js` y de `chat/0x`).
 
-Pendiente de verificar: no se comprobó cuántas funciones de `static/` cubren las pruebas, solo lo que dice cada cabecera.
 
 ### 20. Comprobar sintaxis y ejecutar sin Node
 
@@ -7061,22 +6933,7 @@ Pendiente de verificar: no se comprobó cuántas funciones de `static/` cubren l
 16. **Nombres de variables de tema.** La documentación de proyecto habla de `--vn-*`; el código usa `--lo-*` (§5.2).
     Si alguien busca `--vn-` no encontrará nada.
 
-### 22. Pendiente de verificar y riesgos
-
-**Pendiente de verificar** (no se leyó el código con el detalle necesario, o no se pudo confirmar):
-
-- `orchestrator.js` (2 281 líneas) y `orchestrator-live.js` (1 361): se documentan por sus funciones y endpoints, no
-  función a función. Los métodos HTTP de algunas llamadas no se comprobaron (se citan solo las rutas).
-- `knowledge.js` (734 líneas), `repository.js` (558), `workspace.js` (863), `chat/08` (974), `chat/12` (894) y
-  `i18n.js` (2 582 líneas, sobre todo el diccionario): solo por cabecera, funciones y llamadas.
-- `setup-overview.js`, `setup-security.js` y `setup-state.js`: por cabecera y llamadas a la API.
-- `welcome.html`: su `<script>` inline no se leyó.
-- Valor de `FALLBACK_REFRESH_MS` y de los temporizadores de la cuenta atrás del modo Live.
-- Si la doble escritura de los globales de §3 es intencionada.
-- `presentation.js` y `chat.html` pueden aplicar clases de tema en momentos distintos; no se comprobó la secuencia exacta al arrancar.
-- Si `test_c72f_parrot_icon.py` existe y cubre el dibujo del loro (se cita por la documentación del proyecto).
-
-**Riesgos:**
+### 22. Riesgos
 
 - **Sin compilador ni comprobación de referencias:** un nombre global mal escrito solo falla en ejecución, en el
   navegador. Las pruebas cubren ciertas piezas, no todo el cliente.
@@ -7087,28 +6944,12 @@ Pendiente de verificar: no se comprobó cuántas funciones de `static/` cubren l
 - **Archivos muy grandes** (`i18n.js`, `orchestrator.js`, `chat.html` con su `<style>`): difíciles de revisar en una sola pasada.
 - **Ausencia de pruebas en `setup-*.js` y `chat/0x`:** la mayoría de su comportamiento solo se comprueba a mano.
 
-### 23. Comprobaciones realizadas en esta revisión
-
-Lectura del código y comprobaciones de solo lectura. No se modificó código.
-
-- **Sintaxis de los 76 scripts** (`static/*.js` y `static/chat/*.js`, sin `vendor/`) con `/opt/homebrew/bin/node --check`: 76 correctos, 0 con error (Node v25.4.0).
-- **Cobertura del inventario:** cada uno de los 76 archivos aparece nombrado en el capítulo (búsqueda por nombre de archivo; ninguno falta).
-- **Pruebas web:** 27 archivos `server/tests/test_web*.py` (contados con `ls`). Se leyeron sus cabeceras; **no se ejecutaron** (el capítulo no cambia código).
-- **Variables de tema:** `--lo-` aparece en `theme.css`, `chat.html` y `themes.js`; `--vn-` no aparece en ningún archivo de la web.
-- **Endpoints:** tomados de las cadenas de las llamadas en cada script; los métodos HTTP solo se citan donde el código o la cabecera del archivo los indican.
-- **Node en PATH:** `which node` no devuelve nada; el binario existe en `/opt/homebrew/bin/node`.
-
-
-
-
 ---
 
 # 6. App Android: Compose, datos, red, voz y pruebas
 
-> Capítulo técnico de la app Android de Loro (`app/`). Está escrito leyendo el código real de
-> `app/src/main/java/dev/sergiomoral/loro/` (≈54 000 líneas en `main`), los recursos, el manifest, los flavors,
-> `detekt.yml`, `app/build.gradle.kts`, los tests de `app/src/test` y el workflow de CI. Cuando algo no se
-> entiende del todo, se dice explícitamente en «Pendiente de verificar» o en «Trampas». Las rutas HTTP se citan
+> Capítulo técnico de la app Android de Loro (`app/`). Cubre `app/src/main/java/dev/sergiomoral/loro/` (≈54 000 líneas en `main`), los recursos, el manifest, los flavors,
+> `detekt.yml`, `app/build.gradle.kts`, los tests de `app/src/test` y el workflow de CI. Las rutas HTTP se citan
 > tal como las usa `LoroApiClient`; los endpoints están descritos en los capítulos 01 a 04.
 
 ### Índice
@@ -7131,8 +6972,7 @@ Lectura del código y comprobaciones de solo lectura. No se modificó código.
 16. [Pruebas unitarias](#16-pruebas-unitarias)
 17. [Firma y distribución](#17-firma-y-distribución)
 18. [Trampas conocidas](#18-trampas-conocidas)
-19. [Pendiente de verificar y riesgos](#19-pendiente-de-verificar-y-riesgos)
-20. [Comprobaciones realizadas en esta redacción](#20-comprobaciones-realizadas-en-esta-redacción)
+19. [Riesgos](#19-riesgos)
 
 ---
 
@@ -7152,7 +6992,6 @@ tiene una cola local de mensajes que sobreviven al cierre de la app. Comparte co
 - «Controlador» = clase `internal` que recibe el ViewModel en el constructor (`ConnectionController`,
   `OrchestratorController`, etc.). Cada uno posee una parte del estado; el estado visible vive en un único
   `StateFlow<MainUiState>`.
-- Lo que no se ha podido confirmar leyendo el código se marca como **Pendiente de verificar**.
 
 **Qué no cubre**: el servidor (capítulos 01 a 04), la web (`server/loro_api/web`) y la marca en
 `branding/`. Los endpoints se nombran aquí solo desde el lado del cliente.
@@ -7300,7 +7139,7 @@ Fuente: `app/src/main/AndroidManifest.xml`, `app/src/foss/AndroidManifest.xml`, 
 | `POST_NOTIFICATIONS` | avisos de tareas terminadas y de decisiones pendientes |
 | `POST_PROMOTED_NOTIFICATIONS` | Android 16: el aviso en curso de una tarea puede subir a «Live Update» (chip de la barra de estado) |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` | servicio `TaskMonitorService` mientras una tarea corre con la app en segundo plano |
-| `REQUEST_INSTALL_PACKAGES` | instalar una actualización descargada (relacionado con `UpdatesScreen`; el flujo exacto está pendiente de verificar) |
+| `REQUEST_INSTALL_PACKAGES` | instalar una actualización descargada (`UpdatesScreen`) |
 
 Las `<queries>` declaran los servicios de reconocimiento de voz (`android.speech.RecognitionService`) y de
 síntesis (`TTS_SERVICE`), necesarios desde Android 11 para verlos.
@@ -7436,7 +7275,7 @@ Cada controlador recibe el ViewModel (o su `scope` y `state`) y no conoce las pa
 | `ConnectionController` | `ui/ConnectionController.kt` | reconexión con retroceso, aviso de caída breve y larga, sondeo del socket al volver |
 | `KnowledgeController` | `ui/KnowledgeController.kt` | memoria, skills, propuestas y el proyecto al que pertenecen |
 | `ProjectFilesController` | `ui/ProjectFilesController.kt` | diffs abiertos y su relectura mientras un turno trabaja (como mucho cada cierto tiempo) |
-| `OrchestratorController` | `ui/OrchestratorController.kt` (684 líneas) | seguir una orquestación: eventos, mensajes, planes, perfiles del principal, relevos |
+| `OrchestratorController` | `ui/OrchestratorController.kt` (710 líneas) | seguir una orquestación: eventos, mensajes, planes, perfiles del principal, relevos |
 | `OrchestratorConfigController` | `ui/OrchestratorConfigController.kt` | ajustes del orquestador: perfiles, contexto, sugerencias de aptitud |
 | `OrchestrationVersionsController` | `ui/OrchestrationVersionsController.kt` | versiones de una orquestación (comparar y aplicar una) |
 | `OrchestrationLiveController` | `ui/OrchestrationLiveController.kt` | la vista «Live» de una orquestación y el equipo sobre el chat |
@@ -7458,17 +7297,17 @@ usa las propiedades `internal` del ViewModel.
 | Archivo | Líneas | Responsabilidad | Funciones de entrada (ejemplos) |
 |---|---:|---|---|
 | `MainViewModel.kt` | 1 825 | clase, estado, `init`, conexión inicial, ajustes, adjuntos, permisos, Live | `reconnectAndLoadContext`, `loadContext`, `sendCurrentMessage`, `respondPermission`, `setAppForeground` |
-| `MainViewModelQueue.kt` | 625 | envío de mensajes, cola local y del servidor, `executePromptNow`, vigilante de la respuesta | `sendPrompt`, `flushOutbox`, `tryFlushNextQueuedPrompt`, `executePromptNow`, `startStreamWatchdog` |
-| `MainViewModelEvents.kt` | 826 | eventos de un turno en curso, continuar en una copia, fallos y avisos en segundo plano | `handleWsEvent`, `followRemoteTurn`, `offerCopy`, `offerAfterReadOnly` |
-| `MainViewModelConversations.kt` | 582 | elegir motor, proyecto y conversación; abrir una; reenganchar un turno; el explorador de carpetas | `selectEngine`, `selectProject`, `selectConversation`, `openConversation`, `resumeAfterReconnect` |
-| `MainViewModelGit.kt` | 420 | commits, `push`, rótulos de pasos, terminal y acciones sobre la conversación | `submitGitCommit`, `runGitPush`, `generateAiCommitMessage` |
-| `MainViewModelRelay.kt` | 359 | relevos a otro agente, métricas, MCP, actualizaciones y exportar una tarea | `openRelay`, `continueRelayInCopy`, `loadRelayPreview`, `closeRelay` |
-| `MainViewModelSession.kt` | 357 | modelo, modo y esfuerzo; prompts guardados; comandos de barra; registros del servidor | `selectModel`, `selectMode`, `applyMode`, `selectEffort`, `onPromptsOpened` |
-| `MainViewModelVoice.kt` | 295 | dictado, modo Live y los interruptores de sandbox y compartir | `toggleDictation`, `onSystemSpeechResult`, `startLiveMode`, `startLiveWhenReady` |
-| `MainViewModelKnowledge.kt` | 243 | pistas de cuota y de tarea, opciones de contexto, ejecuciones interrumpidas y parar tareas | `dismissQuotaOffer`, `resumeAfterQuota`, `offerTaskHint`, `dismissCompactHint` |
-| `MainViewModelTools.kt` | 190 | contenido compartido, artefactos, reintentos e importar conversaciones del escritorio | `addSharedContent`, `openArtifact`, `retryPrompt`, `refreshQuota` |
+| `MainViewModelQueue.kt` | 706 | envío de mensajes, cola local y del servidor, `executePromptNow`, vigilante de la respuesta | `sendPrompt`, `flushOutbox`, `tryFlushNextQueuedPrompt`, `executePromptNow`, `startStreamWatchdog` |
+| `MainViewModelEvents.kt` | 862 | eventos de un turno en curso, continuar en una copia, fallos y avisos en segundo plano | `handleWsEvent`, `followRemoteTurn`, `offerCopy`, `offerAfterReadOnly` |
+| `MainViewModelConversations.kt` | 767 | elegir motor, proyecto y conversación; abrir una; reenganchar un turno; el explorador de carpetas | `selectEngine`, `selectProject`, `selectConversation`, `openConversation`, `resumeAfterReconnect` |
+| `MainViewModelGit.kt` | 428 | commits, `push`, rótulos de pasos, terminal y acciones sobre la conversación | `submitGitCommit`, `runGitPush`, `generateAiCommitMessage` |
+| `MainViewModelRelay.kt` | 383 | relevos a otro agente, métricas, MCP, actualizaciones y exportar una tarea | `openRelay`, `continueRelayInCopy`, `loadRelayPreview`, `closeRelay` |
+| `MainViewModelSession.kt` | 397 | modelo, modo y esfuerzo; prompts guardados; comandos de barra; registros del servidor | `selectModel`, `selectMode`, `applyMode`, `selectEffort`, `onPromptsOpened` |
+| `MainViewModelVoice.kt` | 303 | dictado, modo Live y los interruptores de sandbox y compartir | `toggleDictation`, `onSystemSpeechResult`, `startLiveMode`, `startLiveWhenReady` |
+| `MainViewModelKnowledge.kt` | 288 | pistas de cuota y de tarea, opciones de contexto, ejecuciones interrumpidas y parar tareas | `dismissQuotaOffer`, `resumeAfterQuota`, `offerTaskHint`, `dismissCompactHint` |
+| `MainViewModelTools.kt` | 191 | contenido compartido, artefactos, reintentos e importar conversaciones del escritorio | `addSharedContent`, `openArtifact`, `retryPrompt`, `refreshQuota` |
 | `MainViewModelOrchestrator.kt` | 42 | lo que el resto del chat pregunta del orquestador | `isOrchestrating`, `markSeenOnScreen`, `ownerNoticeText`, `proposalRows` |
-| `MainViewModelOffline.kt` | 101 | copia cifrada de las últimas conversaciones (UX-8) | `watchOfflineCopy`, `showLastChatFromCopy`, `forgetOfflineCopy` |
+| `MainViewModelOffline.kt` | 109 | copia cifrada de las últimas conversaciones (UX-8) | `watchOfflineCopy`, `showLastChatFromCopy`, `forgetOfflineCopy` |
 | `MainViewModelDevices.kt` | 60 | aviso de un dispositivo recién emparejado: confirmar o revocar | `watchNewDevices`, `confirmNewDevice`, `revokeNewDevice` |
 | `MainViewModelArtifacts.kt` | 57 | galería de artefactos de un proyecto (CAP-23) | `refreshArtifacts`, `removeArtifact` |
 | `MainViewModelNotes.kt` | 31 | notas, resumen y título de la conversación (la lógica de llamada está en `NotesActions`) | — |
@@ -7518,25 +7357,25 @@ servidor; la persistencia propia usa DataStore, SharedPreferences y archivos en 
 | Archivo (líneas) | Propósito | Clases clave |
 |---|---|---|
 | `ArtifactModels.kt` (27) | artefactos que un agente deja en el proyecto (planes, informes) | `ProjectArtifact`, `ProjectArtifactsResponse` |
-| `ChatModels.kt` (382) | mensajes, pasos, preguntas, subagentes, adjuntos, eventos del WebSocket y la cola | `ChatMessage`, `AgentStep`, `WsEvent`, `QueuedPrompt`, `PendingAttachment`, `QuestionItem`, `ChecklistStep`, `SubagentBadge`, `UploadedImage` |
-| `ClientPreferences.kt` (151) | preferencias del cliente que son de la app, no del servidor | `ClientPreferences`, `ChatStartup`, `ActivityDisplay`, `SpeechDetail`, `PillDetail`, `SpeechKind`; constante `MAX_SEND_COUNTDOWN_SECONDS = 3` |
-| `ConversationModels.kt` (215) | listas de conversaciones, hijos, de escritorio e importación, transcripciones | `ConversationItem`, `ConversationChild`, `DesktopConversationItem`, `ConversationsResponse`, `TranscriptMessage` |
-| `EngineModels.kt` (144) | motores, modelos, cuotas, RAM y CPU, sesiones | `EngineItem`, `EnginesResponse`, `ModelItem`, `ModelsResponse`, `SessionInfo`, `RamInfo`, `CpuInfo` |
-| `EngineNames.kt` (21) | nombres cortos de los motores, en un solo sitio; los motores de conectores toman el nombre que envía el servidor | `object EngineNames` |
+| `ChatModels.kt` (410) | mensajes, pasos, preguntas, subagentes, adjuntos, eventos del WebSocket y la cola | `ChatMessage`, `AgentStep`, `WsEvent`, `QueuedPrompt`, `PendingAttachment`, `QuestionItem`, `ChecklistStep`, `SubagentBadge`, `UploadedImage` |
+| `ClientPreferences.kt` (149) | preferencias del cliente que son de la app, no del servidor | `ClientPreferences`, `ChatStartup`, `ActivityDisplay`, `SpeechDetail`, `PillDetail`, `SpeechKind`; constante `MAX_SEND_COUNTDOWN_SECONDS = 3` |
+| `ConversationModels.kt` (237) | listas de conversaciones, hijos, de escritorio e importación, transcripciones | `ConversationItem`, `ConversationChild`, `DesktopConversationItem`, `ConversationsResponse`, `TranscriptMessage` |
+| `EngineModels.kt` (223) | motores, modelos, cuotas, RAM y CPU, sesiones | `EngineItem`, `EnginesResponse`, `ModelItem`, `ModelsResponse`, `SessionInfo`, `RamInfo`, `CpuInfo` |
+| `EngineNames.kt` (22) | nombres cortos de los motores, en un solo sitio; los motores de conectores toman el nombre que envía el servidor | `object EngineNames` |
 | `GitModels.kt` (168) | estado de Git, historial, `stash`, árboles de trabajo y commits | `GitWorkspaceStatus`, `GitWorkspaceFile`, `GitHistoryItem`, `GitStash`, `GitWorktree`, `GitActionResponse`, `GitGenerateCommitResponse` |
-| `InboxModels.kt` (95) | «Te esperan» y actividad reciente | `InboxItem`, `InboxResponse`, `OwnerNotice`, `EndedRun`, `ActivityItem`, `ActivityEntry` |
-| `KnowledgeModels.kt` (252) | memoria, skills, propuestas, relevos entre motores y tareas vinculadas | `KnowledgeOverview`, `MemoryEntry`, `SkillInfo`, `HandoffPreview`, `RelayState`, `TaskLinks`, `TaskInfo` |
+| `InboxModels.kt` (115) | «Te esperan» y actividad reciente | `InboxItem`, `InboxResponse`, `OwnerNotice`, `EndedRun`, `ActivityItem`, `ActivityEntry` |
+| `KnowledgeModels.kt` (263) | memoria, skills, propuestas, relevos entre motores y tareas vinculadas | `KnowledgeOverview`, `MemoryEntry`, `SkillInfo`, `HandoffPreview`, `RelayState`, `TaskLinks`, `TaskInfo` |
 | `OfflineChatCipher.kt` (36) | cifrado AES-GCM de bytes para la copia offline; la clave la da un proveedor (Keystore) | `OfflineChatCipher` |
-| `OfflineChatCodec.kt` (85) | serializa la copia offline y la recorta (últimos mensajes y tamaño máximo de salida) | `OFFLINE_MAX_MESSAGES`, `OfflineChat`, `OfflineMessage`, `OfflineStep` |
+| `OfflineChatCodec.kt` (101) | serializa la copia offline y la recorta (últimos mensajes y tamaño máximo de salida) | `OFFLINE_MAX_MESSAGES`, `OfflineChat`, `OfflineMessage`, `OfflineStep` |
 | `OfflineChatStore.kt` (90) | archivos de la copia offline por nodo y conversación; máximo de conversaciones por nodo | `OfflineChatStore`, `OFFLINE_MAX_CONVERSATIONS = 20` |
-| `OrchestrationLive.kt` (427) | estado en vivo de una orquestación: tareas, equipo, decisiones y preguntas del dueño | `OrchestrationLiveView`, `LiveRun`, `LiveTeam`, `LiveDecision`, `LiveOwnerQuestion`, `LiveLastAction` |
-| `OrchestrationModels.kt` (271) | orquestaciones, mensajes, planes y el detalle | `OrchestrationItem`, `OrchestrationList`, `OrchestrationPlan`, `OrchestrationMessage`, `OrchestrationDetail` |
+| `OrchestrationLive.kt` (432) | estado en vivo de una orquestación: tareas, equipo, decisiones y preguntas del dueño | `OrchestrationLiveView`, `LiveRun`, `LiveTeam`, `LiveDecision`, `LiveOwnerQuestion`, `LiveLastAction` |
+| `OrchestrationModels.kt` (279) | orquestaciones, mensajes, planes y el detalle | `OrchestrationItem`, `OrchestrationList`, `OrchestrationPlan`, `OrchestrationMessage`, `OrchestrationDetail` |
 | `OrchestrationVersions.kt` (79) | versiones de una orquestación para compararlas | `OrchestrationVersions`, `OrchestrationVersion`, `VersionsPreview`, `VersionsResolved` |
 | `OrchestratorModels.kt` (262) | perfil del orquestador, participantes, ejecutores, opciones de contexto | `OrchestratorProfile`, `OrchestratorParticipant`, `OrchestratorExecutor`, `ContextChoice`, `ContextOptionsResponse` |
 | `ProjectModels.kt` (179) | proyectos, cambios, archivos, contenedores y explorador de carpetas | `ProjectItem`, `ProjectChanges`, `FsBrowseResponse`, `FsFilesResponse`, `DockerContainer` |
-| `QueueStore.kt` (92) | cola local persistida (SharedPreferences y archivos de adjuntos) | `QueueStore`, `StoredPrompt`, `StoredAttachment`, `encodeQueue`, `decodeQueue` |
-| `ServerModels.kt` (215) | estado del servidor, tareas programadas, almacenamiento, novedades y métricas | `ScheduledTask`, `StorageUse`, `News`, `MetricItem`, `TokenRow` |
-| `SettingsRepository.kt` (222) | ajustes de la app y de cada nodo; cifrado del token | `SettingsRepository`, `AppSettings`, `ServerNode`, `DEFAULT_SPEECH_SILENCE_SECONDS` |
+| `QueueStore.kt` (97) | cola local persistida (SharedPreferences y archivos de adjuntos) | `QueueStore`, `StoredPrompt`, `StoredAttachment`, `encodeQueue`, `decodeQueue` |
+| `ServerModels.kt` (315) | estado del servidor, tareas programadas, almacenamiento, novedades y métricas | `ScheduledTask`, `StorageUse`, `News`, `MetricItem`, `TokenRow` |
+| `SettingsRepository.kt` (225) | ajustes de la app y de cada nodo; cifrado del token | `SettingsRepository`, `AppSettings`, `ServerNode`, `DEFAULT_SPEECH_SILENCE_SECONDS` |
 | `SharedLanguage.kt` (12) | el idioma del servidor es el que comparten los clientes; el móvil llama «auto» a «system» | `followSharedLanguage`, `sharedLanguageOf` |
 | `TerminalModels.kt` (50) | terminales con nombre, perfiles y salida | `NamedTerminal`, `TerminalInventory`, `TerminalOutput`, `TerminalProfile` |
 | `TokenCrypto.kt` (78) | cifrado del token y de las copias con una clave de Android Keystore | `TokenCrypto` |
@@ -7625,12 +7464,16 @@ Para leer sin red, las últimas conversaciones se guardan cifradas (UX-8):
 
 - **Dónde:** `filesDir/offline_chat/<hash(nodeId)>/<hash(conversationId)>.bin`. Los nombres son hashes, no ids.
 - **Cuántas:** `OFFLINE_MAX_CONVERSATIONS = 20` por nodo; las más antiguas se borran (`prune`).
-- **Qué:** solo los últimos mensajes (`OFFLINE_MAX_MESSAGES`), y la salida de cada paso se recorta
-  (`OFFLINE_MAX_OUTPUT_CHARS`).
+- **Qué:** solo los últimos mensajes (`OFFLINE_MAX_MESSAGES`), con la salida de cada paso recortada
+  (`OFFLINE_MAX_OUTPUT_CHARS`) y las tarjetas de la respuesta: archivos enviados, libro de pruebas, contrato, lista de
+  tareas, subagentes y artefactos. No guarda el contenido de los archivos, ni lo que espera una respuesta (preguntas,
+  cambios por aplicar): solo el servidor sabe si sigue pendiente.
 - **Cómo:** `OfflineChatCodec` serializa; `OfflineChatCipher` cifra; la escritura va a un `.tmp` y luego se renombra
   (escritura atómica).
-- **Cuándo se usa:** cuando la conexión cae, `onConnectionChanged(false)` llama a `showLastChatFromCopy()`, y la
-  pantalla muestra la copia marcada como tal (`offlineCopyShown`). Al cambiar de nodo, `deleteNode` borra su
+- **Cuándo se usa:** al abrir una conversación, mientras llega el historial del servidor (`paintOfflineCopy`), y cuando la
+  conexión cae (`onConnectionChanged(false)` llama a `showLastChatFromCopy()`). La pantalla la muestra marcada como tal
+  (`offlineCopyShown`). `loadHistoryOnce` se une a la descarga que ya está en marcha en vez de cancelarla en cada
+  reconexión; si lleva más de 30 s, la sustituye. Al cambiar de nodo, `deleteNode` borra su
   carpeta.
 
 `OfflineChatStore.of(context)` devuelve una instancia compartida (`synchronized`).
@@ -7665,7 +7508,7 @@ secciones (`// --- Knowledge ---`, `// --- Terminal ---`, etc.).
 | `NetworkMonitor.kt` (107) | vigila la red por defecto y emite «red restaurada» | `NetworkMonitor`, `shouldEmitOnCapabilitiesChanged` |
 | `RequestActivity.kt` (27) | cuenta las peticiones en curso para la barra de carga; excluye las de fondo | `RequestActivity`, `isQuietRequest` |
 | `ServerFeatures.kt` (27) | qué funciones tiene el servidor conectado (objeto de utilidades; ver el código) | `ServerFeatures` |
-| `UrlSafety.kt` (131) | validación de direcciones, de huellas de certificado y de cabeceras | `isValidCertPin`, `isWellFormedNodeUrl`, `checkNodeFields`, `previewCertificateTrusted` |
+| `UrlSafety.kt` (136) | validación de direcciones, de huellas de certificado y de cabeceras | `isValidCertPin`, `isWellFormedNodeUrl`, `checkNodeFields`, `previewCertificateTrusted` |
 | `ContentUriBody.kt` (36) | cuerpo de petición para enviar un archivo que llega como `content://` del teléfono (por nombre y clase) | `ContentUriBody` |
 
 #### 8.2 Cliente OkHttp
@@ -7837,7 +7680,7 @@ servidor, lo reengancha y reconecta. Así, una red que se corta a mitad de respu
 
 ### 9. Emparejamiento y QR (`qr/`)
 
-Tres archivos: `qr/QrPairingParser.kt` (61 líneas), `qr/ScannedNode.kt` (36 líneas) y los escáneres de
+Tres archivos: `qr/QrPairingParser.kt` (62 líneas), `qr/ScannedNode.kt` (36 líneas) y los escáneres de
 `src/play` y `src/foss`.
 
 **Formato del QR.** `parseQrPairing(raw)` acepta dos formas:
@@ -7977,33 +7820,33 @@ Archivos de `ui/`:
 
 | Archivo (líneas) | Propósito | Entrada |
 |---|---|---|
-| `ChatMessageList.kt` (560) | lista de mensajes, búsqueda dentro del chat, seguir al final | `ChatMessageList`, `ChatMessageSearch`, `FollowChatEnd` |
-| `ChatMessageRow.kt` (318) | una fila de mensaje con sus pasos, adjuntos, permiso y acciones | `ChatMessageRow`, `TaskStatusChip`, `splitQuote` |
+| `ChatMessageList.kt` (600) | lista de mensajes, búsqueda dentro del chat, seguir al final | `ChatMessageList`, `ChatMessageSearch`, `FollowChatEnd` |
+| `ChatMessageRow.kt` (355) | una fila de mensaje con sus pasos, adjuntos, permiso y acciones | `ChatMessageRow`, `TaskStatusChip`, `splitQuote` |
 | `ChatMessageActions.kt` (73) | acciones de un mensaje (copiar, citar, leer en voz alta) | `ChatMessageActions` |
-| `ChatPlaceholder.kt` (19) | qué ocupa el área del chat (esqueleto, bienvenida, lista) | `ChatContent`, `chatContent` |
-| `ChatComposerBar.kt` (389) | tarjeta del compositor: caja de texto, «+», modelo y modo, dictado, enviar/parar/Live | `ChatComposerBar`, `ModelModePill`, `ComposerVoiceButtons` |
+| `ChatPlaceholder.kt` (16) | qué ocupa el área del chat (esqueleto, bienvenida, lista) | `ChatContent`, `chatContent` |
+| `ChatComposerBar.kt` (391) | tarjeta del compositor: caja de texto, «+», modelo y modo, dictado, enviar/parar/Live | `ChatComposerBar`, `ModelModePill`, `ComposerVoiceButtons` |
 | `ChatComposerInput.kt` (200) | la caja de texto con su tratamiento de dictado | `ChatComposerInput`, `ChatDictationWave` |
 | `UserMessageBubble.kt` (146) | burbuja del usuario con imágenes, texto y acciones | `UserMessageBubble` |
 | `AssistantTextBody.kt` (45) | texto de una respuesta, con el aviso de «parado» | `AssistantTextBody` |
 | `AssistantMessageParts.kt` (229) | partes de la burbuja: avatar, plan, subagentes, aviso de parada | `AssistantAvatar`, `ChecklistCard`, `StoppedNotice`, `ArtifactChips` |
-| `AssistantActionsRow.kt` (153) | fila bajo una respuesta: hora, escuchar, copiar, regenerar, tokens | `AssistantActionsRow` |
-| `AssistantFollowUps.kt` (44) | lo que sigue a una respuesta: archivos editados, respuestas sugeridas, plan | `AssistantFollowUps` |
-| `AgentStepsBlock.kt` (428) | la «píldora» de pasos de un turno y la lista que se despliega | `AgentStepsBlock`, `AgentStepRow`, `StepDetailPanel` |
+| `AssistantActionsRow.kt` (157) | fila bajo una respuesta: hora, escuchar, copiar, regenerar, tokens | `AssistantActionsRow` |
+| `AssistantFollowUps.kt` (39) | lo que sigue a una respuesta: archivos editados, plan | `AssistantFollowUps` |
+| `AgentStepsBlock.kt` (463) | la «píldora» de pasos de un turno y la lista que se despliega | `AgentStepsBlock`, `AgentStepRow`, `StepDetailPanel` |
 | `StepEntry.kt` (48) | una entrada de la lista de pasos: un paso o un grupo de herramientas en paralelo | `StepEntry`, `groupParallelSteps` |
 | `StepsSummary.kt` (35) | qué hicieron los pasos (UX-2), en el orden de la píldora | `StepsSummary`, `stepBreakdown` |
 | `ParallelStepsGroup.kt` (110) | grupo de herramientas que corrieron a la vez | `ParallelStepsGroup`, `parallelTitle` |
-| `MessageExtras.kt` (468) | adjuntos e imágenes de un mensaje, tarjeta de ejecución interrumpida, miniaturas | `UriThumbnail`, `RemoteThumbnail`, `FullScreenImageDialog` |
-| `MessageCards.kt` (294) | tarjetas dentro de una respuesta: propuesta de cambio de Git, permiso, archivos descargables | `SandboxDraftCard`, `PermissionCard`, `DownloadableFilesList` |
+| `MessageExtras.kt` (472) | adjuntos e imágenes de un mensaje, tarjeta de ejecución interrumpida, miniaturas | `UriThumbnail`, `RemoteThumbnail`, `FullScreenImageDialog` |
+| `MessageCards.kt` (303) | tarjetas dentro de una respuesta: propuesta de cambio de Git, permiso, archivos descargables | `SandboxDraftCard`, `PermissionCard`, `DownloadableFilesList` |
 | `MessageTime.kt` (86) | la hora de los mensajes y los pasos; la «aurora» de la voz | `MessageTimeLabel`, `formatElapsed`, `AuroraFollowingVoice` |
 | `ConversationMeters.kt` (159) | tokens, medidor de contexto y sus diálogos; vínculos entre conversaciones relevadas | `TokenBar`, `TokenDetailDialog`, `TaskLinksBar` |
-| `EditedFilesCard.kt` (220) | qué archivos cambió un turno y la tarjeta que los lista | `EditedFilesCard`, `extractEditedPaths`, `turnStat` |
+| `EditedFilesCard.kt` (247) | qué archivos cambió un turno y la tarjeta que los lista | `EditedFilesCard`, `extractEditedPaths`, `turnStat` |
 | `BatchSummaryLine.kt` (56) | la línea de resumen de un lote del orquestador (C-51) | `batchLine` |
 | `ErrorText.kt` (36) | traduce un fallo técnico a qué pasó y qué hacer | `readableError` |
-| `RunningTurn.kt` (25) | si un mensaje ya en pantalla es el turno en curso (para no duplicarlo) | `isSamePrompt`, `messagesBeforeRunningTurn` |
+| `RunningTurn.kt` (51) | si un mensaje ya en pantalla es el turno en curso (para no duplicarlo) | `isSamePrompt`, `messagesBeforeRunningTurn` |
 | `FoldIcon.kt` (12) | icono de plegar y desplegar | `foldIcon` |
 | `ImageFiles.kt` (13) | qué rutas son imágenes que el visor puede dibujar | `isImagePath`, `imageSampleSize` |
-| `ListIdentity.kt` (21) | identidad estable de una fila de lista | `ListIdentity` |
-| `LiveFoldRules.kt` (34) | reglas de pliegue de la vista «Worktree» (igual que en la web) | `liveFoldDefault`, `liveNewestFirst` |
+| `ListIdentity.kt` (24) | identidad estable de una fila de lista | `ListIdentity` |
+| `LiveFoldRules.kt` (39) | reglas de pliegue de la vista «Worktree» (igual que en la web) | `liveFoldDefault`, `liveNewestFirst` |
 | `RememberedState.kt` (218) | estado recordado (pliegues, anchuras) con almacén de preferencias o de memoria | `RememberedStore`, `PrefsRememberedStore`, `RememberedChoices` |
 
 **Trampa de este grupo** (ver §18): el compositor no muestra la memoria de contexto; va en el pie de la respuesta (`ConversationMeters`).
@@ -8013,18 +7856,17 @@ Archivos de `ui/`:
 | Archivo (líneas) | Propósito | Entrada |
 |---|---|---|
 | `MainBottomBar.kt` (169) | todo lo que va bajo el chat: cola, adjuntos, sugerencias, avisos, barras de estado y compositor | `MainBottomBar` |
-| `ComposerNotices.kt` (190) | avisos sobre el compositor: propuestas, avisos del dueño, conversación larga, pista de tarea | `ProposalHintBar`, `OwnerNoticeBar`, `CompactHintBar`, `TaskHintBar`, `BackgroundRunBar` |
-| `RunStatusBar.kt` (537) | la barra sobre la entrada cuando el agente espera algo: preguntas, permisos y visores de diffs | `QuestionCard`, `ReplyToBar`, `QuoteBar` |
-| `QueuedPromptsBar.kt` (146) | mensajes en espera, con pausar, editar, enviar ya y quitar | `QueuedPromptsBar` |
-| `QueuedMessageEditor.kt` (165) | editor de un mensaje en espera (texto y adjuntos) | `QueuedMessageEditor` |
+| `ComposerNotices.kt` (192) | avisos sobre el compositor: propuestas, avisos del dueño, conversación larga, pista de tarea | `ProposalHintBar`, `OwnerNoticeBar`, `CompactHintBar`, `TaskHintBar`, `BackgroundRunBar` |
+| `RunStatusBar.kt` (541) | la barra sobre la entrada cuando el agente espera algo: preguntas, permisos y visores de diffs | `QuestionCard`, `ReplyToBar`, `QuoteBar` |
+| `QueuedPromptsBar.kt` (155) | mensajes en espera, con pausar, editar, enviar ya y quitar | `QueuedPromptsBar` |
+| `QueuedMessageEditor.kt` (178) | editor de un mensaje en espera (texto y adjuntos) | `QueuedMessageEditor` |
 | `PendingAttachmentsRow.kt` (145) | miniaturas y chips de lo que se va a adjuntar | `PendingAttachmentsRow` |
-| `AttachmentSheet.kt` (258) | hoja «+» con las fuentes de adjuntos (cámara, galería, archivo, carpeta del proyecto) | `AttachmentSheet` |
+| `AttachmentSheet.kt` (288) | hoja «+» con las fuentes de adjuntos (cámara, galería, archivo, carpeta del proyecto) | `AttachmentSheet` |
 | `SlashMentionMenu.kt` (165) | sugerencias de comandos de barra, prompts guardados y `@archivo` | `SlashMentionMenu` |
-| `SuggestedReplies.kt` (55) | chips de respuestas sugeridas (si el ajuste lo permite) | `SuggestedReplyChips`, `suggestedReplies` |
 | `PlanBar.kt` (96) | barra del plan del agente (pasos hechos y pendientes) | `PlanBar`, `planPending` |
 | `QuestionAnswers.kt` (33) | cómo se combinan las respuestas a varias preguntas | `combinedAnswers`, `questionReplyText` |
-| `QuotaNotice.kt` (41) | texto del aviso de cuota agotada (C-59) | `quotaNoticeText`, `endedOutOfQuota` |
-| `QuotaBarEntry.kt` (145) | un participante del orquestador con su cuota | `quotaBarEntries` |
+| `QuotaNotice.kt` (45) | texto del aviso de cuota agotada (C-59) | `quotaNoticeText`, `endedOutOfQuota` |
+| `QuotaBarEntry.kt` (146) | un participante del orquestador con su cuota | `quotaBarEntries` |
 | `QuotaFormatting.kt` (83) | la cuota que cuenta para el modelo activo y su ventana | `countedQuotaOf`, `quotaColor` |
 | `ConversationBucket.kt` (21) | grupos de la lista de conversaciones (CAP-1) | `conversationBucket` |
 | `PermissionQueue.kt` (40) | cola de peticiones de permiso, para mostrarlas una a una (la clase no tiene documentación propia; ver el código) | `PermissionQueue` |
@@ -8033,20 +7875,20 @@ Archivos de `ui/`:
 
 | Archivo (líneas) | Propósito | Entrada |
 |---|---|---|
-| `MainScreen.kt` (219) | pantalla principal y `MainScreenBody`; el menú de «más» de un mensaje | `MainScreen`, `MessageMoreMenu` |
-| `MainChatLayout.kt` (157) | el chat con su cajón: barra superior, área de mensajes, barra inferior y avisos | `MainChatLayout` |
-| `MainChatArea.kt` (184) | área de mensajes: esqueleto, bienvenida o lista con búsqueda y botón de bajar | `MainChatArea` |
-| `MainTopBar.kt` (250) | barra superior del chat: menú, chip de conexión, herramientas del proyecto, audio y acciones | `MainTopBar`, `TopBarConnectionChip` |
-| `MainTopStrip.kt` (110) | tira de avisos flotantes sobre el chat | `MainTopStrip` |
-| `MainDrawer.kt` (93) | cajón de conversaciones | `MainDrawer` |
+| `MainScreen.kt` (221) | pantalla principal y `MainScreenBody`; el menú de «más» de un mensaje | `MainScreen`, `MessageMoreMenu` |
+| `MainChatLayout.kt` (171) | el chat con su cajón: barra superior, área de mensajes, barra inferior y avisos | `MainChatLayout` |
+| `MainChatArea.kt` (207) | área de mensajes: esqueleto, bienvenida o lista con búsqueda y botón de bajar | `MainChatArea` |
+| `MainTopBar.kt` (288) | barra superior del chat: menú, chip de conexión, herramientas del proyecto, audio y acciones | `MainTopBar`, `TopBarConnectionChip` |
+| `MainTopStrip.kt` (124) | tira de avisos flotantes sobre el chat | `MainTopStrip` |
+| `MainDrawer.kt` (90) | cajón de conversaciones | `MainDrawer` |
 | `components/NavigationDrawerContent.kt` (1 196) | contenido del cajón: motores, proyectos y conversaciones agrupados por estado; la marca de cada motor | `NavigationDrawerContent`, `engineMark` |
-| `MainScreenEffects.kt` (162) | efectos de Compose de la pantalla (carga inicial, avisos de conexión, lista) | `MainScreenEffects`, `rememberChatList`, `ConnectionSnackbars` |
+| `MainScreenEffects.kt` (184) | efectos de Compose de la pantalla (carga inicial, avisos de conexión, lista) | `MainScreenEffects`, `rememberChatList`, `ConnectionSnackbars` |
 | `MainScreenOverlays.kt` (1 005) | hojas, diálogos y capas a pantalla completa de la pantalla principal | `MainScreenOverlays`, `MainExitConfirmation` |
 | `MainScreenUi.kt` (76) | estado transitorio de los controles del chat, cada propiedad con su propio ámbito de lectura | `MainScreenUi` |
-| `MainBack.kt` (22) | qué cierra el gesto «atrás» si no hay una hoja o capa encima | `mainBackTarget`, `MainBackTarget` |
+| `MainBack.kt` (19) | qué cierra el gesto «atrás» si no hay una hoja o capa encima | `mainBackTarget`, `MainBackTarget` |
 | `MainLiveOverlay.kt` (81) | la pantalla de voz Live sobre el chat | `MainLiveOverlay` |
 | `WelcomeState.kt` (290) | conversación vacía: bienvenida, acciones rápidas y el contorno de cuota del compositor | `EmptyWelcomeState`, `QuickActionChip`, `quotaOutline` |
-| `LoroSnackbar.kt` (97) | aviso propio de la app con el loro y acción opcional | `LoroSnackbar`, `loroClipboard` |
+| `LoroSnackbar.kt` (102) | aviso propio de la app con el loro y acción opcional | `LoroSnackbar`, `loroClipboard` |
 | `NewDeviceAlert.kt` (69) | aviso de un dispositivo nuevo emparejado | `NewDeviceAlert` |
 | `FreshShare.kt` (11, en la raíz del paquete) | ¿es un envío «recién compartido»? | `isFreshShare` |
 
@@ -8054,35 +7896,35 @@ Archivos de `ui/`:
 
 | Archivo (líneas) | Propósito | Entrada |
 |---|---|---|
-| `OrchestratorController.kt` (684) | seguir una orquestación en el chat: eventos, mensajes, planes, relevos, principal | `OrchestratorController` |
-| `OrchestratorEvents.kt` (135) | eventos del orquestador como líneas de la burbuja | `OrchestratorEventLines`, `ReportFacts` |
+| `OrchestratorController.kt` (710) | seguir una orquestación en el chat: eventos, mensajes, planes, relevos, principal | `OrchestratorController` |
+| `OrchestratorEvents.kt` (137) | eventos del orquestador como líneas de la burbuja | `OrchestratorEventLines`, `ReportFacts` |
 | `OrchestratorEventRows.kt` (215) | filas de eventos y su detalle | `OrchestratorEventRows` |
 | `OrchestratorQueued.kt` (28) | seguir un mensaje del orquestador que estaba en la cola del servidor | `followQueuedOrchestration` |
 | `OrchestratorReattach.kt` (254) | cuándo y cómo reenganchar una orquestación (SSE y `after_seq`) | `ReattachStep`, `reattachStep`, `StreamSeen` |
-| `OrchestratorStatus.kt` (109) | quién trabaja en la orquestación (A1) | `OrchestratorStatus`, `TaskTone`, `taskStatusLook` |
+| `OrchestratorStatus.kt` (121) | quién trabaja en la orquestación (A1) | `OrchestratorStatus`, `TaskTone`, `taskStatusLook` |
 | `OrchestratorSimpleSetup.kt` (74) | el asistente sencillo de configuración del orquestador | `OrchestratorSimpleSetup` |
 | `OrchestrationLiveController.kt` (282) | la vista «Live» de una orquestación y la tarjeta de equipo sobre el chat (CAP-12) | `OrchestrationLiveController`, `liveBadgeCount` |
 | `OrchestrationLiveGraph.kt` (98) | grafo de carriles de tareas: filas, líneas y columnas | `liveGraphRows`, `LiveGraphRow` |
-| `OrchestrationLiveLayout.kt` (361) | estados de las tareas, su color y sus palabras | `liveState`, `LiveStateInfo`, `liveTaskStateWords` |
+| `OrchestrationLiveLayout.kt` (376) | estados de las tareas, su color y sus palabras | `liveState`, `LiveStateInfo`, `liveTaskStateWords` |
 | `OrchestrationVersionsController.kt` (56) | versiones de una orquestación: vista previa y aplicación | `OrchestrationVersionsController` |
-| `OrchestratorConfigController.kt` (191) | ajustes del orquestador: perfiles, contexto y sugerencias | `OrchestratorConfigController` |
+| `OrchestratorConfigController.kt` (212) | ajustes del orquestador: perfiles, contexto y sugerencias | `OrchestratorConfigController` |
 | `OrchestratorBarSection.kt` (34) | la tira del orquestador sobre el compositor: equipo, contexto y versiones | `OrchestratorBarSection` |
 | `ConversationTeamController.kt` (100) | el equipo de una conversación | `ConversationTeamController` |
-| `components/OrchestratorBar.kt` (468) | barra del orquestador: quién trabaja, cuánto llena está el principal, lotes | `OrchestratorBar`, `BatchesButton` |
-| `components/OrchestratorScreen.kt` (543) | ajustes del orquestador (pantalla sencilla, CAP-29) | `OrchestratorConfigScreen`, `ProfileChips` |
+| `components/OrchestratorBar.kt` (469) | barra del orquestador: quién trabaja, cuánto llena está el principal, lotes | `OrchestratorBar`, `BatchesButton` |
+| `components/OrchestratorScreen.kt` (545) | ajustes del orquestador (pantalla sencilla, CAP-29) | `OrchestratorConfigScreen`, `ProfileChips` |
 | `components/OrchestratorSimpleSections.kt` (349) | partes de los ajustes sencillos: plantillas, «Cómo funciona», «Avanzado» | `TemplateChoices`, `HowItWorksSection`, `EffortChoices` |
-| `components/OrchestrationLiveScreen.kt` (959) | pantalla completa de la orquestación en vivo | `OrchestrationLiveScreen`, `LiveSelection` |
-| `components/OrchestrationLiveCards.kt` (464) | tarjetas de la vista en vivo: panel, cabecera, sección y cuerpo | `LiveCardPane`, `LiveSection` |
-| `components/OrchestrationPlanCard.kt` (138) | plan que espera respuesta: aprobar, cambiar o cancelar | `PlanCardHost`, `PlanAction` |
-| `components/OrchestrationVersions.kt` (304) | tarjetas de versiones: quién, qué se aplica y qué se descarta | `VersionsCardHost`, `versionsStatusText` |
+| `components/OrchestrationLiveScreen.kt` (979) | pantalla completa de la orquestación en vivo | `OrchestrationLiveScreen`, `LiveSelection` |
+| `components/OrchestrationLiveCards.kt` (499) | tarjetas de la vista en vivo: panel, cabecera, sección y cuerpo | `LiveCardPane`, `LiveSection` |
+| `components/OrchestrationPlanCard.kt` (139) | plan que espera respuesta: aprobar, cambiar o cancelar | `PlanCardHost`, `PlanAction` |
+| `components/OrchestrationVersions.kt` (305) | tarjetas de versiones: quién, qué se aplica y qué se descarta | `VersionsCardHost`, `versionsStatusText` |
 | `components/OrchestrationCostViews.kt` (104) | coste y cuota de una orquestación | `LiveCostBlock`, `quotaText` |
 | `components/TeamTalkViews.kt` (129) | respuesta a una pregunta del equipo y decisiones | `TeamAnswerDialog`, `LiveDecisionItem` |
 | `components/BatchCards.kt` (102) | la hoja «Lotes»: una tarjeta por lote | `BatchCards`, `OutcomeBar` |
-| `ui/SubagentsCard.kt` (188) | tarjeta de subagentes de un turno | `SubagentsCard`, `subagentsTitle` |
+| `ui/SubagentsCard.kt` (189) | tarjeta de subagentes de un turno | `SubagentsCard`, `subagentsTitle` |
 | `ui/SubagentsChip.kt` (91) | chip y hoja de subagentes | `SubagentsChip`, `SubagentsSheet` |
 | `ui/SubagentTeam.kt` (81) | fusión de los subagentes que llegan en eventos | `subagentFromEvent`, `mergeSubagents` |
 | `components/PullRequestCard.kt` (117) | pull request de la rama con sus comprobaciones y botones para crear y fusionar (CAP-16) | `PullRequestCard` |
-| `components/ModelAgentSheet.kt` (632) | elegir modelo y agente del orquestador o de un chat; agrupa variantes de un mismo modelo | `ModelAgentSheet`, `groupBaseModels` |
+| `components/ModelAgentSheet.kt` (653) | elegir modelo y agente del orquestador o de un chat; agrupa variantes de un mismo modelo | `ModelAgentSheet`, `groupBaseModels` |
 | `ui/MainViewModelOrchestrator.kt` (42) | lo que el resto del chat pregunta al orquestador | `isOrchestrating` |
 
 **Estado del orquestador en el ViewModel.** `OrchestratorUiState` (en `MainViewModel.kt`) guarda la orquestación
@@ -8094,28 +7936,28 @@ del orquestador son líneas, no pasos (CAP-11).
 
 | Archivo (líneas) | Propósito | Entrada |
 |---|---|---|
-| `ProjectFilesController.kt` (224) (ui) | diffs abiertos y su relectura durante un turno | `ProjectFilesController` |
-| `components/DiffViewerSheet.kt` (870) | visor de diffs: archivos cambiados, comentarios de revisión (COD-01) y su envío al agente | `DiffViewerSheet`, `ChangedFileList`, `StatText` |
-| `components/UnifiedDiffView.kt` (466) | un diff unificado pintado por filas, con intraline | `UnifiedDiffView`, `gitPath` |
+| `ProjectFilesController.kt` (232) (ui) | diffs abiertos y su relectura durante un turno | `ProjectFilesController` |
+| `components/DiffViewerSheet.kt` (852) | visor de diffs: archivos cambiados, comentarios de revisión (COD-01) y su envío al agente | `DiffViewerSheet`, `ChangedFileList`, `StatText` |
+| `components/UnifiedDiffView.kt` (467) | un diff unificado pintado por filas, con intraline | `UnifiedDiffView`, `gitPath` |
 | `components/GitHunkDiff.kt` (84) | diff con «preparar», «quitar de preparados» o «descartar» por bloque | `GitHunkDiff`, `ConfirmGitDialog` |
 | `components/GitWorkspacePanel.kt` (496) | panel de Git: estado, historial, ramas y acciones | `GitWorkspacePanel`, `GitSection` |
 | `components/GitSyncSection.kt` (119) | remoto, cambios guardados aparte y copias de trabajo (COD-09, COD-10) | `GitSyncSection` |
 | `components/RepositoryPanel.kt` (918) | panel de repositorio: carriles de ramas y commits, con sus colores de carril | `RepositoryPanel`, `laneColor` |
 | `components/FolderGroup.kt` (17) | carpeta de archivos cambiados, con sus líneas (CAP-14) | `FolderGroup`, `folderGroups` |
-| `components/CheckpointsDialog.kt` (95) | turnos que cambiaron el proyecto con «volver a antes de este turno» | `CheckpointsDialog` |
+| `components/CheckpointsDialog.kt` (108) | turnos que cambiaron el proyecto con «volver a antes de este turno» | `CheckpointsDialog` |
 | `components/ArtifactsPanel.kt` (161) | galería de artefactos del proyecto (CAP-23) | `ArtifactsPanel` |
 | `components/PreviewAddress.kt` (53) | dirección de la vista previa de una web local | `PreviewAddress`, `address`, `title` |
 | `components/WebPreviewScreen.kt` (371) | vista previa de una web del proyecto en tamaños de pantalla | `WebPreviewScreen`, `initialTabs` |
 | `components/PathText.kt` (59) | ruta de archivo: tramos y elipsis desde el inicio | `StartEllipsisText`, `StatusText`, `looksLikePath` |
-| `components/NewProjectFolderDialog.kt` (53) | nombre de la carpeta de un proyecto nuevo, con Git iniciado salvo que se desactive | `NewProjectFolderDialog` |
+| `components/NewProjectFolderDialog.kt` (54) | nombre de la carpeta de un proyecto nuevo, con Git iniciado salvo que se desactive | `NewProjectFolderDialog` |
 
 #### 11.6 Editor, espacio de trabajo y terminal
 
 | Archivo (líneas) | Propósito | Entrada |
 |---|---|---|
 | `components/WorkspaceScreen.kt` (1 034) | espacio de trabajo: árbol de archivos, pestañas, búsqueda y edición | `WorkspaceScreen`, `WorkspaceTab`, `WorkspaceFilesState`, `SearchScope` |
-| `components/WorkspaceUploads.kt` (45) | archivos que se suben al proyecto desde el teléfono | `PendingUpload`, `uploadFolder` |
-| `components/CodeEditorView.kt` (209) | editor de código (WebView con el editor compartido con la web) | `CodeEditorView`, `CodeEditorController`, `StaticPreview` |
+| `components/WorkspaceUploads.kt` (42) | archivos que se suben al proyecto desde el teléfono | `PendingUpload`, `uploadFolder` |
+| `components/CodeEditorView.kt` (180) | editor de código (WebView con el editor compartido con la web) | `CodeEditorView`, `CodeEditorController`, `StaticPreview` |
 | `components/CodeFileViewerDialog.kt` (238) | visor de un archivo de código a pantalla completa, con zoom de dos dedos | `CodeFileViewerDialog`, `pinchZoomWithoutStealingScroll` |
 | `components/CodeHighlighter.kt` (476) | colorea código para el visor de chat (sin WebView) | `CodeHighlighter`, `CodeKind`, `CodeToken` |
 | `components/EditorExtras.kt` (110) | interruptores del editor (`EditorOptions`) | `EditorOptionsDialog`, `keepsDraft` |
@@ -8124,42 +7966,42 @@ del orquestador son líneas, no pasos (CAP-11).
 | `components/ImageReviewScreen.kt` (154) | revisar imágenes antes de adjuntarlas | `ImageReviewScreen` |
 | `components/ZoomableImage.kt` (119) | imagen con zoom y arrastre sin salir del borde | `ZoomableImage`, `clampPan` |
 | `components/TerminalScreen.kt` (212) | terminal a pantalla completa | `TerminalScreen` |
-| `components/TerminalWorkspacePanel.kt` (656) | panel de terminales: pestañas, perfiles, comandos y «archivo:línea» que abre el editor | `TerminalWorkspacePanel`, `TerminalTab` |
-| `components/TerminalControls.kt` (135) | barra de teclas (Ctrl, Esc, flechas) y búsqueda en la terminal | `TerminalToolbar`, `TerminalKeys`, `TerminalSearchBar` |
+| `components/TerminalWorkspacePanel.kt` (664) | panel de terminales: pestañas, perfiles, comandos y «archivo:línea» que abre el editor | `TerminalWorkspacePanel`, `TerminalTab` |
+| `components/TerminalControls.kt` (120) | barra de teclas (Ctrl, Esc, flechas) y búsqueda en la terminal | `TerminalToolbar`, `TerminalKeys`, `TerminalSearchBar` |
 | `components/TerminalText.kt` (135) | colores de la terminal y enlaces | `TerminalTheme`, `terminalTheme`, `terminalLinks` |
 | `components/MermaidDiagramCard.kt` (423) | diagrama Mermaid en un WebView con su puente | `MermaidDiagramCard`, `buildMermaidHtml`, `MermaidJsBridge` |
 | `components/RichBlockHost.kt` (250) | bloques enriquecidos de una respuesta (`loro-actions`) y su host | `RichBlockHost`, `RichBlockView` |
 | `components/RichBlocks.kt` (155) | bloques `loro-chart` y `loro-actions` (CAP-22): modelo y lectura del JSON | `ChartSpec`, `RichActionKind` |
-| `components/MarkdownText.kt` (510) | Markdown del chat: párrafos, listas, tablas y código | `MarkdownText`, `parseTableRow` |
+| `components/MarkdownText.kt` (582) | Markdown del chat: párrafos, listas, tablas y código | `MarkdownText`, `parseTableRow` |
 | `components/LiveLongText.kt` (97) | texto largo en Live con «mostrar más» | `LiveLongText` |
 
 #### 11.7 Conocimiento, memoria y skills
 
 | Archivo (líneas) | Propósito | Entrada |
 |---|---|---|
-| `KnowledgeController.kt` (335) (ui) | qué proyecto usa la memoria y cómo se guarda cada respuesta | `knowledgeProjectFor`, `knowledgeAnswerFate` |
-| `components/KnowledgeScreen.kt` (579) | pantalla de conocimiento: memorias, propuestas, skills y descubrir | `KnowledgeScreen`, `MemoryBudgetNotice` |
-| `components/SkillDiscovery.kt` (284) | descubrir skills y MCP en el catálogo; instalar | `SkillDiscoveryTab`, `SkillCard` |
+| `KnowledgeController.kt` (360) (ui) | qué proyecto usa la memoria y cómo se guarda cada respuesta | `knowledgeProjectFor`, `knowledgeAnswerFate` |
+| `components/KnowledgeScreen.kt` (610) | pantalla de conocimiento: memorias, propuestas, skills y descubrir | `KnowledgeScreen`, `MemoryBudgetNotice` |
+| `components/SkillDiscovery.kt` (273) | descubrir skills y MCP en el catálogo; instalar | `SkillDiscoveryTab`, `SkillCard` |
 | `components/McpInstaller.kt` (315) | instalador de servidores MCP (C-100) | `McpInstaller`, `McpDiscoveryTab` |
 | `components/McpScreen.kt` (130) | herramientas MCP y los comandos del proyecto (lint, tests, build, deploy) | `McpScreen` |
 | `components/PromptTemplateDialog.kt` (87) | plantillas de prompt con variables automáticas | `PromptTemplateDialog`, `fillTemplate` |
 | `components/PromptsSheet.kt` (373) | prompts guardados: lista, editar y usar | `PromptsSheet`, `PromptEditorDialog` |
-| `components/RelaySheet.kt` (248) | pasar la tarea a otro motor (relevo) | `RelaySheet`, `RelayForm` |
-| `components/ScheduledTasksScreen.kt` (285) | tareas programadas: crear, editar, activar y ejecutar | `ScheduledTasksScreen`, `scheduleText` |
-| `components/NotesActions.kt` (94) | notas, resumen y título de una conversación | `NotesActions`, `ConversationNotesDialog` |
-| `ui/MainViewModelKnowledge.kt` (243) | cuotas, pistas y ejecuciones interrumpidas | `dismissQuotaOffer`, `resumeAfterQuota` |
+| `components/RelaySheet.kt` (238) | pasar la tarea a otro motor (relevo) | `RelaySheet`, `RelayForm` |
+| `components/ScheduledTasksScreen.kt` (625) | tareas programadas: crear, editar, activar y ejecutar | `ScheduledTasksScreen`, `scheduleText` |
+| `components/NotesActions.kt` (95) | notas, resumen y título de una conversación | `NotesActions`, `ConversationNotesDialog` |
+| `ui/MainViewModelKnowledge.kt` (288) | cuotas, pistas y ejecuciones interrumpidas | `dismissQuotaOffer`, `resumeAfterQuota` |
 
 #### 11.8 Ajustes, estado, métricas y mantenimiento
 
 | Archivo (líneas) | Propósito | Entrada |
 |---|---|---|
-| `components/ClientSettingsPages.kt` (905) | ajustes del cliente: resumen en tarjetas de dos columnas (`DashboardTile`), páginas, interruptores | `ClientSettingsPage`, `SettingsSection` |
+| `components/ClientSettingsPages.kt` (838) | ajustes del cliente: resumen en tarjetas de dos columnas (`DashboardTile`), páginas, interruptores | `ClientSettingsPage`, `SettingsSection` |
 | `components/SettingsAndStatusScreen.kt` (1 229) | páginas con pantalla propia (Actualizaciones, MCP, Almacenamiento), servidores y registros | `SettingsAndStatusScreen`, `NodeEditorDialog`, `SwitchRow` |
 | `components/SettingsHit.kt` (54) | búsqueda en Ajustes: a qué página lleva cada resultado (UX-14) | `searchSettings`, `SettingsHit` |
-| `components/UpdatesScreen.kt` (185) | actualizaciones: la app, el servidor y los CLI de los motores | `UpdatesScreen` |
-| `components/MaintenanceScreen.kt` (143) | almacenamiento del servidor y diagnóstico | `MaintenanceScreen`, `sizeText` |
+| `components/UpdatesScreen.kt` (222) | actualizaciones: la app, el servidor y los CLI de los motores | `UpdatesScreen` |
+| `components/MaintenanceScreen.kt` (145) | almacenamiento del servidor y diagnóstico | `MaintenanceScreen`, `sizeText` |
 | `components/MetricsScreen.kt` (260) | estadísticas: relevos, rechazos por cuota, delegaciones y propuestas (solo conteos) | `MetricsScreen` |
-| `components/ServerNodeIcon.kt` (92) | iconos de los nodos (Servidor, portátil, nube…) | `ServerNodeIcon`, `serverIconVector` |
+| `components/ServerNodeIcon.kt` (90) | iconos de los nodos (Servidor, portátil, nube…) | `ServerNodeIcon`, `serverIconVector` |
 | `components/NotConnectingSheet.kt` (46) | qué mirar cuando no se llega al servidor, con un resumen para pedir ayuda | `NotConnectingSheet` |
 | `components/StatusMark.kt` (80) | marca de estado (del que más pide atención al que menos) | `StatusMark`, `engineState`, `SquaresLoader` |
 | `components/HelpBox.kt` (52) | ayuda plegable paso a paso; los comandos se copian para ejecutarlos en el servidor | `HelpBox` |
@@ -8167,19 +8009,19 @@ del orquestador son líneas, no pasos (CAP-11).
 | `components/VoiceSettings.kt` (382) | ajustes de voz: voz de lectura, velocidad, tono, silencio y voces del servidor | `VoiceSettingsPage`, `VoiceCard` |
 | `components/SpeechOnMac.kt` (112) | voces neuronales descargadas en el servidor, compartidas por las filas de ajustes | `SpeechModelsState`, `SpeechModelRow` |
 | `components/Recency.kt` (141) | orden de las listas (reciente, nombre…) y su etiqueta de último uso | `SortMode`, `sortedBy`, `lastUseLabel`, `SortPrefs` |
-| `ui/MainSettingsPage.kt` (137) | la página de Ajustes con sus páginas abiertas desde el resumen | `MainSettingsPage` |
+| `ui/MainSettingsPage.kt` (212) | la página de Ajustes con sus páginas abiertas desde el resumen | `MainSettingsPage` |
 
 #### 11.9 Live y voz en pantalla
 
 | Archivo (líneas) | Propósito | Entrada |
 |---|---|---|
-| `components/LiveVoiceOverlay.kt` (606) | pantalla de Live: fase, transcripción, pausa y envío con cuenta atrás | `LiveVoiceOverlay`, `LivePhase`, `PauseStepper` |
+| `components/LiveVoiceOverlay.kt` (590) | pantalla de Live: fase, transcripción, pausa y envío con cuenta atrás | `LiveVoiceOverlay`, `LivePhase`, `PauseStepper` |
 | `components/LiveFolds.kt` (153) | pliegues de Live (recordados) | `LiveFolds`, `rememberLiveFolds`, `LiveFoldHeader` |
 | `components/LiveTaskTools.kt` (202) | reloj de tarea en Live y el botón de parar | `LiveTaskTools`, `rememberLiveClock`, `LiveStopIcon` |
 | `components/TeamTalkViews.kt` (129) | respuesta a una pregunta del equipo | `TeamAnswerDialog` |
-| `ui/LiveFoldRules.kt` (34) | reglas de pliegue (igual que la web) | `liveFoldDefault` |
-| `ui/MainViewModelVoice.kt` (295) | dictado, modo Live, pausas y envío desde la voz | `toggleDictation`, `startLiveMode` |
-| `ui/ParrotState.kt` (112) | estados del loro (posturas) según el turno | `ParrotState`, `parrotLoops`, `parrotMoves` |
+| `ui/LiveFoldRules.kt` (39) | reglas de pliegue (igual que la web) | `liveFoldDefault` |
+| `ui/MainViewModelVoice.kt` (303) | dictado, modo Live, pausas y envío desde la voz | `toggleDictation`, `startLiveMode` |
+| `ui/ParrotState.kt` (120) | estados del loro (posturas) según el turno | `ParrotState`, `parrotLoops`, `parrotMoves` |
 
 #### 11.10 Iconos, marca y utilidades visuales
 
@@ -8192,8 +8034,8 @@ del orquestador son líneas, no pasos (CAP-11).
 | `components/GeminiAuroraBackground.kt` (171) | fondo de aurora | `GeminiAuroraBackground` |
 | `components/SwipeAway.kt` (46) | aviso que se aparta arrastrando | `Modifier.swipeAway` |
 | `components/FullScreenLayer.kt` (87) | capa a pantalla completa propia de la actividad (no `Dialog`) | `FullScreenHost`, `FullScreenLayer` |
-| `components/LoroSheets.kt` (713) | hojas de Loro: `LoroBottomSheet` y la hoja de acciones del chat | `LoroBottomSheet`, `ChatActionsSheet` |
-| `components/LoroComponents.kt` (659) | controles propios: botones, campos, interruptores, deslizadores, segmentados, casillas | `LoroTextButton`, `LoroTextField`, `LoroSwitch`, `LoroSlider`, `LoroSegmented`, `LoroCheckbox` |
+| `components/LoroSheets.kt` (686) | hojas de Loro: `LoroBottomSheet` y la hoja de acciones del chat | `LoroBottomSheet`, `ChatActionsSheet` |
+| `components/LoroComponents.kt` (704) | controles propios: botones, campos, interruptores, deslizadores, segmentados, casillas | `LoroTextButton`, `LoroTextField`, `LoroSwitch`, `LoroSlider`, `LoroSegmented`, `LoroCheckbox` |
 | `components/LoroIcons.kt` (45) | iconos de Loro (los que no son de Material) | — |
 
 **Controles propios.** Los controles de Loro están en `LoroComponents.kt` (§3.3 y §14). `LoroSegmented` no parte la
@@ -8225,9 +8067,9 @@ se para). El **modo Live** las combina en una conversación.
 | `SpeechText.kt` (79) | limpia lo que no se debe leer (bloques internos de Loro, propuestas, marcas de archivo) | `withoutInternalBlocks`, `proposalStart` |
 | `SpeechAudioFocus.kt` (65) | pide y suelta el foco de audio (otras apps callan mientras Loro habla) | `SpeechAudioFocus` |
 | `BargeInDetector.kt` (37) | detecta voz del usuario sobre el audio que suena (interrupción) | `BargeInDetector` |
-| `VoiceBargeInMonitor.kt` (182) | vigila el micrófono durante la lectura para interrumpir; desactivado con salidas que devuelven el eco | `VoiceBargeInMonitor`, `isEchoingOutput`, `interruptionNeedsCare` |
+| `VoiceBargeInMonitor.kt` (183) | vigila el micrófono durante la lectura para interrumpir; desactivado con salidas que devuelven el eco | `VoiceBargeInMonitor`, `isEchoingOutput`, `interruptionNeedsCare` |
 | `VoiceCommand.kt` (94) | órdenes dichas en voz alta que la app resuelve sin turno del agente (repetir, saltar, ir a un sitio) | `VoiceCommand`, `parseVoiceCommand`, `spokenLocalSummary` |
-| `PermissionVoice.kt` (50) | qué significa una respuesta hablada para un permiso pendiente | `VoiceDecision`, `voicePermissionDecision` |
+| `PermissionVoice.kt` (47) | qué significa una respuesta hablada para un permiso pendiente | `VoiceDecision`, `voicePermissionDecision` |
 | `VoiceDictionary.kt` (26) | correcciones de palabras que el reconocedor suele fallar | `VoiceDictionary` |
 | `VoiceTimeline.kt` (34) | marcas de tiempo del recorrido de la voz (diagnóstico de latencia) | `VoiceTimeline` |
 
@@ -8278,8 +8120,8 @@ Diez archivos (≈900 líneas).
 
 | Archivo (líneas) | Propósito | Clases clave |
 |---|---|---|
-| `TaskMonitorService.kt` (304) | servicio en primer plano que sigue una tarea con la app en segundo plano y avisa de su final, de permisos y de cuotas | `TaskMonitorService` |
-| `NotificationHelper.kt` (161) | canales y avisos de tareas terminadas y decisiones pendientes; descarta avisos vistos | `NotificationHelper`, `isSeen` |
+| `TaskMonitorService.kt` (440) | servicio en primer plano que sigue una tarea con la app en segundo plano y avisa de su final, de permisos y de cuotas | `TaskMonitorService` |
+| `NotificationHelper.kt` (170) | canales y avisos de tareas terminadas y decisiones pendientes; descarta avisos vistos | `NotificationHelper`, `isSeen` |
 | `PermissionActionReceiver.kt` (68) | botones «Permitir» y «Denegar» de la notificación de permiso | `PermissionActionReceiver` |
 | `LiveTileService.kt` (39) | mosaico de Ajustes rápidos «Hablar» | `LiveTileService` |
 | `LiveShortcuts.kt` (34) | atajos de la app hacia Live (ver el código) | `LiveShortcuts` |
@@ -8305,7 +8147,7 @@ Diez archivos (≈900 líneas).
 
 **Trampa:** `TaskMonitorService.start` se llama cuando la app pasa a segundo plano (`setAppForeground(false)`), y
 Android 12 y posteriores limitan arrancar un servicio en primer plano desde segundo plano. Si el sistema lo rechaza,
-la tarea no se sigue con la app fuera. **Pendiente de verificar en dispositivo** (no hay prueba instrumentada que lo cubra).
+la tarea no se sigue con la app fuera. Ninguna prueba instrumentada cubre este caso.
 
 #### 13.3 Canales y avisos (`NotificationHelper`)
 
@@ -8395,7 +8237,6 @@ Los iconos de Material se usan como `Icons.Rounded.*` y `Icons.AutoMirrored.Roun
   (`ui/i18n/Dictionary.kt`, `getResourceAsStream("/loro_es.txt")`).
 - **`AppLanguage`** (`ui/i18n/AppLanguage.kt`): `choose(valor)` con `system`, que usa español si el idioma del móvil es
   `es` y inglés en otro caso. `SharedLanguage.kt` lo relaciona con el idioma que comparten los clientes del servidor.
-  Dónde se guarda exactamente la elección: **pendiente de verificar**.
 - **`tr(text)`** (`AppLanguage.kt:33`): devuelve la traducción si el idioma es español; el texto tal cual si es
   inglés o si no hay entrada. Usa un caché LRU de 2 000 entradas para los patrones.
 - **`Text`** (`ui/i18n/Text.kt`): el `Text` de Material que traduce. Las pantallas lo importan; fuera de Compose se
@@ -8451,7 +8292,7 @@ Todos los archivos `.kt` de `app/src/test` por paquete (el nombre sin extensión
 | `data` | 9 | `AskUserQuestionTest`, `ClientPreferencesTest`, `EngineNamesTest`, `OfflineChatStoreTest`, `OrchestratorSettingsTest`, `PrincipalSentFilesTest`, `PullRequestMergeTest`, `QueueStoreTest`, `SharedLanguageTest` |
 | `network` | 10 | `CancellableCallTest`, `CarNetworkTest`, `CleartextGuardTest`, `DownloadToDiskTest`, `LoroHeadersTest`, `NetworkMonitorTest`, `RequestActivityTest`, `ServerFeaturesTest`, `UrlSafetyTest`, `WebSocketRaceTest` |
 | `qr` | 2 | `QrPairingLinkTest`, `ScannedNodeTest` |
-| `ui` | 54 | `BatchSummaryLineTest`, `ChatPlaceholderTest`, `ChatScrollEndCountTest`, `ConnectionControllerTest`, `DraftStoreTest`, `EditedFilesExtractionTest`, `ErrorTextTest`, `FreshShareTest`, `ImageFilesTest`, `ImageMarksTest`, `IntralineDiffTest`, `KnowledgeProjectTest`, `ListIdentityTest`, `LoroSenderTest`, `MainBackTest`, `MainScreenUiSavedTest`, `OrchestrationCostTest`, `OrchestrationLiveTest`, `OrchestrationRunsTest`, `OrchestratorChainsTest`, `OrchestratorEventsTest`, `OrchestratorReattachTest`, `OrchestratorSimpleSetupTest`, `OrchestratorStatusTest`, `OwnerNoticeTest`, `ParrotStateTest`, `PathTextTest`, `PermissionQueueTest`, `PermissionReplayTest`, `PlanBarTest`, `PreviewAddressTest`, `PromptTemplateTest`, `QueuePauseTest`, `QuotaNoticeTest`, `RememberedStateTest`, `RetryStatusTest`, `ReviewFixesTest`, `RunningTurnTest`, `SendNowOrchestrationTest`, `SentFilesTest`, `SplitQuoteTest`, `StepEntryTest`, `StepTimeTest`, `StepsSummaryTest`, `SubagentTeamTest`, `SuggestedRepliesTest`, `TeamTalkTest`, `TerminalTextTest`, `ToolbarAudioStateTest`, `TrPatternTest`, `TranslatedTextImportTest`, `TurnChangesStatTest`, `UploadFolderTest`, `ZoomableImageTest` |
+| `ui` | 53 | `BatchSummaryLineTest`, `ChatPlaceholderTest`, `ChatScrollEndCountTest`, `ConnectionControllerTest`, `DraftStoreTest`, `EditedFilesExtractionTest`, `ErrorTextTest`, `FreshShareTest`, `ImageFilesTest`, `ImageMarksTest`, `IntralineDiffTest`, `KnowledgeProjectTest`, `ListIdentityTest`, `LoroSenderTest`, `MainBackTest`, `MainScreenUiSavedTest`, `OrchestrationCostTest`, `OrchestrationLiveTest`, `OrchestrationRunsTest`, `OrchestratorChainsTest`, `OrchestratorEventsTest`, `OrchestratorReattachTest`, `OrchestratorSimpleSetupTest`, `OrchestratorStatusTest`, `OwnerNoticeTest`, `ParrotStateTest`, `PathTextTest`, `PermissionQueueTest`, `PermissionReplayTest`, `PlanBarTest`, `PreviewAddressTest`, `PromptTemplateTest`, `QueuePauseTest`, `QuotaNoticeTest`, `RememberedStateTest`, `RetryStatusTest`, `ReviewFixesTest`, `RunningTurnTest`, `SendNowOrchestrationTest`, `SentFilesTest`, `SplitQuoteTest`, `StepEntryTest`, `StepTimeTest`, `StepsSummaryTest`, `SubagentTeamTest`, `TeamTalkTest`, `TerminalTextTest`, `ToolbarAudioStateTest`, `TrPatternTest`, `TranslatedTextImportTest`, `TurnChangesStatTest`, `UploadFolderTest`, `ZoomableImageTest` |
 | `ui.components` | 21 | `CodeBlockContrastTest`, `CodeHighlighterTest`, `CodeViewerZoomTest`, `ColorParrotTest`, `ConversationBucketsTest`, `FileLinkTest`, `FolderGroupsTest`, `GitPathTest`, `MermaidDiagramTest`, `MisleadingLinkTest`, `ModelAgentSheetGroupTest`, `OrchestrationPlanCardTest`, `OrchestrationVersionsTest`, `OrchestratorQuotaBarsTest`, `PreviewNavigationTest`, `QuestionAnswersTest`, `QuotaScopeTest`, `RecencyTest`, `ReviewMessageTest`, `RichBlocksTest`, `SettingsIndexTest` |
 | `ui.i18n` | 2 | `CoverageTest`, `TranslationTest` |
 | `ui.theme` | 2 | `PaletteContrastTest`, `ThemeCatalogTest` |
@@ -8471,15 +8312,13 @@ el emulador o el móvil .
 
 - **Firma de release:** el repositorio **no define** `signingConfigs` ni contiene un keystore ni `keystore.properties`
   (comprobado con `grep` sobre `app/build.gradle.kts`, `build.gradle.kts` y `settings.gradle.kts`). El flujo de
-  firma del APK de entrega se hace fuera del repositorio. **Pendiente de verificar** dónde está el almacén de claves
-  y quién lo gestiona.
+  firma del APK de entrega se hace fuera del repositorio.
 - **Build de depuración:** `assemblePlayDebug` se firma con la clave de depuración por defecto de Android.
 - **`release`:** `isMinifyEnabled = false` y `proguardFiles(getDefaultProguardFile(…), "proguard-rules.pro")`.
   **`app/proguard-rules.pro` no existe.** Mientras no se active la minificación, el archivo no se usa, pero
   cualquier intento de activarla fallará o quedará sin reglas. Riesgo registrado en §19.
 - **Versión:** `versionCode` y `versionName` fijos en `app/build.gradle.kts`. El flavor `foss` añade `-foss` al nombre.
-- **Actualizaciones:** `UpdatesScreen` muestra la versión de la app, del servidor y de los CLI de los motores; el permiso `REQUEST_INSTALL_PACKAGES` está declarado. Pendiente de verificar el flujo completo de descarga e instalación (no se han leído
-  `UpdatesScreen` ni el servidor de actualizaciones en detalle).
+- **Actualizaciones:** `UpdatesScreen` muestra la versión de la app, del servidor y de los CLI de los motores; el permiso `REQUEST_INSTALL_PACKAGES` está declarado.
 - **Distribución del dueño:** el APK de `playDebug` se entrega a mano a su móvil.
 
 ---
@@ -8526,28 +8365,7 @@ Cada trampa aparece con su síntoma y su solución. Las que vienen del código t
 
 ---
 
-### 19. Pendiente de verificar y riesgos
-
-**Pendiente de verificar**
-
-- **Firma de release:** dónde está el almacén de claves y cómo se firma el APK de entrega (§17). El repositorio no lo
-  contiene.
-- **`proguard-rules.pro` ausente:** `release` lo referencia y no existe. Mientras `isMinifyEnabled` sea `false` no
-  afecta al build; si alguien lo activa, fallará o se quedará sin reglas. Riesgo bajo, deuda real.
-- **`done_with_patch_pending` (C-94):** el estado de informe anunciado en el tablón no aparece en `app/`. Cuando el
-  servidor lo emita, habrá que tratarlo como «pendiente» y no como fallo.
-- **`UpdatesScreen` y el flujo de actualización:** no se han leído en detalle la descarga, la verificación del
-  paquete ni la instalación.
-- **`StepUp` y ajustes:** no se ha comprobado qué acciones piden confirmación biométrica además de las de
-  `MainViewModel.kt:1571`.
-- **`MacRecording.kt`:** el nombre sugiere grabación «para el Mac», pero el archivo graba en el móvil con
-  `AudioRecord` y detecta el fin de frase. Se describe por lo que hace, no por el nombre.
-- **Proporción de `TooManyFunctions`:** `MainViewModel.kt` y otras clases grandes están en la línea base; no se ha
-  medido cuántas funciones privadas nuevas se añadieron desde la última línea base.
-- **`MainUiState`:** tiene unos 140 campos. No se ha revisado si alguno es redundante con los estados de los
-  controladores (riesgo de dos fuentes de verdad).
-
-**Riesgos**
+### 19. Riesgos
 
 | Riesgo | Impacto | Mitigación actual |
 |---|---|---|
@@ -8559,32 +8377,149 @@ Cada trampa aparece con su síntoma y su solución. Las que vienen del código t
 
 ---
 
-### 20. Comprobaciones realizadas en esta redacción
+---
 
-Esta sección describe lo que se hizo para escribir el capítulo. Los resultados de cada comprobación se resumen aquí.
+# 7. Autómatas, confianza y motores nuevos (0.9)
 
-- **Inventario de archivos:** `find app/src -name "*.kt"` y conteo por carpeta (115 archivos de test; 54 000 líneas de
-  `main`; 5 742 de `test`).
-- **Declaraciones de nivel superior:** se extrajeron con `grep` las clases, objetos y funciones de cada archivo para
-  describir su propósito. La descripción de cada archivo se basa en su cabecera, sus declaraciones y el código leído
-  en los puntos clave (ViewModel, cliente de red, cifrado, cola, reconexión, servicio, voz, i18n).
-- **Archivos leídos en detalle:** `network/LoroApiClient.kt` (configuración, TLS, emparejamiento, WebSocket y terminal),
-  `network/CarNetwork.kt`, `network/NetworkMonitor.kt`, `ui/ConnectionController.kt`, `ui/MainViewModel.kt` (estado,
-  `init`, `setAppForeground`, `reconnectAndLoadContext`), `ui/MainViewModelQueue.kt` (`sendPrompt`, `flushOutbox`,
-  `startStreamWatchdog`), `ui/MainViewModelEvents.kt` (tipos de evento), `data/SettingsRepository.kt`,
-  `data/TokenCrypto.kt`, `data/QueueStore.kt`, `data/ChatModels.kt` (`QueuedPrompt`, `WsEvent`), `util/TaskMonitorService.kt`,
-  `util/NotificationHelper.kt`, `util/PermissionActionReceiver.kt`, `util/StepUp.kt`, `voice/VoiceManager.kt`,
-  `voice/SpeechPlayback.kt`, `voice/VoiceDictation.kt`, `qr/QrPairingParser.kt`, `ui/i18n/AppLanguage.kt`,
-  `ui/i18n/Dictionary.kt`, `LoroApp.kt`, `MainActivity.kt` (intents, `onCreate`, orientación),
-  `app/build.gradle.kts`, `gradle/libs.versions.toml`, `detekt.yml`, `detekt-baseline.xml`, `app/src/main/AndroidManifest.xml`,
-  `app/src/foss/AndroidManifest.xml`, `.github/workflows/ci.yml`, `scripts/loro-check.sh`.
-- **Verificaciones concretas:** `grep` de `signingConfig` y `keystore` (sin resultados en los gradle); existencia de
-  `app/proguard-rules.pro` (no existe) y de `app/src/androidTest` (no existe); conteo de entradas de `loro_es.txt`
-  (2 201 líneas, 2 186 con `=>`); conteo de entradas de la línea base de detekt (99 `<ID>`).
-- **Otras comprobaciones:** `grep` de `done_with_patch` en `app/` (sin resultados: solo aparecen `done_with_problems`);
-  recuento de campos de `MainUiState` (142 líneas `val` entre las líneas 87 y 283); rutas de la cola en `queueAction`
-  (`PATCH`/`DELETE /queue/{id}`, `POST /queue/resume`, `DELETE /queue`); `network_security_config.xml` (configuración
-  base en claro y comentario que remite a `UrlSafety.kt`); `qr/ScannedNode.kt` (`mergeScannedNode`, `confirmationFor`).
-- **No se ha compilado ni ejecutado nada.** Este capítulo no cambia código ni lanza Gradle.
+Lo que llegó en la 0.9 y no cabía en los capítulos anteriores. Todos los módulos están en `server/loro_api/`; las rutas, en `routes/`.
 
+## Contenido del capítulo
 
+1. [Autómatas: puestos, historial, plantillas y disparadores](#71-autómatas-puestos-historial-plantillas-y-disparadores)
+2. [Confianza: libro de pruebas, contrato, vigilante de bucles y revisión cruzada](#72-confianza-libro-de-pruebas-contrato-vigilante-de-bucles-y-revisión-cruzada)
+3. [Límites del sistema, contenido de fuera y salida a la red](#73-límites-del-sistema-contenido-de-fuera-y-salida-a-la-red)
+4. [Motores: canario, ayudante, ACP, modelos locales y comparativa](#74-motores-canario-ayudante-acp-modelos-locales-y-comparativa)
+5. [Memoria de trabajo: estado de tarea, correcciones y banco de casos](#75-memoria-de-trabajo-estado-de-tarea-correcciones-y-banco-de-casos)
+6. [Clientes](#76-clientes)
+7. [Archivos de datos nuevos](#77-archivos-de-datos-nuevos)
+8. [Otros módulos y rutas](#78-otros-módulos-y-rutas)
+
+## 7.1 Autómatas: puestos, historial, plantillas y disparadores
+
+- **`team_posts.py`.** Un puesto es una tarea programada con nombre, mandato (zonas de carpetas, qué puede tocar, tope diario de ejecuciones) y forma de dar parte. Vive en `schedules.json` junto a las tareas normales; `is_post()` los distingue. `may_run()` aplica el tope diario con `recent_runs()`; `seal()`/`sealed_environment()` cierran la carpeta del puesto mientras trabaja; `brief()` y `experience_brief()` arman el encargo con lo que el puesto ya vivió. `avatar_of()` elige la cara (una de las doce de `static/avatars`).
+- **`team_history.py`.** `team-history.json`: tres historiales por puesto (ejecuciones, partes y decisiones del dueño). Tras `STREAK = 5` aciertos seguidos propone darle más autonomía; la propuesta se acepta o descarta con `/team/posts/{id}/proposal`. `used_tokens()` suma el consumo de cada ejecución.
+- **`team_templates.py`.** Las plantillas (Guardián de cambios, Revisor, etc.). Los puestos se crean desactivados; los textos se traducen en cada petición según el idioma del cliente.
+- **`team_triggers.py`.** Disparadores además del horario: `day_start`, commit y cambio de rama, `check_failed`, `disk_low` y `quota_low`. Los vigila el código (sin gastar cuota), agrupa los que llegan en pocos minutos y solo cuentan los turnos del dueño (los de los propios puestos no despiertan a nadie). Estado en `team-triggers.json`.
+- **`secretary.py`.** El parte lo reúne el código; solo si hay algo nuevo se llama al modelo más barato para resumirlo.
+- **Rutas.** `/schedules` (GET, POST, PUT, PATCH, DELETE, `/{id}/run`, `/resume`); el GET añade `recent_results` y `working`. `/team/templates`, `/team/posts/{id}/history`, `/team/posts/{id}/proposal`. Cada ejecución guarda `minutes` y `tokens`; los estados finales de `follow_task` son `reported`, `failed` y `stopped`.
+
+## 7.2 Confianza: libro de pruebas, contrato, vigilante de bucles y revisión cruzada
+
+- **`proof_book.py`.** Lee los pasos del turno y clasifica lo que el agente dice haber comprobado: `verified`, `failed`, `masked` (no se puede confirmar: el código de salida no es el de la prueba y su salida no dice cómo acabó), `partial`, `stale` (hubo cambios después) y `unverified`, más avisos. El adaptador de Claude guarda la orden entera del paso (`MAX_COMMAND = 8000`) para que el libro vea las pruebas al final de órdenes largas.
+- **`task_contract.py`.** Contrato de tarea: criterios con órdenes que deben salir con código 0; hasta 3 rondas de corrección; las órdenes no cambian una vez aprobadas. `contracts.json` (se guardan 200). Rutas: `/contracts`, `/contracts/draft`, `/contracts/{id}/cancel`, `/conversations/{cid}/contract`.
+- **`loop_watch.py`.** Función pura que detecta al agente dando vueltas (misma orden, mismo fallo). Solo informa; no corta.
+- **`cross_review.py`** y **`makers.py`.** Revisión adversaria: pide la revisión a un modelo de otro fabricante (`makers` sabe de quién es cada modelo) y lee el veredicto.
+- **`knowledge_stale.py`.** Marca como posiblemente caducado lo aprendido sobre archivos que han cambiado: una consulta a Git por commit, en 2 s como mucho.
+- **`day_after.py`.** Revisión del día siguiente: `day-after.json`, apagada de serie, como mucho una cada 30 minutos y seis al día.
+
+## 7.3 Límites del sistema, contenido de fuera y salida a la red
+
+- **`system_limits.py`.** Encierra al motor con el sistema operativo: Seatbelt (`sandbox-exec`) en macOS, con los sandboxes propios de los motores desactivados dentro; bwrap en Linux (sin limitar la red); nada en Windows. Rutas: `/security/limits` (GET, PUT).
+- **`outside_content.py`.** Cuando el turno ha leído contenido de fuera (web, archivos descargados), lo marca como contaminado y las escrituras de Git y las acciones de proyecto pasan a preguntar.
+- **`egress_proxy.py`.** Proxy CONNECT local en 127.0.0.1 con lista de dominios permitidos; recuerda las negativas. Deja `localhost` abierto al motor (B7, aplazado).
+
+## 7.4 Motores: canario, ayudante, ACP, modelos locales y comparativa
+
+- **`engine_canary.py`.** Comprueba cada motor con peticiones de responder y leer a través del adaptador real. El «grifo» (`Loro --canary-tap`) captura la salida cruda. Distingue roto de «cambió la forma de su salida» comparando con `engine_canary_shapes.json`; resultado en `engine-canary.json`. Rutas: `/engine-canary`, `/engine-canary/run`.
+- **`helper_engine.py`.** Motor ayudante para tareas baratas: ninguno de serie, `one_shot` de solo lectura, nunca revisa.
+- **`acp_engines.py`.** Más motores por ACP: lista fija sacada del registro ACP; Loro nunca los instala. Rutas: `/engines/acp`, `/engines/acp/{agent_id}` (POST, DELETE).
+- **`local_models.py`.** Reconoce modelos locales por el prefijo del proveedor o por un `baseURL` en localhost.
+- **`model_compare.py`.** Repite tareas del banco de casos con otro modelo: primero calibra, dos repeticiones por caso. `model-comparisons.json` y la carpeta `comparisons/`. Rutas: `/models/comparisons` (GET, POST, `/stop`, `/{id}/adopt`, `/{id}/dismiss`).
+
+## 7.5 Memoria de trabajo: estado de tarea, correcciones y banco de casos
+
+- **`task_state.py`.** `task_state/<motor>/<cid>.json`; solo lo escribe el agente con `loro_save_state`. Rutas: `/conversations/{cid}/task-state` (GET, DELETE).
+- **`corrections.py`.** `corrections.sqlite3`: correcciones del dueño; los motivos se guardan 90 días y, tras tres parecidas, se propone una regla.
+- **`case_bank.py`.** `cases.sqlite3` y las referencias Git `refs/loro/cases/<id>`: tareas reales que sirven luego para comparar modelos. Rutas: `/cases/summary`, DELETE `/cases`.
+
+## 7.6 Clientes
+
+- **Web** (`server/loro_api/web/static/`): `schedules.js` (Autómatas: tablero de bots, cifras del equipo, ficha del bot, plantillas y formulario de puestos y tareas), `team-avatars.js` (`LoroAvatars`: avatar daisyUI con anillo, punto y etiqueta de estado), `avatars/*.svg`, `proof-book.js`, `task-contract.js`, `loop-notice.js`, `model-compare.js` y `tab-status.js` (la pestaña del navegador dice cómo va la conversación: título y punto de color en el icono, con el mismo estado que el loro).
+- **Android:** `ui/components/TeamBots.kt` (`BotAvatar`, `BotTile`, `TeamSummary`, `BotBoard`, `BotPage`, `TemplateChip`) y `ui/components/ScheduledTasksScreen.kt`; las caras son `res/drawable-nodpi/bot_<id>.webp`.
+- **Caras:** `tools/avatar-build/` (`loro-faces.mjs` dibuja las doce, `build.mjs` genera SVG y WebP de 256 px con sharp). Se regeneran con `npm run build`; el resultado va al repositorio, así que ni la web ni Android dependen de nada externo.
+
+## 7.7 Archivos de datos nuevos
+
+En la carpeta de datos: `team-history.json`, `team-triggers.json`, `contracts.json`, `engine-canary.json`, `model-comparisons.json`, `comparisons/`, `task_state/`, `corrections.sqlite3`, `cases.sqlite3` y `day-after.json`. Los puestos siguen en `schedules.json`.
+
+## 7.8 Otros módulos y rutas
+
+Piezas pequeñas que los capítulos anteriores no nombran.
+
+**Servidor**
+
+| Archivo | Para qué |
+|---|---|
+| `activity_titles.py` | Títulos cortos para las filas de Actividad. |
+| `app_update.py` | Actualizar la aplicación empaquetada en macOS, Windows y Linux. |
+| `compressed.py` | Respuestas JSON comprimidas para el cliente que las acepta. |
+| `delegation_title.py` | El título con el que se enseña un encargo. |
+| `doctor.py` | El informe de `loro doctor`: nunca lleva claves, tokens ni mensajes. |
+| `engine_paths.py` | Encontrar el programa de un motor que no está en el `PATH` del servidor. |
+| `knowledge_paths.py` | Los archivos del proyecto de los que habla una memoria. |
+| `launch.py` | Cómo se arranca Loro a sí mismo: empaquetado, desde el código o instalado con pip. |
+| `model_names.py` | Los nombres que cada motor da a sus modelos, recordados por id. |
+| `one_shot.py` | Respuestas sueltas de un motor que no debe actuar (mensajes de commit, resúmenes). |
+| `performance.py` | Memoria y procesador del servidor y de los motores que lanzó. |
+| `recency.py` | Cuándo se usó por última vez una conversación o un proyecto, y cuándo se archiva sola. |
+| `running_loro.py` | Reiniciar el Loro que ya estaba abierto al repetir el comando de instalación. |
+| `self_restart.py` | Arrancar Loro de nuevo como otro proceso. |
+| `shell_run.py` | Ejecutar las órdenes de un proyecto con el intérprete propio de cada sistema. |
+| `speech_wheels.py` | Las versiones fijadas de `sherpa-onnx`. |
+| `stream_lines.py` | Leer la salida de un motor línea a línea sin que una enorme corte el turno. |
+| `task_export.py` | Exportar una tarea entera a Markdown, con los secretos ocultos. |
+| `adapters/stoppable.py` | «Detener» también para lo que no tiene proceso propio, como compactar. |
+| `routes/cases.py`, `routes/comparisons.py`, `routes/contracts.py`, `routes/loops.py`, `routes/performance.py` | Las rutas del banco de casos, las comparaciones, los contratos, el detective de bucles y el rendimiento. |
+
+**Web (`web/static/`)**
+
+| Archivo | Para qué |
+|---|---|
+| `activity-cards.js` | Tarjetas de Actividad. |
+| `button-icons.js` | El icono de cada botón de acción, en una sola lista. |
+| `corrections.js` | La pregunta «¿Por qué?» al descartar cambios. |
+| `cross-review.js` | La insignia y la acción de la revisión cruzada. |
+| `model-names.js` | Los modelos con el nombre que les da su motor. |
+| `review-steps.js` | Los pasos de la revisión final, plegados en una línea. |
+| `setup-acp.js`, `setup-automation.js`, `setup-limits.js` | Ajustes: más motores, Automatización y Límites del sistema. |
+| `task-state.js` | El aviso de que un turno siguió desde el estado guardado. |
+
+**Android**
+
+| Archivo | Para qué |
+|---|---|
+| `ActivityCards.kt`, `ActivityCardViews.kt` | Tarjetas de Actividad: reglas y dibujo. |
+| `AcpEnginesCard.kt`, `HelperEngineCard.kt`, `EngineCanary.kt`, `EngineCanaryCard.kt` | Más motores, motor auxiliar y canario. |
+| `AutomationSetting.kt`, `AutomationState.kt`, `AutomationCard.kt` | Los ajustes de Automatización. |
+| `BackgroundRunNotice.kt` | El turno que ya contestó y espera órdenes en segundo plano. |
+| `ButtonIcons.kt`, `PanelSection.kt`, `WorkspaceToolTab.kt` | Piezas comunes: icono de cada botón, cabecera de sección y pestaña del panel. |
+| `ChatHistoryOutcomes.kt` | Recuperar los fallos que el historial de un motor no cuenta. |
+| `ComparisonModels.kt`, `ModelComparisonSection.kt` | Comparar modelos. |
+| `ContractModels.kt`, `ContractEditor.kt`, `ContractEditorDialog.kt`, `ContractCard.kt` | El contrato de tarea. |
+| `CrossReviewStart.kt`, `CrossReviewState.kt`, `CrossReviewBadgeKind.kt`, `ReviewSteps.kt` | La revisión cruzada y los pasos de la revisión final. |
+| `KeepAwakeSetting.kt`, `KeepAwakeState.kt`, `KeepAwakeCard.kt`, `ServerIconOption.kt`, `ServerPrefs.kt`, `ServerPrefsState.kt`, `ServerPrefsCard.kt` | Preferencias del servidor que se cambian desde el móvil. |
+| `KnowledgeLabels.kt`, `LoroApiKnowledge.kt` | Memorias: nombres de las categorías y llamadas al servidor. |
+| `LiveNotice.kt` | La notificación de la tarea en marcha. |
+| `LoopNotice.kt`, `LoopNoticeState.kt`, `LoopNoticeRules.kt`, `LoopNoticeCard.kt`, `LoopCardMode.kt` | El detective de bucles. |
+| `ModelNames.kt` | Los modelos con el nombre que les da su motor. |
+| `PairingFlow.kt` | Emparejar un servidor por QR o a mano. |
+| `PerformanceSnapshot.kt`, `PerformanceState.kt`, `PerformanceCard.kt` | El rendimiento del servidor y de los motores. |
+| `PostAutonomy.kt` | Dónde aplica un puesto sus cambios por sí mismo. |
+| `ProofModels.kt`, `ProofTone.kt` | El libro de pruebas. |
+| `SystemLimitsCard.kt` | Los Límites del sistema. |
+| `TaskStateRules.kt`, `TaskStateState.kt`, `TaskStateSheet.kt` | El estado guardado de una tarea larga. |
+| `WelcomeTour.kt`, `WelcomeTourRules.kt`, `WelcomeTourState.kt` | La bienvenida del primer arranque. |
+| `WhyDialog.kt` | La pregunta «¿Por qué?» al descartar cambios. |
+
+**Rutas**
+
+| Ruta | Para qué |
+|---|---|
+| `POST /conversations/{id}/cross-review` | Pedir a otro motor que intente romper el último cambio de un chat (solo lectura, en una copia). |
+| `POST /knowledge/memories/{id}/confirm` | «Sigue siendo válida»: la memoria se compara desde ahora con el proyecto actual. |
+| `GET /models/names` | El nombre que cada motor dio a sus modelos, por id. |
+| `POST /models/comparisons/stop, /models/comparisons/{id}/adopt, /models/comparisons/{id}/dismiss` | Parar una comparación, quedarse con el modelo propuesto o descartar la propuesta. |
+| `POST /orchestrator/proposals/{id}/dismiss, /orchestrator/suggestions/dismiss, /orchestrator/suggestions/capability/dismiss` | Descartar un equipo propuesto, una sugerencia de aptitud o una de capacidad. |
+| `GET /performance · POST /performance/restart-engine/{pid}` | Consumo del servidor y de los motores; parar un proceso de motor (solo el dueño). |
+| `POST /runs/current/loop` | La respuesta del dueño al detective de bucles: seguir, cambiar de enfoque o detener. |
+| `POST /updates/server` | Actualizar Loro a la versión publicada. |

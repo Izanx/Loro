@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
 import re
 from collections.abc import Callable
@@ -48,6 +49,8 @@ from ..schemas import (
 from ..server_shared import BUSY_MESSAGE, T
 from .context import ServerContext
 
+logger = logging.getLogger("loro-api")
+
 UNTRACKED_PREVIEW_LINES = 300  # the lines of a new file the diff shows
 
 
@@ -64,6 +67,7 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
     save_state = ctx.save_state
     slots = ctx.slots
     state_lock = ctx.state_lock
+    helper = getattr(ctx, "helper", None)
 
     async def conversation_worked_in(conversation_id: str, directory: Path) -> bool:
         """Reading only (SEG-04): a conversation's changes can be seen even if its folder was never opened here."""
@@ -369,6 +373,8 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
             # The conversation's engine and its model, read-only and without tools (REV-031); an engine that
             # cannot run that way is skipped and the default title below is used.
             engine, model = one_shot.session_engine_model(state, cfg_mgr.config)
+            if helper is not None:  # the helper engine, when the owner set one and it can work now
+                engine, model = await helper.pick(engine, model)
             raw_reply = await one_shot.ask_without_tools(cfg_mgr.config, engine, model, ai_prompt)
             # Strip optional markdown code fences
             if raw_reply.startswith("```"):
@@ -608,6 +614,14 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
             # It rewrites files: not while another conversation or an orchestration works in the same project (FSG-12).
             restored: dict[str, Any] = await git_change(
                 target_dir, lambda: turn_changes.restore(cfg_mgr.data_dir, req.conversation_id, target_dir, req.index))
+            if restored.get("restored"):
+                try:
+                    await asyncio.to_thread(ctx.case_bank.mark_outcome, req.conversation_id, "reverted")
+                except Exception:  # noqa: BLE001 - the restore is done: the record must not turn it into an error
+                    logger.warning("The case bank could not note a restore", exc_info=True)
+                ctx.learner.corrected(kind="restored", project=str(target_dir), engine="",
+                                      conversation_id=req.conversation_id, reason=req.reason,
+                                      files=[str(f) for f in restored.get("files") or []])
             return restored
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc

@@ -17,7 +17,7 @@ from .approvals import Approvals
 _ITEM_TYPES = {
     "agentMessage": "agent_message", "reasoning": "reasoning", "commandExecution": "command_execution",
     "fileChange": "file_change", "mcpToolCall": "mcp_tool_call", "webSearch": "web_search",
-    "collabAgentToolCall": "collab_tool_call", "plan": "todo_list",
+    "collabAgentToolCall": "collab_tool_call", "plan": "todo_list", "subAgentActivity": "sub_agent_activity", "toolCall": "tool_call",
 }
 _USAGE = {"input_tokens": "inputTokens", "cached_input_tokens": "cachedInputTokens", "output_tokens": "outputTokens"}
 
@@ -35,6 +35,12 @@ def exec_item(item: dict[str, Any]) -> dict[str, Any] | None:
         shaped["exit_code"] = item.get("exitCode")
     elif kind == "todo_list":
         shaped["text"] = item.get("text") or ""
+    elif kind == "collab_tool_call":
+        shaped["receiver_thread_ids"] = item.get("receiverThreadIds") or item.get("receiver_thread_ids") or []
+        shaped["agents_states"] = item.get("agentsStates") or item.get("agents_states") or {}
+    elif kind == "sub_agent_activity":
+        shaped["agent_thread_id"] = item.get("agentThreadId") or item.get("agent_thread_id") or ""
+        shaped["agent_path"] = item.get("agentPath") or item.get("agent_path") or ""
     if item.get("status") == "declined":
         shaped["status"] = "failed"
     return shaped
@@ -61,6 +67,7 @@ async def turn_events(
 
     usage = dict.fromkeys(_USAGE, 0)
     changes: dict[str, list[str]] = {}  # item -> the files it wants to change, to name them when asking
+    mcp_calls: dict[str, dict[str, Any]] = {}  # item -> its MCP call, to show the progress Codex 0.180 sends
     await send({"id": 1, "method": "initialize", "params": {"clientInfo": {"name": "loro", "version": "1.0"}}})
     async for tag, payload in approvals.lines(proc.stdout, silence_seconds):
         if tag == "ask":
@@ -102,8 +109,14 @@ async def turn_events(
             if item.get("type") == "fileChange":
                 changes[str(item.get("id"))] = [str(c.get("path")) for c in item.get("changes") or [] if c.get("path")]
             shaped = exec_item(item)
+            if shaped is not None and shaped["type"] == "mcp_tool_call":
+                mcp_calls[str(item.get("id"))] = shaped
             if shaped is not None:
                 yield "event", {"type": method.replace("/", "."), "item": shaped}
+        elif method == "item/mcpToolCall/progress":  # Codex 0.180: a long MCP task tells how it goes
+            call = mcp_calls.get(str(params.get("itemId")))
+            if call is not None and params.get("message"):
+                yield "event", {"type": "item.updated", "item": {**call, "progress": str(params["message"])}}
         elif method == "thread/tokenUsage/updated":
             reported = params.get("tokenUsage") or {}
             last = reported.get("last") or {}

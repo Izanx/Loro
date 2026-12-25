@@ -11,9 +11,10 @@ from unittest import mock
 
 from asgi_client import CHAT_END, wait_for_stream, wait_until
 from fakes import ScriptedRegistry
+from posix_only import needs_symlinks
 from starlette.requests import Request
 
-from loro_api import notify_webhook
+from loro_api import notify_webhook, worktrees
 from loro_api.config import ConfigManager
 from loro_api.conversation_copies import CopyStore
 from loro_api.live_run import LiveRun, current_live_run
@@ -72,6 +73,7 @@ class Writer:
 
 
 class CopySafetyTests(unittest.TestCase):
+    @needs_symlinks()
     def test_a_copy_runs_no_hooks_keeps_links_as_links_and_does_not_lose_work(self) -> None:
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             root = Path(tmp).resolve()
@@ -93,6 +95,26 @@ class CopySafetyTests(unittest.TestCase):
             kept = root / "data" / "copies-removed" / f"{copy.id}.patch"
             self.assertIn("nuevo.txt", kept.read_text(encoding="utf-8"))
 
+
+    def test_a_project_in_a_subfolder_sees_its_files_from_its_own_folder(self) -> None:
+        """REV10-A5: a post granted «docs» in repo/app applied repo/docs by itself and never app/docs."""
+        from loro_api.team_posts import in_zones
+
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            root = Path(tmp).resolve()
+            project = root / "repo" / "app"
+            project.mkdir(parents=True)
+            git(root / "repo", "init", "-q", "-b", "main")
+            (project / "a.txt").write_text("uno", encoding="utf-8")
+            git(root / "repo", "add", "-A")
+            git(root / "repo", "commit", "-q", "-m", "init")
+            copy = CopyStore(root / "data" / "copies.json", root / "data" / "copies").create(str(project))
+            files = copy.in_project(["app/docs/guia.md", "docs/fuera.md"])
+            self.assertEqual(files, ["docs/guia.md", "../docs/fuera.md"])
+            self.assertTrue(in_zones(files[:1], ["docs"]))
+            self.assertFalse(in_zones(files[1:], ["docs"]))
+            whole = CopyStore(root / "data2" / "copies.json", root / "data2" / "copies").create(str(root / "repo"))
+            self.assertEqual(whole.in_project(["docs/x.md"]), ["docs/x.md"])
 
 class CopyOverTheServerTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
@@ -348,6 +370,24 @@ class CopyOverTheServerTests(unittest.IsolatedAsyncioTestCase):
 
 
 class OfferedTests(unittest.TestCase):
+    def test_a_copy_whose_changes_cannot_be_read_or_saved_is_not_deleted(self) -> None:
+        """Review 0.9.0: `drop` promised «never just lost» and removed it all the same."""
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            base = Path(tmp).resolve()
+            repo = base / "repo"
+            subprocess.run(["git", "init", "-q", str(repo)], check=True)
+            (repo / "a").write_text("a", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True)
+            subprocess.run(["git", "-C", str(repo), "-c", "user.name=a", "-c", "user.email=a@b", "commit", "-qm", "i"], check=True)
+            store = CopyStore(base / "copies.json", base / "copies")
+            copy = store.create(str(repo))
+            Path(copy.root, "trabajo.txt").write_text("horas", encoding="utf-8")
+            with mock.patch.object(worktrees, "collect", side_effect=worktrees.WorktreeError("broken")):
+                kept = store.drop(copy)
+            assert kept is not None
+            self.assertEqual((kept / "trabajo.txt").read_text(encoding="utf-8"), "horas")
+            self.assertIsNone(store.get(copy.id))
+
     def test_a_busy_git_does_not_stop_a_conversation_from_opening(self) -> None:
         from loro_api import worktrees
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:

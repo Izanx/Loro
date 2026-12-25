@@ -56,7 +56,15 @@ import dev.sergiomoral.loro.ui.theme.LoroMono
 
 // Cards inside an assistant message: Git sandbox draft, permission request and downloadable files.
 @Composable
-internal fun SandboxDraftCard(messageId: String, sb: SandboxDraft, onResolveSandbox: (String, String, Boolean) -> Unit) {
+internal fun SandboxDraftCard(messageId: String, sb: SandboxDraft, onResolveSandbox: (String, String, Boolean, String) -> Unit) {
+    val askWhy = LocalAskWhy.current
+    var asking by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    if (asking) {
+        WhyDialog("Discard these changes?", "Discard", onDismiss = { asking = false }) { reason ->
+            asking = false
+            onResolveSandbox(messageId, sb.id, false, reason)
+        }
+    }
     var diffFullScreen by rememberMessageBoolean("sandbox_full:${sb.id}")
     var diffExpanded by rememberMessageBoolean("sandbox:${sb.id}")
     val resolved = sb.state == "applied" || sb.state == "discarded"
@@ -113,7 +121,7 @@ internal fun SandboxDraftCard(messageId: String, sb: SandboxDraft, onResolveSand
                             .verticalScroll(rememberScrollState())
                             .padding(8.dp)
                     )
-                    LoroTextButton(onClick = { diffFullScreen = true }) {
+                    LoroTextButton(onClick = { diffFullScreen = true }, autoIcon = false) {
                         Icon(Icons.Rounded.Fullscreen, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Full screen")
@@ -139,11 +147,12 @@ internal fun SandboxDraftCard(messageId: String, sb: SandboxDraft, onResolveSand
             if (!resolved && sb.needsApproval) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     LoroTextButton(
-                        onClick = { onResolveSandbox(messageId, sb.id, true) },
+                        onClick = { onResolveSandbox(messageId, sb.id, true, "") },
                         style = LoroButtonStyle.Primary
                     ) { Text("Apply") }
                     LoroTextButton(
-                        onClick = { onResolveSandbox(messageId, sb.id, false) }
+                        // «Why?» first when learning from corrections is on; cancelling it keeps the changes.
+                        onClick = { if (askWhy()) asking = true else onResolveSandbox(messageId, sb.id, false, "") }
                     ) { Text("Discard", color = GeminiError) }
                 }
             }

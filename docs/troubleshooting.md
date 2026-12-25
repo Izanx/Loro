@@ -51,7 +51,7 @@ Where things are:
 ## Updating
 
 - Run the install command again: it updates and keeps your data. **Settings → Maintenance → Updates** does the same with a button.
-- «The repository has no published versions yet» appears until the first release exists in GitHub.
+- «The repository has no published versions yet» means that the repository Loro looks at has no version tags: it happens with a fork of your own, not with the official one.
 - The packaged app (`Loro.app`, `Loro.exe`) downloads its own program and checks its SHA-256 sum. If it cannot write in its folder, it says so: update it by hand from the Releases page.
 
 ## Start over

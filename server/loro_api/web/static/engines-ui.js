@@ -36,8 +36,8 @@ window.LoroEngines = (() => {
 
   function commandBox(command) {
     if (!command) return '';
-    return `<div class="mt-2 flex items-center gap-2 rounded-DEFAULT bg-surface-container-high border border-outline-variant px-3 py-2">
-      <code class="flex-1 min-w-0 overflow-x-auto whitespace-nowrap font-code text-[12.5px] text-primary">${esc(command)}</code>
+    return `<div class="mt-2 flex flex-wrap items-center gap-2 rounded-DEFAULT bg-surface-container-high border border-outline-variant px-3 py-2">
+      <code class="flex-1 min-w-[9rem] break-words font-code text-[12.5px] text-primary">${esc(command)}</code>
       <button type="button" data-engine-action="copy" data-copy="${esc(command)}" class="btn btn-sm shrink-0 gap-1">
         <span class="material-symbols-outlined text-[14px]" aria-hidden="true">content_copy</span>${LoroI18n.t('Copy')}</button></div>`;
   }
@@ -55,7 +55,7 @@ window.LoroEngines = (() => {
 
   function pendingSteps(e) {
     const steps = [];
-    if (!e.status.installed) steps.push(stepBox(1, `Instala ${e.name}`, e.install.explain, e.install.command, e.install.url));
+    if (!e.status.installed) steps.push(stepBox(1, LoroI18n.t('Install {}').replace('{}', e.name), e.install.explain, e.install.command, e.install.url));
     if (!e.status.installed || e.status.logged_in === false) {
       steps.push(stepBox(steps.length + 1, LoroI18n.t('Sign in'), e.login.explain, e.login.command, ''));
     }
@@ -99,9 +99,9 @@ window.LoroEngines = (() => {
       <label class="flex flex-col gap-1"><span class="font-label text-[12px] font-semibold text-on-surface">${LoroI18n.t('Default reasoning')}</span>
         <select data-engine-field="default_effort" class="${selectCls}">
           <option value="">${LoroI18n.t('Default')}</option>
-          ${e.efforts.map((level) => `<option value="${level}" ${s.default_effort === level ? 'selected' : ''}>${esc({ low: LoroI18n.t('Low (fast)'), medium: 'Medio', high: 'Alto', xhigh: LoroI18n.t('Very high'), max: LoroI18n.t('Maximum (slow)') }[level] || level)}</option>`).join('')}
+          ${e.efforts.map((level) => `<option value="${level}" ${s.default_effort === level ? 'selected' : ''}>${esc({ low: LoroI18n.t('Low (fast)'), medium: LoroI18n.t('Medium'), high: LoroI18n.t('High'), xhigh: LoroI18n.t('Very high'), max: LoroI18n.t('Maximum (slow)') }[level] || level)}</option>`).join('')}
         </select>
-        <span class="text-[12px] text-on-surface-variant">More reasoning = more considered answers, but slower and using more.</span></label>
+        <span class="text-[12px] text-on-surface-variant">${LoroI18n.t('More reasoning = more considered answers, but slower and using more.')}</span></label>
       <label class="flex flex-col gap-1"><span class="font-label text-[12px] font-semibold text-on-surface">${LoroI18n.t('Longest silence allowed')}</span>
         <div class="flex items-center gap-2"><input type="number" min="1" max="120" data-engine-field="timeout_minutes" value="${Math.round(s.timeout_seconds / 60)}" class="${inputCls} w-24" />
         <span class="text-[13px] text-on-surface-variant">${LoroI18n.t('minutes')}</span></div>

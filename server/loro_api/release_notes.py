@@ -8,6 +8,27 @@ from . import i18n
 
 NOTES: list[dict[str, Any]] = [
     {
+        "id": "0.9.0",
+        "es": [
+            "Autómatas: puestos que trabajan solos en una copia (secretario con parte diario, guardián de calidad, traducciones, seguridad), con límites que hace cumplir Loro.",
+            "Libro de pruebas: cuando el agente dice «las pruebas pasan», ves el comando que lo demuestra, o por qué no puedes fiarte.",
+            "Contrato de la tarea («+» → «Con contrato») y detective de bucles, que avisa si el agente repite el mismo fallo.",
+            "Límites del sistema (Ajustes → Seguridad): el propio sistema sujeta a los motores en macOS y Linux.",
+            "Trece motores más por ACP (Ajustes → Motores → «Más motores») y modelos locales con OpenCode.",
+            "Las tareas largas guardan su estado y siguen tras un corte; Loro propone reglas a partir de tus correcciones.",
+            "Más ajustes en Automatización, cada uno con su explicación, y Android gana los tipos de artefacto, las copias y la actualización automática.",
+        ],
+        "en": [
+            "Bots: posts that work on their own in a copy (a secretary with a daily report, a quality guardian, translations, security), with limits Loro enforces.",
+            "Proof book: when the agent says «the tests pass», you see the command that proves it, or why you cannot trust it.",
+            "Task contract («+» → «With contract») and the loop detective, which warns you if the agent repeats the same failure.",
+            "System limits (Settings → Security): the system itself holds the engines on macOS and Linux.",
+            "Thirteen more engines through ACP (Settings → Engines → «More engines») and local models through OpenCode.",
+            "Long tasks save their state and go on after a cut; Loro suggests rules from your corrections.",
+            "More settings in Automation, each with its explanation, and Android gains the artifact kinds, the backups and the automatic update.",
+        ],
+    },
+    {
         "id": "2026-12-18",
         "es": [
             "Windows: Loro arranca solo al iniciar sesión, y `loro` escrito en una consola sigue funcionando al cerrarla.",

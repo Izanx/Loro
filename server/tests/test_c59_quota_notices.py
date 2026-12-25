@@ -85,7 +85,7 @@ class ExhaustedResetTests(unittest.TestCase):
 
 class QuotaNoticeOverTheServerTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
-        folder = tempfile.TemporaryDirectory()
+        folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # Windows keeps the databases locked a moment
         self.addCleanup(folder.cleanup)
         self.folder = folder.name
         self.cfg = ConfigManager(data_dir=Path(folder.name) / "data")

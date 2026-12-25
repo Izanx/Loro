@@ -10,7 +10,7 @@ Genera las imágenes de `docs/screenshots/` sin tocar nada real. Necesita el ven
 2. **Qué hay dentro:** `fake_claude.py` es un Claude de guion (stream-json) que lee y edita los archivos reales del proyecto;
    `demo_server.py` inventa los límites de uso de los cuatro motores y pone un `npm` de mentira (`bin/npm`);
    `make_project.py` crea el repositorio.
-3. **Web:** `~/.cache/loro-server-venv/bin/python scripts/readme_demo/shots_web.py /tmp/lo-shots/web [chat orchestrator knowledge themes pairing]`.
+3. **Web:** `~/.cache/loro-server-venv/bin/python scripts/readme_demo/shots_web.py /tmp/lo-shots/web [chat orchestrator knowledge themes pairing team proof]`.
    Chrome sin ventana por el 9229, en inglés, con la zona horaria de Madrid. Cambia el nombre del equipo por uno neutro.
 4. **Móvil:** arranca el emulador (`scripts/android_emulator.sh start`), instala el APK, `adb reverse tcp:8799 tcp:8799`, apunta
    un nodo a `http://127.0.0.1:8799` con el token de arriba, idioma inglés, y la barra de estado limpia (`sysui_demo`, ver

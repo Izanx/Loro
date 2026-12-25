@@ -131,6 +131,8 @@ data class SandboxDraft(
 @Serializable
 data class WsEvent(
     val type: String,
+    /** The turn began with the saved state of the task (first event and end of the turn). */
+    @SerialName("task_state_resumed") val taskStateResumed: Boolean = false,
     @SerialName("conversation_id") val conversationId: String? = null,
     val model: String? = null,
     val workdir: String? = null,
@@ -139,6 +141,8 @@ data class WsEvent(
     @SerialName("step_state") val stepState: String? = null,
     @SerialName("step_index") val stepIndex: Int? = null,
     @SerialName("tool_name") val toolName: String? = null,
+    /** `loop_suspected`: how many times the same command failed the same way. */
+    val count: Int? = null,
     val label: String? = null,
     val detail: String? = null,
     val output: String? = null,
@@ -209,6 +213,10 @@ data class WsEvent(
     @SerialName("skill_proposals") val skillProposals: List<SkillProposal> = emptyList(),
     /** On done: other things the agent left for the owner to review, such as a proposed orchestrator profile (C-54). */
     @SerialName("owner_notices") val ownerNotices: List<OwnerNotice> = emptyList(),
+    /** On done: the proof book of the answer (the checks it claimed and what proves them). */
+    val proof: ProofBook? = null,
+    /** On done: the task contract as this turn left it (Loro ran its commands). */
+    val contract: TaskContract? = null,
     /** `owner_notice` (C-59): one notice for the owner, whatever chat is on screen (an engine out of quota). */
     val notice: OwnerNotice? = null,
     val sandbox: SandboxDraft? = null,
@@ -361,6 +369,18 @@ data class ChatMessage(
     val errorKind: String = "",
     /** Reconnection can see a pending permission before its card has been replayed. */
     val pendingPermissionId: String? = null,
+    /** The card «looks like it is repeating itself», while the turn works and nobody answered it. */
+    val loopNotice: LoopNotice? = null,
+    /** An orchestrator answer whose change another engine tried to break: how it ended (the badge); empty for none. */
+    val reviewState: String = "",
+    /** The checks the answer claimed, beside what proves them; null when it claimed none. */
+    val proof: ProofBook? = null,
+    /** The task contract after this answer: what passed and what failed; null without a contract. */
+    val contract: TaskContract? = null,
+    /** What the owner's answer did («Sent to the agent»…): the card shows it until the turn ends. */
+    val loopSent: String? = null,
+    /** A message of the owner whose turn began with the saved state of the task: it shows the chip «Resumed from the saved state». */
+    val resumedState: Boolean = false,
 )
 
 data class PendingAttachment(
@@ -379,6 +399,10 @@ data class QueuedPrompt(
     val engine: String = "",
     val nodeId: String = "",
     val workdir: String = "",
+    /** What it was written with: it goes out with these, whatever is on screen then. Null: the server decides. */
+    val model: String? = null,
+    val mode: String? = null,
+    val effort: String? = null,
     /** Kept from before the app closed: it goes out only when the user says so. */
     val held: Boolean = false,
     /** The user holds this one back; the others go on. */

@@ -231,13 +231,26 @@ class BackgroundPermissionTests(unittest.IsolatedAsyncioTestCase):
 
 # ----- C-40: agy's silence limit -----------------------------------------------------------------------
 
+# «Ask» with agy goes through `agy acp`.
 FAKE_AGY = """
-import json, sys, time
-print(json.dumps({"event": "permission_request", "request_id": "p1", "tool_name": "run_command", "detail": "ls"}),
-      flush=True)
-sys.stdin.readline()  # the user's answer
-print(json.dumps({"event": "step_update", "step_update": {"step_type": "agent_response", "text_delta": "hecho"}}),
-      flush=True)
+import json, sys
+def send(m): print(json.dumps({"jsonrpc": "2.0", **m}), flush=True)
+for line in sys.stdin:
+    m = json.loads(line); method = m.get("method")
+    if method == "initialize":
+        send({"id": m["id"], "result": {"protocolVersion": 1, "agentCapabilities": {}}})
+    elif method == "session/new":
+        send({"id": m["id"], "result": {"sessionId": "c1"}})
+    elif method == "session/prompt":
+        send({"id": "p1", "method": "session/request_permission", "params": {
+            "toolCall": {"toolCallId": "a", "name": "run_command", "rawInput": {"CommandLine": "ls"}},
+            "options": [{"optionId": "allow", "kind": "allow_once"}, {"optionId": "deny", "kind": "reject_once"}]}})
+        sys.stdin.readline()  # the user's answer
+        send({"method": "session/update", "params": {"sessionId": "c1", "update": {
+            "sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "hecho"}}}})
+        send({"id": m["id"], "result": {"stopReason": "end_turn"}})
+    elif method:
+        send({"id": m["id"], "result": {}})
 """
 
 
@@ -252,7 +265,7 @@ class AgySilenceTests(unittest.IsolatedAsyncioTestCase):
         settings = cfg.engine("agy")
         settings.bin = str(script)
         settings.timeout_seconds = -14  # silence limit of 1 s
-        runtime: dict[str, Any] = {}
+        runtime: dict[str, Any] = {"unread_cids": set()}
         state = {"workdir": str(folder), "safe_mode": True, "conversation_id": None}
         ctx = AgentRunContext(cfg=cfg, runtime=runtime, download_registry={}, load_state=lambda: state,
                               save_state=lambda _s: None, add_recent_workdir=lambda _s, _w: None,
@@ -270,7 +283,8 @@ class AgySilenceTests(unittest.IsolatedAsyncioTestCase):
             run = asyncio.create_task(consume())
             await asyncio.wait_for(asked.wait(), 10)
             await asyncio.sleep(3.5)  # the user takes longer than the silence limit to answer
-            self.assertTrue(await send_permission_decision([runtime], True, "p1"))
+            request = next(ev["request_id"] for ev in events if ev["type"] == "permission_request")
+            self.assertTrue(await send_permission_decision([runtime], True, request))
             await asyncio.wait_for(run, 10)
         self.assertEqual(events[-1]["type"], "done", events)
         self.assertEqual(events[-1]["response"], "hecho")

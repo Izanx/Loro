@@ -9,6 +9,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from posix_only import needs_symlinks
+
 from loro_api import protected_paths, workspace
 from loro_api.engines import extract_send_files
 
@@ -53,6 +55,8 @@ class ProtectedPathsTests(unittest.TestCase):
     def test_normal_files_and_the_working_copies_are_not(self) -> None:
         for path in (self.home / "proyecto" / "informe.md", self.data / "worktrees" / "w1" / "salida.txt"):
             self.assertFalse(protected_paths.is_protected(path), path)
+
+    @needs_symlinks()
 
     def test_a_symlink_or_dotdot_does_not_get_around_it(self) -> None:
         link = self.home / "proyecto" / "inocente.txt"

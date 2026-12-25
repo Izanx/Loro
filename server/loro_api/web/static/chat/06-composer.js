@@ -220,6 +220,14 @@
     function sendOrQueue(quick = false) {
       if (isSwitchingEngine) return;
       const input = document.getElementById('prompt-input');
+      // Until the server says which engine, project and conversation this page shows, a message would go to the wrong
+      // one: it stays in the box and goes out when that is known.
+      if (!contextEverLoaded) {
+        if (!input.value.trim() && !pendingAttachments.length) return;
+        sendWhenLoaded = { quick };
+        window.LoroToast?.show({ icon: 'schedule_send', message: LoroI18n.t('It will be sent when the conversation has loaded') });
+        return;
+      }
       // What is there must not go out alone while the voice is still turning into text: it waits for the text.
       if (!quick && isDictating && recognition) {
         sendAfterDictation = true;
@@ -257,6 +265,7 @@
       }
 
       if (isStreaming || !transportReady()) {
+        LoroContract.drop();  // REV10-M1: it does not go out now, and a later message must not take it
         queuedPrompts.push({ id: newSendId(), prompt, atts, engine: activeEngine, project: activeWorkdir,
           conversation: activeConversationId, orch: LoroOrch.isActive() });
         renderQueue();
@@ -264,6 +273,15 @@
         return;
       }
       executePrompt(prompt, atts);
+    }
+
+    let sendWhenLoaded = null;
+    /** What was sent while the page was still loading goes out now, to the conversation that is on screen. */
+    function sendHeldPrompt() {
+      if (!sendWhenLoaded) return;
+      const { quick } = sendWhenLoaded;
+      sendWhenLoaded = null;
+      sendOrQueue(quick);
     }
 
     /** The orchestrator streams over HTTP; the engines use the chat WebSocket. */
@@ -281,10 +299,12 @@
       stickToEnd = false;
       isStreaming = true;
       updateButtons();
-      messages.push({ role: 'user', text: prompt, atts, steps: [], streaming: false, createdMs: Date.now(), clientId: shownStream });
-      messages.push({ role: 'assistant', text: '', steps: [], streaming: true, turnStartedMs: Date.now(), status: LoroI18n.t('Thinking…'), clientId: shownStream });
+      const liveEpoch = ++liveTurnEpoch;
+      messages.push({ role: 'user', text: prompt, atts, steps: [], streaming: false, createdMs: Date.now(), clientId: shownStream, liveEpoch });
+      messages.push({ role: 'assistant', text: '', steps: [], streaming: true, turnStartedMs: Date.now(), status: LoroI18n.t('Thinking…'), clientId: shownStream, liveEpoch });
       renderMessages();
       if (LoroOrch.isActive()) {
+        LoroContract.drop();
         LoroOrch.execute(prompt, { image_ids: (atts || []).map(a => a.id) });
         return;
       }
@@ -302,6 +322,7 @@
         workdir: activeWorkdir || null,
         conversation_id: activeConversationId,
         image_ids: (atts || []).map(a => a.id),
+        contract_id: LoroContract.take(activeWorkdir, activeConversationId),
       });
       unackedSend = { payload, at: Date.now() };
       socketOwnsTurn = true;
@@ -562,8 +583,9 @@
       chatLoading = false;
       isStreaming = true;
       socketOwnsTurn = true;
-      messages.push({ role: 'user', text: item.prompt, atts: (item.attachments || []).map(a => ({ ...a, url: `/files/${a.id}` })), steps: [], streaming: false, createdMs: Date.now() });
-      messages.push({ role: 'assistant', text: '', steps: [], streaming: true, turnStartedMs: Date.now(), status: LoroI18n.t('Thinking…') });
+      const liveEpoch = ++liveTurnEpoch;
+      messages.push({ role: 'user', text: item.prompt, atts: (item.attachments || []).map(a => ({ ...a, url: `/files/${a.id}` })), steps: [], streaming: false, createdMs: Date.now(), liveEpoch });
+      messages.push({ role: 'assistant', text: '', steps: [], streaming: true, turnStartedMs: Date.now(), status: LoroI18n.t('Thinking…'), liveEpoch });
       updateButtons();
       renderMessages();
     }

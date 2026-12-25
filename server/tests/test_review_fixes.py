@@ -1,4 +1,4 @@
-"""Failures found reviewing the post-optimizacion sprint (interno/sprints/final/revision-codigo-2026-12-08.md)."""
+"""Failures found in the code review of 2026-12-08."""
 
 import json
 import subprocess

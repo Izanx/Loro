@@ -122,7 +122,7 @@ internal fun ClientSettingsPage(
             // Dashboard: one tile per section with its live status; tapping a tile opens its page.
             val tiles = listOf(
                 Triple(SettingsSection.Connection, "${node.displayName} · ${tr(connectionLabel)}", connected),
-                Triple(SettingsSection.Security, if (safeMode) "Safe mode on" else "Safe mode off", true),
+                Triple(SettingsSection.Security, if (safeMode) "Safe mode on" else "Safe mode off", safeMode),
                 Triple(SettingsSection.Engines, tr("${engines.count { it.id !in nodePrefs.hiddenEngines }} visible · $activeName"), engines.any { it.available }),
                 Triple(SettingsSection.Work, "Copies and sharing", true),
                 Triple(SettingsSection.Chat, "Startup and activity", true),
@@ -151,6 +151,9 @@ internal fun ClientSettingsPage(
             }
             // The last one is alone in its row: it takes both columns.
             DashboardTile(Icons.Rounded.MonitorHeart, "Storage and diagnostics", "Conversations, projects and knowledge are never removed here.", true, Modifier.fillMaxWidth()) { onSection(SettingsSection.Storage) }
+            dev.sergiomoral.loro.ui.LocalWelcomeTourOpener.current?.let { open ->
+                LoroTextButton(onClick = open, modifier = Modifier.fillMaxWidth()) { Text("See the welcome tour") }
+            }
         }
         SettingsSection.Engines -> SettingsCard {
             SettingsNote("Preferences are saved on this phone for ${node.displayName}.")
@@ -178,7 +181,7 @@ internal fun ClientSettingsPage(
                     }) { Icon(Icons.Rounded.KeyboardArrowUp, tr("Move ${engine.name} up")) }
                     IconButton(enabled = index < engines.lastIndex, onClick = {
                         update { it.withNode(node.id) { prefs -> prefs.movedEngine(engine.id, 1, engines) } }
-                    }) { Icon(Icons.Rounded.KeyboardArrowDown, "Bajar ${engine.name}") }
+                    }) { Icon(Icons.Rounded.KeyboardArrowDown, tr("Move ${engine.name} down")) }
                 }
             }
             SettingsNote("Mark favourites in the model picker. The last model and mode come back when you switch engine on this phone.")
@@ -208,7 +211,6 @@ internal fun ClientSettingsPage(
             SettingsChoice("Reload the orchestrator when coming back after", listOf(
                 0 to "Never", 10 to "10 s", 30 to "30 s", 60 to "1 min"
             ), client.awayReloadSeconds) { value -> update { it.copy(awayReloadSeconds = value) } }
-            SwitchRow("Suggested next steps", "Chips under the last answer: run the tests, review the changes, summarize", client.suggestedReplies) { v -> update { it.copy(suggestedReplies = v) } }
             SwitchRow("Notices to compact the conversation", "Suggests shortening it when it gets long and each turn costs more", client.compactNotices) { v -> update { it.copy(compactNotices = v) } }
             SwitchRow("Review images before attaching", "Shows the pictures first so you can draw on them or remove some", client.reviewImages) { v -> update { it.copy(reviewImages = v) } }
             SwitchRow("Quota on the model pill", "The model pill border shows the lowest remaining percentage", client.showQuotaOutline) { v -> update { it.copy(showQuotaOutline = v) } }
@@ -542,7 +544,7 @@ internal fun ClientSettingsPage(
                 val facts = listOf(
                     "Loro Android ${version ?: "—"} · $variant",
                     "Connection: $connectionLabel",
-                    "Motor: $activeName",
+                    "${tr("Engine")}: $activeName",
                     tr("Server: ${serverStatus?.serverVersion?.takeIf { it.isNotBlank() } ?: tr("version not reported")}")
                 )
                 facts.forEach { SettingsNote(it) }
@@ -654,7 +656,7 @@ internal fun ClientSettingsPage(
                         }
                         SettingsNote("Turning a category off removes its noise; warnings and errors are always kept.")
                     } else {
-                        SettingsNote("From this phone you can view and download logs. Changing or clearing them is done on the computer, in Settings → System.")
+                        SettingsNote("From this phone you can view and download logs. Changing or clearing them is done on the computer, in Settings → Maintenance.")
                     }
 
                     var filterQuery by remember { mutableStateOf("") }
@@ -765,6 +767,7 @@ internal fun ClientSettingsPage(
         }
         SettingsSection.Voice -> Unit // its own page: VoiceSettingsPage
         SettingsSection.Usage -> Unit
+        SettingsSection.Automation -> Unit // needs the server state: it is drawn by MainSettingsPage (AutomationCard)
         SettingsSection.Updates, SettingsSection.Mcp, SettingsSection.Storage -> Unit // drawn by SettingsAndStatusScreen: they scroll by themselves
     }
 }
@@ -825,7 +828,7 @@ private fun DashboardTile(
                     tint = if (ok) dev.sergiomoral.loro.ui.theme.GeminiSuccess else dev.sergiomoral.loro.ui.theme.GeminiWarning,
                 )
             }
-            Text(title, style = MaterialTheme.typography.titleSmall, color = GeminiText, maxLines = 1,
+            Text(title, style = MaterialTheme.typography.titleSmall, color = GeminiText, maxLines = if (largeText()) 2 else 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             // Always two lines: every tile has the same height whatever the font or the text.
             Text(status, style = MaterialTheme.typography.bodySmall, color = GeminiTextMuted, minLines = 2, maxLines = 2,

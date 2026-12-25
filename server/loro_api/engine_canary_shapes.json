@@ -1,0 +1,2897 @@
+{
+ "agy": {
+  "scenarios": {
+   "answer": {
+    "init": {
+     "conversation_id": [
+      "str"
+     ],
+     "event": [
+      "str"
+     ],
+     "init": [
+      "obj"
+     ],
+     "init.cwd": [
+      "str"
+     ],
+     "init.expanded_commands": [
+      "list"
+     ],
+     "init.expanded_commands[]": [
+      "obj"
+     ],
+     "init.expanded_commands[].name": [
+      "str"
+     ],
+     "init.expanded_commands[].type": [
+      "str"
+     ],
+     "init.model": [
+      "str"
+     ],
+     "init.permission_mode": [
+      "str"
+     ],
+     "init.tools": [
+      "list"
+     ],
+     "init.tools[]": [
+      "str"
+     ]
+    },
+    "result": {
+     "event": [
+      "str"
+     ],
+     "result": [
+      "obj"
+     ],
+     "result.conversation_id": [
+      "str"
+     ],
+     "result.duration_seconds": [
+      "num"
+     ],
+     "result.num_turns": [
+      "num"
+     ],
+     "result.response": [
+      "str"
+     ],
+     "result.status": [
+      "str"
+     ],
+     "result.usage": [
+      "obj"
+     ],
+     "result.usage.cache_read_tokens": [
+      "num"
+     ],
+     "result.usage.input_tokens": [
+      "num"
+     ],
+     "result.usage.output_tokens": [
+      "num"
+     ],
+     "result.usage.thinking_tokens": [
+      "num"
+     ],
+     "result.usage.total_tokens": [
+      "num"
+     ]
+    },
+    "step_update": {
+     "event": [
+      "str"
+     ],
+     "step_update": [
+      "obj"
+     ],
+     "step_update.conversation_id": [
+      "str"
+     ],
+     "step_update.duration_seconds": [
+      "num"
+     ],
+     "step_update.state": [
+      "str"
+     ],
+     "step_update.step_index": [
+      "num"
+     ],
+     "step_update.step_type": [
+      "str"
+     ],
+     "step_update.text_delta": [
+      "str"
+     ],
+     "step_update.usage": [
+      "obj"
+     ],
+     "step_update.usage.cache_read_tokens": [
+      "num"
+     ],
+     "step_update.usage.input_tokens": [
+      "num"
+     ],
+     "step_update.usage.output_tokens": [
+      "num"
+     ],
+     "step_update.usage.thinking_tokens": [
+      "num"
+     ],
+     "step_update.usage.total_tokens": [
+      "num"
+     ]
+    }
+   },
+   "read": {
+    "init": {
+     "conversation_id": [
+      "str"
+     ],
+     "event": [
+      "str"
+     ],
+     "init": [
+      "obj"
+     ],
+     "init.cwd": [
+      "str"
+     ],
+     "init.expanded_commands": [
+      "list"
+     ],
+     "init.expanded_commands[]": [
+      "obj"
+     ],
+     "init.expanded_commands[].name": [
+      "str"
+     ],
+     "init.expanded_commands[].type": [
+      "str"
+     ],
+     "init.model": [
+      "str"
+     ],
+     "init.permission_mode": [
+      "str"
+     ],
+     "init.tools": [
+      "list"
+     ],
+     "init.tools[]": [
+      "str"
+     ]
+    },
+    "result": {
+     "event": [
+      "str"
+     ],
+     "result": [
+      "obj"
+     ],
+     "result.conversation_id": [
+      "str"
+     ],
+     "result.duration_seconds": [
+      "num"
+     ],
+     "result.num_turns": [
+      "num"
+     ],
+     "result.response": [
+      "str"
+     ],
+     "result.status": [
+      "str"
+     ],
+     "result.usage": [
+      "obj"
+     ],
+     "result.usage.cache_read_tokens": [
+      "num"
+     ],
+     "result.usage.input_tokens": [
+      "num"
+     ],
+     "result.usage.output_tokens": [
+      "num"
+     ],
+     "result.usage.thinking_tokens": [
+      "num"
+     ],
+     "result.usage.total_tokens": [
+      "num"
+     ]
+    },
+    "step_update": {
+     "event": [
+      "str"
+     ],
+     "step_update": [
+      "obj"
+     ],
+     "step_update.conversation_id": [
+      "str"
+     ],
+     "step_update.duration_seconds": [
+      "num"
+     ],
+     "step_update.state": [
+      "str"
+     ],
+     "step_update.step_index": [
+      "num"
+     ],
+     "step_update.step_type": [
+      "str"
+     ],
+     "step_update.text_delta": [
+      "str"
+     ],
+     "step_update.tool_info": [
+      "obj"
+     ],
+     "step_update.tool_info.name": [
+      "str"
+     ],
+     "step_update.tool_info.output": [
+      "str"
+     ],
+     "step_update.tool_info.parameters": [
+      "obj"
+     ],
+     "step_update.tool_info.parameters.Path": [
+      "str"
+     ],
+     "step_update.tool_name": [
+      "str"
+     ],
+     "step_update.usage": [
+      "obj"
+     ],
+     "step_update.usage.cache_read_tokens": [
+      "num"
+     ],
+     "step_update.usage.input_tokens": [
+      "num"
+     ],
+     "step_update.usage.output_tokens": [
+      "num"
+     ],
+     "step_update.usage.thinking_tokens": [
+      "num"
+     ],
+     "step_update.usage.total_tokens": [
+      "num"
+     ]
+    }
+   }
+  },
+  "version": "1.6.1"
+ },
+ "claude": {
+  "scenarios": {
+   "answer": {
+    "assistant": {
+     "message": [
+      "obj"
+     ],
+     "message.*": [
+      "list"
+     ],
+     "message.container": [
+      "null"
+     ],
+     "message.content": [
+      "list"
+     ],
+     "message.content[]": [
+      "obj"
+     ],
+     "message.content[].text": [
+      "str"
+     ],
+     "message.content[].type": [
+      "str"
+     ],
+     "message.context_management": [
+      "null"
+     ],
+     "message.diagnostics": [
+      "null"
+     ],
+     "message.id": [
+      "str"
+     ],
+     "message.model": [
+      "str"
+     ],
+     "message.role": [
+      "str"
+     ],
+     "message.stop_details": [
+      "null"
+     ],
+     "message.stop_reason": [
+      "null"
+     ],
+     "message.stop_sequence": [
+      "null"
+     ],
+     "message.type": [
+      "str"
+     ],
+     "message.usage": [
+      "obj"
+     ],
+     "message.usage.cache_creation": [
+      "obj"
+     ],
+     "message.usage.cache_creation.ephemeral_1h_input_tokens": [
+      "num"
+     ],
+     "message.usage.cache_creation.ephemeral_5m_input_tokens": [
+      "num"
+     ],
+     "message.usage.cache_creation_input_tokens": [
+      "num"
+     ],
+     "message.usage.cache_read_input_tokens": [
+      "num"
+     ],
+     "message.usage.inference_geo": [
+      "str"
+     ],
+     "message.usage.input_tokens": [
+      "num"
+     ],
+     "message.usage.output_tokens": [
+      "num"
+     ],
+     "message.usage.service_tier": [
+      "str"
+     ],
+     "message.usage.speed": [
+      "str"
+     ],
+     "parent_tool_use_id": [
+      "null"
+     ],
+     "request_id": [
+      "str"
+     ],
+     "session_id": [
+      "str"
+     ],
+     "timestamp": [
+      "str"
+     ],
+     "type": [
+      "str"
+     ],
+     "uuid": [
+      "str"
+     ]
+    },
+    "rate_limit_event": {
+     "rate_limit_info": [
+      "obj"
+     ],
+     "rate_limit_info.isUsingOverage": [
+      "bool"
+     ],
+     "rate_limit_info.overageDisabledReason": [
+      "str"
+     ],
+     "rate_limit_info.overageStatus": [
+      "str"
+     ],
+     "rate_limit_info.rateLimitType": [
+      "str"
+     ],
+     "rate_limit_info.resetsAt": [
+      "num"
+     ],
+     "rate_limit_info.status": [
+      "str"
+     ],
+     "rate_limit_info.unifiedWindows": [
+      "obj"
+     ],
+     "rate_limit_info.unifiedWindows.five_hour": [
+      "obj"
+     ],
+     "rate_limit_info.unifiedWindows.five_hour.resetsAt": [
+      "num"
+     ],
+     "rate_limit_info.unifiedWindows.five_hour.status": [
+      "str"
+     ],
+     "rate_limit_info.unifiedWindows.five_hour.utilization": [
+      "num"
+     ],
+     "rate_limit_info.unifiedWindows.seven_day": [
+      "obj"
+     ],
+     "rate_limit_info.unifiedWindows.seven_day.resetsAt": [
+      "num"
+     ],
+     "rate_limit_info.unifiedWindows.seven_day.status": [
+      "str"
+     ],
+     "rate_limit_info.unifiedWindows.seven_day.utilization": [
+      "num"
+     ],
+     "rate_limit_info.usageScopes": [
+      "obj"
+     ],
+     "rate_limit_info.usageScopes.others": [
+      "obj"
+     ],
+     "rate_limit_info.usageScopes.others.*": [
+      "obj"
+     ],
+     "session_id": [
+      "str"
+     ],
+     "type": [
+      "str"
+     ],
+     "uuid": [
+      "str"
+     ],
+     "written_at": [
+      "str"
+     ]
+    },
+    "result:success": {
+     "api_error_status": [
+      "null"
+     ],
+     "begun_message_ids": [
+      "list"
+     ],
+     "begun_message_ids[]": [
+      "str"
+     ],
+     "credential_expires_at": [
+      "str"
+     ],
+     "duration_api_ms": [
+      "num"
+     ],
+     "duration_ms": [
+      "num"
+     ],
+     "fast_mode_disabled_reason": [
+      "str"
+     ],
+     "fast_mode_state": [
+      "str"
+     ],
+     "first_content_frame_ms": [
+      "num"
+     ],
+     "is_error": [
+      "bool"
+     ],
+     "modelUsage": [
+      "obj"
+     ],
+     "modelUsage.*": [
+      "obj"
+     ],
+     "modelUsage.*.cacheCreationEphemeral1hInputTokens": [
+      "num"
+     ],
+     "modelUsage.*.cacheCreationEphemeral5mInputTokens": [
+      "num"
+     ],
+     "modelUsage.*.cacheCreationInputTokens": [
+      "num"
+     ],
+     "modelUsage.*.cacheReadInputTokens": [
+      "num"
+     ],
+     "modelUsage.*.canonicalModel": [
+      "str"
+     ],
+     "modelUsage.*.contextWindow": [
+      "num"
+     ],
+     "modelUsage.*.costBasis": [
+      "str"
+     ],
+     "modelUsage.*.costUSD": [
+      "num"
+     ],
+     "modelUsage.*.inputTokens": [
+      "num"
+     ],
+     "modelUsage.*.maxOutputTokens": [
+      "num"
+     ],
+     "modelUsage.*.outputTokens": [
+      "num"
+     ],
+     "modelUsage.*.provider": [
+      "str"
+     ],
+     "modelUsage.*.thinkingTokens": [
+      "num"
+     ],
+     "modelUsage.*.webSearchRequests": [
+      "num"
+     ],
+     "model_usage_since_last_result": [
+      "obj"
+     ],
+     "model_usage_since_last_result.*": [
+      "obj"
+     ],
+     "model_usage_since_last_result.*.cacheCreationEphemeral1hInputTokens": [
+      "num"
+     ],
+     "model_usage_since_last_result.*.cacheCreationEphemeral5mInputTokens": [
+      "num"
+     ],
+     "model_usage_since_last_result.*.cacheCreationInputTokens": [
+      "num"
+     ],
+     "model_usage_since_last_result.*.cacheReadInputTokens": [
+      "num"
+     ],
+     "model_usage_since_last_result.*.canonicalModel": [
+      "str"
+     ],
+     "model_usage_since_last_result.*.contextWindow": [
+      "num"
+     ],
+     "model_usage_since_last_result.*.costBasis": [
+      "str"
+     ],
+     "model_usage_since_last_result.*.costUSD": [
+      "num"
+     ],
+     "model_usage_since_last_result.*.inputTokens": [
+      "num"
+     ],
+     "model_usage_since_last_result.*.maxOutputTokens": [
+      "num"
+     ],
+     "model_usage_since_last_result.*.outputTokens": [
+      "num"
+     ],
+     "model_usage_since_last_result.*.provider": [
+      "str"
+     ],
+     "model_usage_since_last_result.*.thinkingTokens": [
+      "num"
+     ],
+     "model_usage_since_last_result.*.webSearchRequests": [
+      "num"
+     ],
+     "num_turns": [
+      "num"
+     ],
+     "permission_denials": [
+      "list"
+     ],
+     "queued_turn_count": [
+      "num"
+     ],
+     "result": [
+      "str"
+     ],
+     "result_index": [
+      "num"
+     ],
+     "safety_stops": [
+      "num"
+     ],
+     "session_id": [
+      "str"
+     ],
+     "stop_reason": [
+      "str"
+     ],
+     "subagent_stats": [
+      "obj"
+     ],
+     "subagent_stats.by_type": [
+      "obj"
+     ],
+     "subagent_stats.completed": [
+      "num"
+     ],
+     "subagent_stats.failed": [
+      "num"
+     ],
+     "subagent_stats.killed": [
+      "obj"
+     ],
+     "subagent_stats.killed.parent": [
+      "num"
+     ],
+     "subagent_stats.killed.system": [
+      "num"
+     ],
+     "subagent_stats.killed.user": [
+      "num"
+     ],
+     "subagent_stats.max_depth": [
+      "num"
+     ],
+     "subagent_stats.refused": [
+      "obj"
+     ],
+     "subagent_stats.refused.budget": [
+      "num"
+     ],
+     "subagent_stats.refused.concurrency_limit": [
+      "num"
+     ],
+     "subagent_stats.refused.depth_limit": [
+      "num"
+     ],
+     "subagent_stats.requested": [
+      "obj"
+     ],
+     "subagent_stats.requested.background": [
+      "num"
+     ],
+     "subagent_stats.requested.foreground": [
+      "num"
+     ],
+     "subagent_stats.requested.unset": [
+      "num"
+     ],
+     "subagent_stats.spawned": [
+      "num"
+     ],
+     "subagent_stats.spawned_by_subagents": [
+      "num"
+     ],
+     "subagent_stats.started_in_background": [
+      "num"
+     ],
+     "subtype": [
+      "str"
+     ],
+     "terminal_reason": [
+      "str"
+     ],
+     "time_to_request_ms": [
+      "num"
+     ],
+     "total_cost_usd": [
+      "num"
+     ],
+     "ttft_ms": [
+      "num"
+     ],
+     "ttft_stream_ms": [
+      "num"
+     ],
+     "type": [
+      "str"
+     ],
+     "usage": [
+      "obj"
+     ],
+     "usage.cache_creation": [
+      "obj"
+     ],
+     "usage.cache_creation.ephemeral_1h_input_tokens": [
+      "num"
+     ],
+     "usage.cache_creation.ephemeral_5m_input_tokens": [
+      "num"
+     ],
+     "usage.cache_creation_input_tokens": [
+      "num"
+     ],
+     "usage.cache_read_input_tokens": [
+      "num"
+     ],
+     "usage.fallback_credit": [
+      "null"
+     ],
+     "usage.inference_geo": [
+      "str"
+     ],
+     "usage.input_tokens": [
+      "num"
+     ],
+     "usage.iterations": [
+      "list"
+     ],
+     "usage.iterations[]": [
+      "obj"
+     ],
+     "usage.iterations[].cache_creation": [
+      "obj"
+     ],
+     "usage.iterations[].cache_creation_input_tokens": [
+      "num"
+     ],
+     "usage.iterations[].cache_read_input_tokens": [
+      "num"
+     ],
+     "usage.iterations[].input_tokens": [
+      "num"
+     ],
+     "usage.iterations[].output_tokens": [
+      "num"
+     ],
+     "usage.iterations[].type": [
+      "str"
+     ],
+     "usage.output_tokens": [
+      "num"
+     ],
+     "usage.output_tokens_details": [
+      "obj"
+     ],
+     "usage.output_tokens_details.thinking_tokens": [
+      "num"
+     ],
+     "usage.server_tool_use": [
+      "obj"
+     ],
+     "usage.server_tool_use.web_fetch_requests": [
+      "num"
+     ],
+     "usage.server_tool_use.web_search_requests": [
+      "num"
+     ],
+     "usage.service_tier": [
+      "str"
+     ],
+     "usage.speed": [
+      "str"
+     ],
+     "uuid": [
+      "str"
+     ],
+     "written_at": [
+      "str"
+     ]
+    },
+    "stream_event:content_block_delta": {
+     "api_message_id": [
+      "str"
+     ],
+     "event": [
+      "obj"
+     ],
+     "event.delta": [
+      "obj"
+     ],
+     "event.delta.text": [
+      "str"
+     ],
+     "event.delta.type": [
+      "str"
+     ],
+     "event.index": [
+      "num"
+     ],
+     "event.type": [
+      "str"
+     ],
+     "parent_tool_use_id": [
+      "null"
+     ],
+     "session_id": [
+      "str"
+     ],
+     "type": [
+      "str"
+     ],
+     "uuid": [
+      "str"
+     ]
+    },
+    "stream_event:content_block_start": {
+     "api_message_id": [
+      "str"
+     ],
+     "event": [
+      "obj"
+     ],
+     "event.content_block": [
+      "obj"
+     ],
+     "event.content_block.text": [
+      "str"
+     ],
+     "event.content_block.type": [
+      "str"
+     ],
+     "event.index": [
+      "num"
+     ],
+     "event.type": [
+      "str"
+     ],
+     "parent_tool_use_id": [
+      "null"
+     ],
+     "session_id": [
+      "str"
+     ],
+     "type": [
+      "str"
+     ],
+     "uuid": [
+      "str"
+     ]
+    },
+    "stream_event:content_block_stop": {
+     "api_message_id": [
+      "str"
+     ],
+     "event": [
+      "obj"
+     ],
+     "event.index": [
+      "num"
+     ],
+     "event.type": [
+      "str"
+     ],
+     "parent_tool_use_id": [
+      "null"
+     ],
+     "session_id": [
+      "str"
+     ],
+     "type": [
+      "str"
+     ],
+     "uuid": [
+      "str"
+     ]
+    },
+    "stream_event:message_delta": {
+     "api_message_id": [
+      "str"
+     ],
+     "event": [
+      "obj"
+     ],
+     "event.context_management": [
+      "obj"
+     ],
+     "event.context_management.applied_edits": [
+      "list"
+     ],
+     "event.delta": [
+      "obj"
+     ],
+     "event.delta.container": [
+      "null"
+     ],
+     "event.delta.safeguard_results": [
+      "list"
+     ],
+     "event.delta.safeguard_results[]": [
+      "obj",
+      "str"
+     ],
+     "event.delta.stop_details": [
+      "null"
+     ],
+     "event.delta.stop_reason": [
+      "str"
+     ],
+     "event.delta.stop_sequence": [
+      "null"
+     ],
+     "event.type": [
+      "str"
+     ],
+     "event.usage": [
+      "obj"
+     ],
+     "event.usage.cache_creation_input_tokens": [
+      "num"
+     ],
+     "event.usage.cache_read_input_tokens": [
+      "num"
+     ],
+     "event.usage.input_tokens": [
+      "num"
+     ],
+     "event.usage.iterations": [
+      "list"
+     ],
+     "event.usage.iterations[]": [
+      "obj"
+     ],
+     "event.usage.output_tokens": [
+      "num"
+     ],
+     "event.usage.output_tokens_details": [
+      "obj"
+     ],
+     "event.usage.output_tokens_details.thinking_tokens": [
+      "num"
+     ],
+     "parent_tool_use_id": [
+      "null"
+     ],
+     "session_id": [
+      "str"
+     ],
+     "type": [
+      "str"
+     ],
+     "uuid": [
+      "str"
+     ]
+    },
+    "stream_event:message_start": {
+     "api_message_id": [
+      "str"
+     ],
+     "event": [
+      "obj"
+     ],
+     "event.message": [
+      "obj"
+     ],
+     "event.message.*": [
+      "list"
+     ],
+     "event.message.container": [
+      "null"
+     ],
+     "event.message.content": [
+      "list"
+     ],
+     "event.message.context_management": [
+      "null"
+     ],
+     "event.message.diagnostics": [
+      "null"
+     ],
+     "event.message.id": [
+      "str"
+     ],
+     "event.message.model": [
+      "str"
+     ],
+     "event.message.role": [
+      "str"
+     ],
+     "event.message.stop_details": [
+      "null"
+     ],
+     "event.message.stop_reason": [
+      "null"
+     ],
+     "event.message.stop_sequence": [
+      "null"
+     ],
+     "event.message.type": [
+      "str"
+     ],
+     "event.message.usage": [
+      "obj"
+     ],
+     "event.message.usage.cache_creation": [
+      "obj"
+     ],
+     "event.message.usage.cache_creation_input_tokens": [
+      "num"
+     ],
+     "event.message.usage.cache_read_input_tokens": [
+      "num"
+     ],
+     "event.message.usage.inference_geo": [
+      "str"
+     ],
+     "event.message.usage.input_tokens": [
+      "num"
+     ],
+     "event.message.usage.output_tokens": [
+      "num"
+     ],
+     "event.message.usage.service_tier": [
+      "str"
+     ],
+     "event.message.usage.speed": [
+      "str"
+     ],
+     "event.type": [
+      "str"
+     ],
+     "parent_tool_use_id": [
+      "null"
+     ],
+     "session_id": [
+      "str"
+     ],
+     "thinking_display": [
+      "str"
+     ],
+     "ttft_ms": [
+      "num"
+     ],
+     "type": [
+      "str"
+     ],
+     "uuid": [
+      "str"
+     ]
+    },
+    "stream_event:message_stop": {
+     "api_message_id": [
+      "str"
+     ],
+     "event": [
+      "obj"
+     ],
+     "event.type": [
+      "str"
+     ],
+     "parent_tool_use_id": [
+      "null"
+     ],
+     "session_id": [
+      "str"
+     ],
+     "type": [
+      "str"
+     ],
+     "uuid": [
+      "str"
+     ]
+    },
+    "system:init": {
+     "additional_directories": [
+      "list"
+     ],
+     "agents": [
+      "list"
+     ],
+     "agents[]": [
+      "str"
+     ],
+     "analytics_disabled": [
+      "bool"
+     ],
+     "apiKeySource": [
+      "str"
+     ],
+     "capabilities": [
+      "list"
+     ],
+     "capabilities[]": [
+      "str"
+     ],
+     "claude_code_version": [
+      "str"
+     ],
+     "cwd": [
+      "str"
+     ],
+     "fast_mode_disabled_reason": [
+      "str"
+     ],
+     "fast_mode_state": [
+      "str"
+     ],
+     "mcp_servers": [
+      "list"
+     ],
+     "memory_paths": [
+      "obj"
+     ],
+     "memory_paths.auto": [
+      "str"
+     ],
+     "messaging_socket_path": [
+      "str"
+     ],
+     "model": [
+      "str"
+     ],
+     "original_cwd": [
+      "str"
+     ],
+     "output_style": [
+      "str"
+     ],
+     "per_turn_effort_active": [
+      "bool"
+     ],
+     "permissionMode": [
+      "str"
+     ],
+     "plugins": [
+      "list"
+     ],
+     "plugins[]": [
+      "obj"
+     ],
+     "plugins[].name": [
+      "str"
+     ],
+     "plugins[].path": [
+      "str"
+     ],
+     "plugins[].source": [
+      "str"
+     ],
+     "product_feedback_disabled": [
+      "bool"
+     ],
+     "sandbox_enabled": [
+      "bool"
+     ],
+     "served_by_anthropic": [
+      "bool"
+     ],
+     "session_id": [
+      "str"
+     ],
+     "skills": [
+      "list"
+     ],
+     "skills[]": [
+      "str"
+     ],
+     "slash_commands": [
+      "list"
+     ],
+     "slash_commands[]": [
+      "str"
+     ],
+     "subtype": [
+      "str"
+     ],
+     "terminal_slash_commands": [
+      "list"
+     ],
+     "terminal_slash_commands[]": [
+      "str"
+     ],
+     "tools": [
+      "list"
+     ],
+     "tools[]": [
+      "str"
+     ],
+     "type": [
+      "str"
+     ],
+     "ultrathink_available": [
+      "bool"
+     ],
+     "ultrathink_typed_raises": [
+      "bool"
+     ],
+     "uuid": [
+      "str"
+     ],
+     "view_mode": [
+      "str"
+     ],
+     "written_at": [
+      "str"
+     ]
+    },
+    "system:status": {
+     "session_id": [
+      "str"
+     ],
+     "status": [
+      "str"
+     ],
+     "subtype": [
+      "str"
+     ],
+     "type": [
+      "str"
+     ],
+     "uuid": [
+      "str"
+     ],
+     "written_at": [
+      "str"
+     ]
+    }
+   },
+   "read": {
+    "assistant": {
+     "message": [
+      "obj"
+     ],
+     "message.*": [
+      "list"
+     ],
+     "message.container": [
+      "null"
+     ],
+     "message.content": [
+      "list"
+     ],
+     "message.content[]": [
+      "obj"
+     ],
+     "message.content[].caller": [
+      "obj"
+     ],
+     "message.content[].id": [
+      "str"
+     ],
+     "message.content[].input": [
+      "obj"
+     ],
+     "message.content[].name": [
+      "str"
+     ],
+     "message.content[].text": [
+      "str"
+     ],
+     "message.content[].type": [
+      "str"
+     ],
+     "message.context_management": [
+      "null"
+     ],
+     "message.diagnostics": [
+      "null"
+     ],
+     "message.id": [
+      "str"
+     ],
+     "message.model": [
+      "str"
+     ],
+     "message.role": [
+      "str"
+     ],
+     "message.stop_details": [
+      "null"
+     ],
+     "message.stop_reason": [
+      "null"
+     ],
+     "message.stop_sequence": [
+      "null"
+     ],
+     "message.type": [
+      "str"
+     ],
+     "message.usage": [
+      "obj"
+     ],
+     "message.usage.cache_creation": [
+      "obj"
+     ],
+     "message.usage.cache_creation.ephemeral_1h_input_tokens": [
+      "num"
+     ],
+     "message.usage.cache_creation.ephemeral_5m_input_tokens": [
+      "num"
+     ],
+     "message.usage.cache_creation_input_tokens": [
+      "num"
+     ],
+     "message.usage.cache_read_input_tokens": [
+      "num"
+     ],
+     "message.usage.inference_geo": [
+      "str"
+     ],
+     "message.usage.input_tokens": [
+      "num"
+     ],
+     "message.usage.output_tokens": [
+      "num"
+     ],
+     "message.usage.service_tier": [
+      "str"
+     ],
+     "message.usage.speed": [
+      "str"
+     ],
+     "parent_tool_use_id": [
+      "null"
+     ],
+     "request_id": [
+      "str"
+     ],
+     "session_id": [
+      "str"
+     ],
+     "timestamp": [
+      "str"
+     ],
+     "type": [
+      "str"
+     ],
+     "uuid": [
+      "str"
+     ],
+     "wire_tool_inputs": [
+      "obj"
+     ],
+     "wire_tool_inputs.*": [
+      "obj"
+     ],
+     "wire_tool_inputs.*.file_path": [
+      "str"
+     ]
+    },
+    "rate_limit_event": {
+     "rate_limit_info": [
+      "obj"
+     ],
+     "rate_limit_info.isUsingOverage": [
+      "bool"
+     ],
+     "rate_limit_info.overageDisabledReason": [
+      "str"
+     ],
+     "rate_limit_info.overageStatus": [
+      "str"
+     ],
+     "rate_limit_info.rateLimitType": [
+      "str"
+     ],
+     "rate_limit_info.resetsAt": [
+      "num"
+     ],
+     "rate_limit_info.status": [
+      "str"
+     ],
+     "rate_limit_info.unifiedWindows": [
+      "obj"
+     ],
+     "rate_limit_info.unifiedWindows.five_hour": [
+      "obj"
+     ],
+     "rate_limit_info.unifiedWindows.five_hour.resetsAt": [
+      "num"
+     ],
+     "rate_limit_info.unifiedWindows.five_hour.status": [
+      "str"
+     ],
+     "rate_limit_info.unifiedWindows.five_hour.utilization": [
+      "num"
+     ],
+     "rate_limit_info.unifiedWindows.seven_day": [
+      "obj"
+     ],
+     "rate_limit_info.unifiedWindows.seven_day.resetsAt": [
+      "num"
+     ],
+     "rate_limit_info.unifiedWindows.seven_day.status": [
+      "str"
+     ],
+     "rate_limit_info.unifiedWindows.seven_day.utilization": [
+      "num"
+     ],
+     "rate_limit_info.usageScopes": [
+      "obj"
+     ],
+     "rate_limit_info.usageScopes.others": [
+      "obj"
+     ],
+     "rate_limit_info.usageScopes.others.*": [
+      "obj"
+     ],
+     "session_id": [
+      "str"
+     ],
+     "type": [
+      "str"
+     ],
+     "uuid": [
+      "str"
+     ],
+     "written_at": [
+      "str"
+     ]
+    },
+    "result:success": {
+     "api_error_status": [
+      "null"
+     ],
+     "begun_message_ids": [
+      "list"
+     ],
+     "begun_message_ids[]": [
+      "str"
+     ],
+     "credential_expires_at": [
+      "str"
+     ],
+     "duration_api_ms": [
+      "num"
+     ],
+     "duration_ms": [
+      "num"
+     ],
+     "fast_mode_disabled_reason": [
+      "str"
+     ],
+     "fast_mode_state": [
+      "str"
+     ],
+     "first_content_frame_ms": [
+      "num"
+     ],
+     "is_error": [
+      "bool"
+     ],
+     "modelUsage": [
+      "obj"
+     ],
+     "modelUsage.*": [
+      "obj"
+     ],
+     "modelUsage.*.cacheCreationEphemeral1hInputTokens": [
+      "num"
+     ],
+     "modelUsage.*.cacheCreationEphemeral5mInputTokens": [
+      "num"
+     ],
+     "modelUsage.*.cacheCreationInputTokens": [
+      "num"
+     ],
+     "modelUsage.*.cacheReadInputTokens": [
+      "num"
+     ],
+     "modelUsage.*.canonicalModel": [
+      "str"
+     ],
+     "modelUsage.*.contextWindow": [
+      "num"
+     ],
+     "modelUsage.*.costBasis": [
+      "str"
+     ],
+     "modelUsage.*.costUSD": [
+      "num"
+     ],
+     "modelUsage.*.inputTokens": [
+      "num"
+     ],
+     "modelUsage.*.maxOutputTokens": [
+      "num"
+     ],
+     "modelUsage.*.outputTokens": [
+      "num"
+     ],
+     "modelUsage.*.provider": [
+      "str"
+     ],
+     "modelUsage.*.thinkingTokens": [
+      "num"
+     ],
+     "modelUsage.*.webSearchRequests": [
+      "num"
+     ],
+     "model_usage_since_last_result": [
+      "obj"
+     ],
+     "model_usage_since_last_result.*": [
+      "obj"
+     ],
+     "model_usage_since_last_result.*.cacheCreationEphemeral1hInputTokens": [
+      "num"
+     ],
+     "model_usage_since_last_result.*.cacheCreationEphemeral5mInputTokens": [
+      "num"
+     ],
+     "model_usage_since_last_result.*.cacheCreationInputTokens": [
+      "num"
+     ],
+     "model_usage_since_last_result.*.cacheReadInputTokens": [
+      "num"
+     ],
+     "model_usage_since_last_result.*.canonicalModel": [
+      "str"
+     ],
+     "model_usage_since_last_result.*.contextWindow": [
+      "num"
+     ],
+     "model_usage_since_last_result.*.costBasis": [
+      "str"
+     ],
+     "model_usage_since_last_result.*.costUSD": [
+      "num"
+     ],
+     "model_usage_since_last_result.*.inputTokens": [
+      "num"
+     ],
+     "model_usage_since_last_result.*.maxOutputTokens": [
+      "num"
+     ],
+     "model_usage_since_last_result.*.outputTokens": [
+      "num"
+     ],
+     "model_usage_since_last_result.*.provider": [
+      "str"
+     ],
+     "model_usage_since_last_result.*.thinkingTokens": [
+      "num"
+     ],
+     "model_usage_since_last_result.*.webSearchRequests": [
+      "num"
+     ],
+     "num_turns": [
+      "num"
+     ],
+     "permission_denials": [
+      "list"
+     ],
+     "queued_turn_count": [
+      "num"
+     ],
+     "result": [
+      "str"
+     ],
+     "result_index": [
+      "num"
+     ],
+     "safety_stops": [
+      "num"
+     ],
+     "session_id": [
+      "str"
+     ],
+     "stop_reason": [
+      "str"
+     ],
+     "subagent_stats": [
+      "obj"
+     ],
+     "subagent_stats.by_type": [
+      "obj"
+     ],
+     "subagent_stats.completed": [
+      "num"
+     ],
+     "subagent_stats.failed": [
+      "num"
+     ],
+     "subagent_stats.killed": [
+      "obj"
+     ],
+     "subagent_stats.killed.parent": [
+      "num"
+     ],
+     "subagent_stats.killed.system": [
+      "num"
+     ],
+     "subagent_stats.killed.user": [
+      "num"
+     ],
+     "subagent_stats.max_depth": [
+      "num"
+     ],
+     "subagent_stats.refused": [
+      "obj"
+     ],
+     "subagent_stats.refused.budget": [
+      "num"
+     ],
+     "subagent_stats.refused.concurrency_limit": [
+      "num"
+     ],
+     "subagent_stats.refused.depth_limit": [
+      "num"
+     ],
+     "subagent_stats.requested": [
+      "obj"
+     ],
+     "subagent_stats.requested.background": [
+      "num"
+     ],
+     "subagent_stats.requested.foreground": [
+      "num"
+     ],
+     "subagent_stats.requested.unset": [
+      "num"
+     ],
+     "subagent_stats.spawned": [
+      "num"
+     ],
+     "subagent_stats.spawned_by_subagents": [
+      "num"
+     ],
+     "subagent_stats.started_in_background": [
+      "num"
+     ],
+     "subtype": [
+      "str"
+     ],
+     "terminal_reason": [
+      "str"
+     ],
+     "time_to_request_ms": [
+      "num"
+     ],
+     "total_cost_usd": [
+      "num"
+     ],
+     "ttft_ms": [
+      "num"
+     ],
+     "ttft_stream_ms": [
+      "num"
+     ],
+     "type": [
+      "str"
+     ],
+     "usage": [
+      "obj"
+     ],
+     "usage.cache_creation": [
+      "obj"
+     ],
+     "usage.cache_creation.ephemeral_1h_input_tokens": [
+      "num"
+     ],
+     "usage.cache_creation.ephemeral_5m_input_tokens": [
+      "num"
+     ],
+     "usage.cache_creation_input_tokens": [
+      "num"
+     ],
+     "usage.cache_read_input_tokens": [
+      "num"
+     ],
+     "usage.fallback_credit": [
+      "null"
+     ],
+     "usage.inference_geo": [
+      "str"
+     ],
+     "usage.input_tokens": [
+      "num"
+     ],
+     "usage.iterations": [
+      "list"
+     ],
+     "usage.iterations[]": [
+      "obj"
+     ],
+     "usage.iterations[].cache_creation": [
+      "obj"
+     ],
+     "usage.iterations[].cache_creation_input_tokens": [
+      "num"
+     ],
+     "usage.iterations[].cache_read_input_tokens": [
+      "num"
+     ],
+     "usage.iterations[].input_tokens": [
+      "num"
+     ],
+     "usage.iterations[].output_tokens": [
+      "num"
+     ],
+     "usage.iterations[].type": [
+      "str"
+     ],
+     "usage.output_tokens": [
+      "num"
+     ],
+     "usage.output_tokens_details": [
+      "obj"
+     ],
+     "usage.output_tokens_details.thinking_tokens": [
+      "num"
+     ],
+     "usage.server_tool_use": [
+      "obj"
+     ],
+     "usage.server_tool_use.web_fetch_requests": [
+      "num"
+     ],
+     "usage.server_tool_use.web_search_requests": [
+      "num"
+     ],
+     "usage.service_tier": [
+      "str"
+     ],
+     "usage.speed": [
+      "str"
+     ],
+     "uuid": [
+      "str"
+     ],
+     "written_at": [
+      "str"
+     ]
+    },
+    "stream_event:content_block_delta": {
+     "api_message_id": [
+      "str"
+     ],
+     "event": [
+      "obj"
+     ],
+     "event.delta": [
+      "obj"
+     ],
+     "event.delta.partial_json": [
+      "str"
+     ],
+     "event.delta.text": [
+      "str"
+     ],
+     "event.delta.type": [
+      "str"
+     ],
+     "event.index": [
+      "num"
+     ],
+     "event.type": [
+      "str"
+     ],
+     "parent_tool_use_id": [
+      "null"
+     ],
+     "session_id": [
+      "str"
+     ],
+     "type": [
+      "str"
+     ],
+     "uuid": [
+      "str"
+     ]
+    },
+    "stream_event:content_block_start": {
+     "api_message_id": [
+      "str"
+     ],
+     "event": [
+      "obj"
+     ],
+     "event.content_block": [
+      "obj"
+     ],
+     "event.content_block.caller": [
+      "obj"
+     ],
+     "event.content_block.caller.type": [
+      "str"
+     ],
+     "event.content_block.id": [
+      "str"
+     ],
+     "event.content_block.input": [
+      "obj"
+     ],
+     "event.content_block.name": [
+      "str"
+     ],
+     "event.content_block.text": [
+      "str"
+     ],
+     "event.content_block.type": [
+      "str"
+     ],
+     "event.index": [
+      "num"
+     ],
+     "event.type": [
+      "str"
+     ],
+     "parent_tool_use_id": [
+      "null"
+     ],
+     "session_id": [
+      "str"
+     ],
+     "type": [
+      "str"
+     ],
+     "uuid": [
+      "str"
+     ]
+    },
+    "stream_event:content_block_stop": {
+     "api_message_id": [
+      "str"
+     ],
+     "event": [
+      "obj"
+     ],
+     "event.index": [
+      "num"
+     ],
+     "event.type": [
+      "str"
+     ],
+     "parent_tool_use_id": [
+      "null"
+     ],
+     "session_id": [
+      "str"
+     ],
+     "type": [
+      "str"
+     ],
+     "uuid": [
+      "str"
+     ]
+    },
+    "stream_event:message_delta": {
+     "api_message_id": [
+      "str"
+     ],
+     "event": [
+      "obj"
+     ],
+     "event.context_management": [
+      "obj"
+     ],
+     "event.context_management.applied_edits": [
+      "list"
+     ],
+     "event.delta": [
+      "obj"
+     ],
+     "event.delta.container": [
+      "null"
+     ],
+     "event.delta.safeguard_results": [
+      "list"
+     ],
+     "event.delta.safeguard_results[]": [
+      "obj",
+      "str"
+     ],
+     "event.delta.stop_details": [
+      "null"
+     ],
+     "event.delta.stop_reason": [
+      "str"
+     ],
+     "event.delta.stop_sequence": [
+      "null"
+     ],
+     "event.type": [
+      "str"
+     ],
+     "event.usage": [
+      "obj"
+     ],
+     "event.usage.cache_creation_input_tokens": [
+      "num"
+     ],
+     "event.usage.cache_read_input_tokens": [
+      "num"
+     ],
+     "event.usage.input_tokens": [
+      "num"
+     ],
+     "event.usage.iterations": [
+      "list"
+     ],
+     "event.usage.iterations[]": [
+      "obj"
+     ],
+     "event.usage.output_tokens": [
+      "num"
+     ],
+     "event.usage.output_tokens_details": [
+      "obj"
+     ],
+     "event.usage.output_tokens_details.thinking_tokens": [
+      "num"
+     ],
+     "parent_tool_use_id": [
+      "null"
+     ],
+     "session_id": [
+      "str"
+     ],
+     "type": [
+      "str"
+     ],
+     "uuid": [
+      "str"
+     ]
+    },
+    "stream_event:message_start": {
+     "api_message_id": [
+      "str"
+     ],
+     "event": [
+      "obj"
+     ],
+     "event.message": [
+      "obj"
+     ],
+     "event.message.*": [
+      "list"
+     ],
+     "event.message.container": [
+      "null"
+     ],
+     "event.message.content": [
+      "list"
+     ],
+     "event.message.context_management": [
+      "null"
+     ],
+     "event.message.diagnostics": [
+      "null"
+     ],
+     "event.message.id": [
+      "str"
+     ],
+     "event.message.model": [
+      "str"
+     ],
+     "event.message.role": [
+      "str"
+     ],
+     "event.message.stop_details": [
+      "null"
+     ],
+     "event.message.stop_reason": [
+      "null"
+     ],
+     "event.message.stop_sequence": [
+      "null"
+     ],
+     "event.message.type": [
+      "str"
+     ],
+     "event.message.usage": [
+      "obj"
+     ],
+     "event.message.usage.cache_creation": [
+      "obj"
+     ],
+     "event.message.usage.cache_creation_input_tokens": [
+      "num"
+     ],
+     "event.message.usage.cache_read_input_tokens": [
+      "num"
+     ],
+     "event.message.usage.inference_geo": [
+      "str"
+     ],
+     "event.message.usage.input_tokens": [
+      "num"
+     ],
+     "event.message.usage.output_tokens": [
+      "num"
+     ],
+     "event.message.usage.service_tier": [
+      "str"
+     ],
+     "event.message.usage.speed": [
+      "str"
+     ],
+     "event.type": [
+      "str"
+     ],
+     "parent_tool_use_id": [
+      "null"
+     ],
+     "session_id": [
+      "str"
+     ],
+     "thinking_display": [
+      "str"
+     ],
+     "ttft_ms": [
+      "num"
+     ],
+     "type": [
+      "str"
+     ],
+     "uuid": [
+      "str"
+     ]
+    },
+    "stream_event:message_stop": {
+     "api_message_id": [
+      "str"
+     ],
+     "event": [
+      "obj"
+     ],
+     "event.type": [
+      "str"
+     ],
+     "parent_tool_use_id": [
+      "null"
+     ],
+     "session_id": [
+      "str"
+     ],
+     "type": [
+      "str"
+     ],
+     "uuid": [
+      "str"
+     ]
+    },
+    "system:init": {
+     "additional_directories": [
+      "list"
+     ],
+     "agents": [
+      "list"
+     ],
+     "agents[]": [
+      "str"
+     ],
+     "analytics_disabled": [
+      "bool"
+     ],
+     "apiKeySource": [
+      "str"
+     ],
+     "capabilities": [
+      "list"
+     ],
+     "capabilities[]": [
+      "str"
+     ],
+     "claude_code_version": [
+      "str"
+     ],
+     "cwd": [
+      "str"
+     ],
+     "fast_mode_disabled_reason": [
+      "str"
+     ],
+     "fast_mode_state": [
+      "str"
+     ],
+     "mcp_servers": [
+      "list"
+     ],
+     "memory_paths": [
+      "obj"
+     ],
+     "memory_paths.auto": [
+      "str"
+     ],
+     "messaging_socket_path": [
+      "str"
+     ],
+     "model": [
+      "str"
+     ],
+     "original_cwd": [
+      "str"
+     ],
+     "output_style": [
+      "str"
+     ],
+     "per_turn_effort_active": [
+      "bool"
+     ],
+     "permissionMode": [
+      "str"
+     ],
+     "plugins": [
+      "list"
+     ],
+     "plugins[]": [
+      "obj"
+     ],
+     "plugins[].name": [
+      "str"
+     ],
+     "plugins[].path": [
+      "str"
+     ],
+     "plugins[].source": [
+      "str"
+     ],
+     "product_feedback_disabled": [
+      "bool"
+     ],
+     "sandbox_enabled": [
+      "bool"
+     ],
+     "served_by_anthropic": [
+      "bool"
+     ],
+     "session_id": [
+      "str"
+     ],
+     "skills": [
+      "list"
+     ],
+     "skills[]": [
+      "str"
+     ],
+     "slash_commands": [
+      "list"
+     ],
+     "slash_commands[]": [
+      "str"
+     ],
+     "subtype": [
+      "str"
+     ],
+     "terminal_slash_commands": [
+      "list"
+     ],
+     "terminal_slash_commands[]": [
+      "str"
+     ],
+     "tools": [
+      "list"
+     ],
+     "tools[]": [
+      "str"
+     ],
+     "type": [
+      "str"
+     ],
+     "ultrathink_available": [
+      "bool"
+     ],
+     "ultrathink_typed_raises": [
+      "bool"
+     ],
+     "uuid": [
+      "str"
+     ],
+     "view_mode": [
+      "str"
+     ],
+     "written_at": [
+      "str"
+     ]
+    },
+    "system:status": {
+     "session_id": [
+      "str"
+     ],
+     "status": [
+      "str"
+     ],
+     "subtype": [
+      "str"
+     ],
+     "type": [
+      "str"
+     ],
+     "uuid": [
+      "str"
+     ],
+     "written_at": [
+      "str"
+     ]
+    },
+    "user": {
+     "message": [
+      "obj"
+     ],
+     "message.content": [
+      "list"
+     ],
+     "message.content[]": [
+      "obj"
+     ],
+     "message.content[].content": [
+      "str"
+     ],
+     "message.content[].tool_use_id": [
+      "str"
+     ],
+     "message.content[].type": [
+      "str"
+     ],
+     "message.role": [
+      "str"
+     ],
+     "parent_tool_use_id": [
+      "null"
+     ],
+     "session_id": [
+      "str"
+     ],
+     "timestamp": [
+      "str"
+     ],
+     "tool_result_meta": [
+      "list"
+     ],
+     "tool_result_meta[]": [
+      "obj"
+     ],
+     "tool_result_meta[].id": [
+      "str"
+     ],
+     "tool_result_meta[].permission_decision": [
+      "obj"
+     ],
+     "tool_result_meta[].permission_decision.decision": [
+      "str"
+     ],
+     "tool_result_meta[].permission_decision.reason_type": [
+      "str"
+     ],
+     "tool_result_meta[].permission_decision.source": [
+      "str"
+     ],
+     "tool_use_result": [
+      "obj"
+     ],
+     "tool_use_result.file": [
+      "obj"
+     ],
+     "tool_use_result.file.content": [
+      "str"
+     ],
+     "tool_use_result.file.filePath": [
+      "str"
+     ],
+     "tool_use_result.file.numLines": [
+      "num"
+     ],
+     "tool_use_result.file.startLine": [
+      "num"
+     ],
+     "tool_use_result.file.totalLines": [
+      "num"
+     ],
+     "tool_use_result.type": [
+      "str"
+     ],
+     "type": [
+      "str"
+     ],
+     "uuid": [
+      "str"
+     ]
+    }
+   }
+  },
+  "version": "2.1.352"
+ },
+ "codex": {
+  "scenarios": {
+   "answer": {
+    "item.completed:agent_message": {
+     "item": [
+      "obj"
+     ],
+     "item.id": [
+      "str"
+     ],
+     "item.phase": [
+      "str"
+     ],
+     "item.text": [
+      "str"
+     ],
+     "item.type": [
+      "str"
+     ],
+     "type": [
+      "str"
+     ]
+    },
+    "thread.started": {
+     "thread_id": [
+      "str"
+     ],
+     "type": [
+      "str"
+     ]
+    },
+    "turn.completed": {
+     "type": [
+      "str"
+     ],
+     "usage": [
+      "obj"
+     ],
+     "usage.cache_write_input_tokens": [
+      "num"
+     ],
+     "usage.cached_input_tokens": [
+      "num"
+     ],
+     "usage.input_tokens": [
+      "num"
+     ],
+     "usage.output_tokens": [
+      "num"
+     ],
+     "usage.reasoning_output_tokens": [
+      "num"
+     ]
+    },
+    "turn.started": {
+     "type": [
+      "str"
+     ]
+    }
+   },
+   "read": {
+    "item.completed:agent_message": {
+     "item": [
+      "obj"
+     ],
+     "item.id": [
+      "str"
+     ],
+     "item.phase": [
+      "str"
+     ],
+     "item.text": [
+      "str"
+     ],
+     "item.type": [
+      "str"
+     ],
+     "type": [
+      "str"
+     ]
+    },
+    "item.completed:command_execution": {
+     "item": [
+      "obj"
+     ],
+     "item.aggregated_output": [
+      "str"
+     ],
+     "item.command": [
+      "str"
+     ],
+     "item.exit_code": [
+      "num"
+     ],
+     "item.id": [
+      "str"
+     ],
+     "item.status": [
+      "str"
+     ],
+     "item.type": [
+      "str"
+     ],
+     "type": [
+      "str"
+     ]
+    },
+    "item.completed:tool_call": {
+     "item": [
+      "obj"
+     ],
+     "item.id": [
+      "str"
+     ],
+     "item.tool": [
+      "str"
+     ],
+     "item.type": [
+      "str"
+     ],
+     "type": [
+      "str"
+     ]
+    },
+    "item.started:command_execution": {
+     "item": [
+      "obj"
+     ],
+     "item.aggregated_output": [
+      "str"
+     ],
+     "item.command": [
+      "str"
+     ],
+     "item.exit_code": [
+      "null"
+     ],
+     "item.id": [
+      "str"
+     ],
+     "item.status": [
+      "str"
+     ],
+     "item.type": [
+      "str"
+     ],
+     "type": [
+      "str"
+     ]
+    },
+    "item.started:tool_call": {
+     "item": [
+      "obj"
+     ],
+     "item.id": [
+      "str"
+     ],
+     "item.tool": [
+      "str"
+     ],
+     "item.type": [
+      "str"
+     ],
+     "type": [
+      "str"
+     ]
+    },
+    "thread.started": {
+     "thread_id": [
+      "str"
+     ],
+     "type": [
+      "str"
+     ]
+    },
+    "turn.completed": {
+     "type": [
+      "str"
+     ],
+     "usage": [
+      "obj"
+     ],
+     "usage.cache_write_input_tokens": [
+      "num"
+     ],
+     "usage.cached_input_tokens": [
+      "num"
+     ],
+     "usage.input_tokens": [
+      "num"
+     ],
+     "usage.output_tokens": [
+      "num"
+     ],
+     "usage.reasoning_output_tokens": [
+      "num"
+     ]
+    },
+    "turn.started": {
+     "type": [
+      "str"
+     ]
+    }
+   }
+  },
+  "version": "0.180.0"
+ },
+ "opencode": {
+  "scenarios": {
+   "answer": {
+    "reasoning:reasoning": {
+     "part": [
+      "obj"
+     ],
+     "part.id": [
+      "str"
+     ],
+     "part.messageID": [
+      "str"
+     ],
+     "part.metadata": [
+      "obj"
+     ],
+     "part.metadata.reasoningDetails": [
+      "list"
+     ],
+     "part.metadata.reasoningDetails[]": [
+      "obj"
+     ],
+     "part.metadata.reasoningField": [
+      "str"
+     ],
+     "part.sessionID": [
+      "str"
+     ],
+     "part.text": [
+      "str"
+     ],
+     "part.time": [
+      "obj"
+     ],
+     "part.time.end": [
+      "num"
+     ],
+     "part.time.start": [
+      "num"
+     ],
+     "part.type": [
+      "str"
+     ],
+     "sessionID": [
+      "str"
+     ],
+     "timestamp": [
+      "num"
+     ],
+     "type": [
+      "str"
+     ]
+    },
+    "step_finish:step-finish": {
+     "part": [
+      "obj"
+     ],
+     "part.cost": [
+      "num"
+     ],
+     "part.id": [
+      "str"
+     ],
+     "part.messageID": [
+      "str"
+     ],
+     "part.reason": [
+      "str"
+     ],
+     "part.sessionID": [
+      "str"
+     ],
+     "part.tokens": [
+      "obj"
+     ],
+     "part.tokens.cache": [
+      "obj"
+     ],
+     "part.tokens.cache.read": [
+      "num"
+     ],
+     "part.tokens.cache.write": [
+      "num"
+     ],
+     "part.tokens.input": [
+      "num"
+     ],
+     "part.tokens.output": [
+      "num"
+     ],
+     "part.tokens.reasoning": [
+      "num"
+     ],
+     "part.type": [
+      "str"
+     ],
+     "sessionID": [
+      "str"
+     ],
+     "timestamp": [
+      "num"
+     ],
+     "type": [
+      "str"
+     ]
+    },
+    "step_start:step-start": {
+     "part": [
+      "obj"
+     ],
+     "part.id": [
+      "str"
+     ],
+     "part.messageID": [
+      "str"
+     ],
+     "part.sessionID": [
+      "str"
+     ],
+     "part.type": [
+      "str"
+     ],
+     "sessionID": [
+      "str"
+     ],
+     "timestamp": [
+      "num"
+     ],
+     "type": [
+      "str"
+     ]
+    },
+    "text:text": {
+     "part": [
+      "obj"
+     ],
+     "part.id": [
+      "str"
+     ],
+     "part.messageID": [
+      "str"
+     ],
+     "part.sessionID": [
+      "str"
+     ],
+     "part.text": [
+      "str"
+     ],
+     "part.time": [
+      "obj"
+     ],
+     "part.time.end": [
+      "num"
+     ],
+     "part.time.start": [
+      "num"
+     ],
+     "part.type": [
+      "str"
+     ],
+     "sessionID": [
+      "str"
+     ],
+     "timestamp": [
+      "num"
+     ],
+     "type": [
+      "str"
+     ]
+    }
+   },
+   "read": {
+    "reasoning:reasoning": {
+     "part": [
+      "obj"
+     ],
+     "part.id": [
+      "str"
+     ],
+     "part.messageID": [
+      "str"
+     ],
+     "part.metadata": [
+      "obj"
+     ],
+     "part.metadata.reasoningDetails": [
+      "list"
+     ],
+     "part.metadata.reasoningDetails[]": [
+      "obj"
+     ],
+     "part.metadata.reasoningField": [
+      "str"
+     ],
+     "part.sessionID": [
+      "str"
+     ],
+     "part.text": [
+      "str"
+     ],
+     "part.time": [
+      "obj"
+     ],
+     "part.time.end": [
+      "num"
+     ],
+     "part.time.start": [
+      "num"
+     ],
+     "part.type": [
+      "str"
+     ],
+     "sessionID": [
+      "str"
+     ],
+     "timestamp": [
+      "num"
+     ],
+     "type": [
+      "str"
+     ]
+    },
+    "step_finish:step-finish": {
+     "part": [
+      "obj"
+     ],
+     "part.cost": [
+      "num"
+     ],
+     "part.id": [
+      "str"
+     ],
+     "part.messageID": [
+      "str"
+     ],
+     "part.reason": [
+      "str"
+     ],
+     "part.sessionID": [
+      "str"
+     ],
+     "part.tokens": [
+      "obj"
+     ],
+     "part.tokens.cache": [
+      "obj"
+     ],
+     "part.tokens.cache.read": [
+      "num"
+     ],
+     "part.tokens.cache.write": [
+      "num"
+     ],
+     "part.tokens.input": [
+      "num"
+     ],
+     "part.tokens.output": [
+      "num"
+     ],
+     "part.tokens.reasoning": [
+      "num"
+     ],
+     "part.type": [
+      "str"
+     ],
+     "sessionID": [
+      "str"
+     ],
+     "timestamp": [
+      "num"
+     ],
+     "type": [
+      "str"
+     ]
+    },
+    "step_start:step-start": {
+     "part": [
+      "obj"
+     ],
+     "part.id": [
+      "str"
+     ],
+     "part.messageID": [
+      "str"
+     ],
+     "part.sessionID": [
+      "str"
+     ],
+     "part.type": [
+      "str"
+     ],
+     "sessionID": [
+      "str"
+     ],
+     "timestamp": [
+      "num"
+     ],
+     "type": [
+      "str"
+     ]
+    },
+    "text:text": {
+     "part": [
+      "obj"
+     ],
+     "part.id": [
+      "str"
+     ],
+     "part.messageID": [
+      "str"
+     ],
+     "part.sessionID": [
+      "str"
+     ],
+     "part.text": [
+      "str"
+     ],
+     "part.time": [
+      "obj"
+     ],
+     "part.time.end": [
+      "num"
+     ],
+     "part.time.start": [
+      "num"
+     ],
+     "part.type": [
+      "str"
+     ],
+     "sessionID": [
+      "str"
+     ],
+     "timestamp": [
+      "num"
+     ],
+     "type": [
+      "str"
+     ]
+    },
+    "tool_use:tool": {
+     "part": [
+      "obj"
+     ],
+     "part.id": [
+      "str"
+     ],
+     "part.messageID": [
+      "str"
+     ],
+     "part.partID": [
+      "str"
+     ],
+     "part.sessionID": [
+      "str"
+     ],
+     "part.state": [
+      "obj"
+     ],
+     "part.state.input": [
+      "obj"
+     ],
+     "part.state.input.path": [
+      "str"
+     ],
+     "part.state.metadata": [
+      "obj"
+     ],
+     "part.state.metadata.content": [
+      "list"
+     ],
+     "part.state.metadata.metadata": [
+      "obj"
+     ],
+     "part.state.metadata.providerCall": [
+      "obj"
+     ],
+     "part.state.metadata.providerResult": [
+      "obj"
+     ],
+     "part.state.metadata.rawInput": [
+      "str"
+     ],
+     "part.state.output": [
+      "str"
+     ],
+     "part.state.status": [
+      "str"
+     ],
+     "part.state.time": [
+      "obj"
+     ],
+     "part.state.time.end": [
+      "num"
+     ],
+     "part.state.time.start": [
+      "num"
+     ],
+     "part.state.title": [
+      "str"
+     ],
+     "part.tool": [
+      "str"
+     ],
+     "part.type": [
+      "str"
+     ],
+     "sessionID": [
+      "str"
+     ],
+     "timestamp": [
+      "num"
+     ],
+     "type": [
+      "str"
+     ]
+    }
+   }
+  },
+  "version": "2.6.6"
+ }
+}

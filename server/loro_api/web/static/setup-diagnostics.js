@@ -7,12 +7,12 @@
         $('ram').textContent = `${Math.round(st.ram.used_percent)}%`;
         $('ram-detail').textContent = LoroI18n.t(`${((st.ram.total_mb - st.ram.available_mb) / 1024).toFixed(1)} of ${(st.ram.total_mb / 1024).toFixed(0)} GB`);
         $('cpu').textContent = `${Math.round(st.cpu.percent)}%`;
-        $('cpu-detail').textContent = `Carga media ${st.cpu.load_1m}`;
+        $('cpu-detail').textContent = LoroI18n.t('Average load {}').replace('{}', st.cpu.load_1m);
         const containers = st.docker || [];
         $('docker').innerHTML = containers.length ? containers.map((c) => {
           const up = String(c.status || '').toLowerCase().startsWith('up');
           return `<div class="flex items-center justify-between gap-2 rounded-DEFAULT bg-surface-container px-3 py-2"><code class="truncate font-code text-on-surface">${esc(c.name)}</code>
-            <span class="shrink-0 rounded-btn px-2 py-0.5 font-label text-[11px] ${up ? 'bg-success-container text-on-success-container' : 'bg-surface-container-highest'}">${up ? 'En marcha' : 'Parado'}</span></div>`;
+            <span class="shrink-0 rounded-btn px-2 py-0.5 font-label text-[11px] ${up ? 'bg-success-container text-on-success-container' : 'bg-surface-container-highest'}">${LoroI18n.t(up ? 'Running' : 'Stopped')}</span></div>`;
         }).join('') : LoroI18n.t('No containers running (or Docker is not installed).');
       } catch (err) { reportFailure('setup-diagnostics')(err); }
       loadLogs();

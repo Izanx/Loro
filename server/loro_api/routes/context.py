@@ -14,10 +14,12 @@ if TYPE_CHECKING:
     from ..adapters import AgentAdapter
     from ..artifact_gallery import ArtifactGallery
     from ..capability_probe import ProbeStore
+    from ..case_bank import CaseBank
     from ..config import ConfigManager
     from ..conversation_copies import CopyStore
     from ..conversation_notes import ConversationNotes
     from ..devices import DeviceStore
+    from ..helper_engine import HelperEngine
     from ..knowledge_service import KnowledgeService
     from ..knowledge_store import KnowledgeStore
     from ..local_speech import LocalSpeech
@@ -28,6 +30,10 @@ if TYPE_CHECKING:
     from ..run_slots import RunSlots
     from ..scheduler import ScheduleStore
     from ..session_store import SessionStore
+    from ..task_contract import ContractStore
+    from ..task_state import TaskStateStore
+    from ..team_history import TeamHistory
+    from ..team_triggers import Triggers
     from ..turn_copies import TurnCopies
     from ..turn_knowledge import TurnKnowledge
     from ..turn_pipeline import TurnPipeline
@@ -86,6 +92,14 @@ class ServerContext:
     turn_copies: TurnCopies
     turn_knowledge: TurnKnowledge
     artifact_gallery: ArtifactGallery  # the artifacts of each project (CAP-23)
+    task_state: TaskStateStore  # where the agents write down where a long task stands
+    corrections: Any  # corrections.CorrectionStore: the owner's reasons for rejecting a change
+    learner: Any  # corrections.Learner: from similar reasons to one pending rule
+    contracts: ContractStore  # executable task contracts: criteria the owner approved, checked after each turn
+    helper: HelperEngine  # who does Loro's small jobs: none, or an engine and model the owner chose
+    team_triggers: Triggers  # «Bots»: what wakes a post besides its time
+    team_history: TeamHistory  # «Bots»: experience, performance by model and autonomy of each post
+    case_bank: CaseBank  # the record of finished tasks (what was asked, the project before and after, the outcome)
     conversation_notes: ConversationNotes  # notes and summaries kept beside each conversation (54)
 
     def __init__(self, **values: Any) -> None:

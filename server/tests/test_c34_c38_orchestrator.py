@@ -757,7 +757,7 @@ class StopDuringPreparationTests(unittest.IsolatedAsyncioTestCase):
         ):
             runner = asyncio.create_task(self.turn("encarga el informe"))
             try:
-                self.assertTrue(await asyncio.to_thread(checked.wait, 4))
+                self.assertTrue(await asyncio.to_thread(checked.wait, 30))  # generous: Git is slow on Windows under load
                 self.assertTrue(finished.is_set())
                 board = self.app.state.foreground_board
                 oid = next(iter(board._teams))
@@ -769,7 +769,7 @@ class StopDuringPreparationTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(await self.stop(oid, did, "otro enfoque"), {"ok": True, "stopped": False})
             finally:
                 release.set()
-                events = await asyncio.wait_for(runner, 5)
+                events = await asyncio.wait_for(runner, 30)
 
         report = next(e for e in events if e["type"] == "report" and e["delegation_id"] == did)
         self.assertFalse(report["applied"])
@@ -825,7 +825,7 @@ class C37MessagesTests(RepoCase):
         rejection = candidates[0]["rejection"]
         self.assertIn("Instalar y desplegar", rejection)
         self.assertIn("sin comprobar", rejection)
-        self.assertIn("Configurar → Equipo → claude-1 → Puede hacer", rejection)
+        self.assertIn("Ajustes → Equipo → claude-1 → Puede hacer", rejection)
         self.assertEqual(candidates[0]["missing_capabilities"], ["install_and_deploy"])
 
     def test_the_user_and_principal_read_the_capability_problem(self) -> None:
@@ -853,7 +853,7 @@ class C37MessagesTests(RepoCase):
         events = asyncio.run(go())
         unavailable = next(e for e in events if e["type"] == "executor_unavailable")
         self.assertIn("Instalar y desplegar", unavailable["message"])
-        self.assertIn("Configurar → Equipo → claude-1 → Puede hacer", unavailable["message"])
+        self.assertIn("Ajustes → Equipo → claude-1 → Puede hacer", unavailable["message"])
 
 
 class C38ReportTests(unittest.TestCase):

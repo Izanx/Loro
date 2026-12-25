@@ -27,6 +27,8 @@ logger = logging.getLogger("loro.tray")
 
 
 _MAC = platform.system() == "Darwin"
+# Linux's X11 window titles are Latin-1: a «—» there crashed the tray (and with it the server) at start.
+_TITLE_DASH = " - " if platform.system() == "Linux" else " — "
 
 
 # Loro's head from the «B» silhouette (branding/loro-silueta.svg), simplified on a 24-unit grid. The same paths draw the
@@ -357,7 +359,7 @@ class TrayController:
         try:
             self.icon.icon = _create_status_icon(self._running)
             state_label = f"Activo (:{self._active_port})" if self._running else "Detenido"
-            self.icon.title = f"Loro — {state_label}"
+            self.icon.title = f"Loro{_TITLE_DASH}{state_label}"
             self.icon.update_menu()
         except Exception:
             pass
@@ -427,15 +429,20 @@ class TrayController:
                 time.sleep(1.2)
                 self._open_welcome()
             threading.Thread(target=_open_first_run, daemon=True).start()
-        self.icon = pystray.Icon(
-            name="loro",
-            icon=_create_status_icon(True),
-            title=f"Loro — Activo (:{self.cfg_mgr.config.port})",
-            menu=self._build_menu(),
-        )
-        if _MAC:
-            self._follow_menu_bar_appearance(self.icon)
-        self.icon.run(setup=_setup_icon)
+        try:
+            self.icon = pystray.Icon(
+                name="loro",
+                icon=_create_status_icon(True),
+                title=f"Loro{_TITLE_DASH}Activo (:{self.cfg_mgr.config.port})",
+                menu=self._build_menu(),
+            )
+            if _MAC:
+                self._follow_menu_bar_appearance(self.icon)
+            self.icon.run(setup=_setup_icon)
+        except Exception as exc:  # noqa: BLE001 - a desktop with no usable tray must not take the running server down
+            logger.warning("The tray icon failed (%s); the server keeps running without it.", type(exc).__name__)
+            self.icon = None
+            self._stop_event.wait()
 
     @staticmethod
     def _follow_menu_bar_appearance(icon: pystray.Icon) -> None:

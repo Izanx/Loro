@@ -94,7 +94,7 @@ fun MainViewModel.closeArtifact() {
 
 fun MainViewModel.retryPrompt(promptText: String) {
     if (promptText.isBlank()) return
-    sendPrompt(promptText)
+    sendPrompt(promptText, attachmentsOverride = attachmentsOfLast(promptText))
 }
 
 /**

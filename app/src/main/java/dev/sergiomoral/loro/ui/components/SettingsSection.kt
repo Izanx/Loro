@@ -1,6 +1,7 @@
 package dev.sergiomoral.loro.ui.components
 
 import androidx.compose.material.icons.rounded.MonitorHeart
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -26,6 +27,7 @@ internal enum class SettingsSection(val title: String, val subtitle: String = ""
     Voice("Voice and Live", "Dictation, reading and hands-free"),
     Appearance("Appearance"),
     Notifications("Notifications", "Background alerts and privacy"),
+    Automation("Automation", "What Loro does by itself"),
     Usage("Usage limits", "Quotas and resets per engine"),
     Diagnostic("Diagnostics", "Version, server status and Docker"),
     Updates("Updates", "Loro and the server agents"),
@@ -43,6 +45,7 @@ internal enum class SettingsSection(val title: String, val subtitle: String = ""
             Connection -> "Connection"
             Appearance -> "Appearance"
             Notifications -> "Alerts"
+            Automation -> "Automation"
             Usage -> "Limits"
             Diagnostic -> "Diagnostics"
             Updates -> "Updates"
@@ -61,6 +64,7 @@ internal enum class SettingsSection(val title: String, val subtitle: String = ""
             Connection -> Icons.Rounded.Wifi
             Appearance -> Icons.Rounded.Palette
             Notifications -> Icons.Rounded.Notifications
+            Automation -> Icons.Rounded.Bolt
             Usage -> Icons.Rounded.DataUsage
             Diagnostic -> Icons.Rounded.MonitorHeart
             Updates -> Icons.Rounded.SystemUpdate
@@ -70,6 +74,6 @@ internal enum class SettingsSection(val title: String, val subtitle: String = ""
 
     companion object {
         /** Order of the tabs, the same as the web setup page (the web has no «Alerts»: it notifies from the browser). */
-        val tabs = listOf(Home, Connection, Security, Engines, Work, Chat, Voice, Appearance, Notifications, Usage, Diagnostic, Updates, Mcp, Storage)
+        val tabs = listOf(Home, Connection, Security, Engines, Work, Chat, Voice, Appearance, Notifications, Automation, Usage, Diagnostic, Updates, Mcp, Storage)
     }
 }

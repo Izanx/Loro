@@ -96,8 +96,21 @@
     });
 
     // A search hit may belong to another engine: switch to it first, then open the conversation.
+    /** The engine a conversation belongs to, from what the page knows (its tab, the activity board, the list), or ''. */
+    function engineOf(cid) {
+      if (!cid) return '';
+      const listed = conversationsList.find(c => c.id === cid);
+      return LoroTabs.list().find(tab => tab.id === cid)?.engine
+        || activity.find(item => item.conversation_id === cid)?.engine
+        || (listed ? listed.engine || activeEngine : '');
+    }
+
+    /** The one way to open a conversation: always with its own engine, switching to it first when needed.
+     *  (Opening it with the engine on screen used to show it empty and tie it to the wrong engine.) */
     async function openSearchResult(cid, engine) {
-      if (engine && engine !== activeEngine && !LoroOrch.isActive()) {
+      engine = engine || engineOf(cid);
+      // From the orchestrator to an engine's chat too, and back: each opens in its own history (review 1.0).
+      if (engine && engine !== activeEngine) {
         await selectEngine(engine, { conversationId: cid });
         return;
       }
@@ -154,6 +167,15 @@
     // The conversation that failed to load stays on screen with a way to try again, not as an empty chat.
     let chatLoadError = null;
     let openSeq = 0; // the latest conversation asked for wins when several are asked for quickly
+    // Grows each time a turn starts on screen (sent here, or a queued message the server sends). A history that was
+    // being loaded meanwhile must not wipe that turn's bubbles: it was read before the turn existed (21-dic).
+    let liveTurnEpoch = 0;
+    /** The bubbles of turns that began after `epoch`, to put back after a history read before them. */
+    function liveTurnBubbles(epoch) {
+      if (epoch === liveTurnEpoch) return [];
+      const first = messages.findIndex((m) => (m.liveEpoch || 0) > epoch);
+      return first < 0 ? [] : messages.slice(first);
+    }
     let lastSessionStatus = 0;
 
     function retryLoadConversation() {
@@ -184,6 +206,7 @@
       if (LoroOrch.isActive()) return openOrchestration(cid, activate);
       const requestEngineChange = engineChange;
       const seq = activate ? ++openSeq : openSeq;
+      const epoch = liveTurnEpoch;
       if (activate) {
         dismissMenuOverlay();
         if (isStreaming && cid === activeConversationId) return; // already showing the working chat
@@ -193,7 +216,7 @@
         if (!await updateSession({ conversation_id: cid })) {
           if (seq !== openSeq) return;
           if (lastSessionStatus === 404) {
-            LoroTabs.forget(cid);
+            LoroTabs.forget(cid, activeEngine);
             window.LoroToast?.show({ icon: 'info', message: LoroI18n.t('That conversation no longer exists.') });
             loadConversations();
           } else {
@@ -229,9 +252,13 @@
       const data = await res.json();
       chatLoading = false;
       if (requestEngineChange !== engineChange || activeConversationId !== cid) return;
+      // Loro opened this conversation by itself to review a change: say so, or a new chat would appear unexplained.
+      conversationTags = { cid, engine: activeEngine, review: data.automatic_review === true, label: data.review_label || '', copy: data.in_copy === true };
+      showConversationTags();
       if (!activate && (isStreaming || keepLiveTurnError(data.messages || []))) return;
       stickToEnd = true;
       const savedActivity = readActivityViews();
+      const live = liveTurnBubbles(epoch);
       messages = (data.messages || []).map(m => {
         const mappedSteps = [];
         for (const st of (m.steps || [])) {
@@ -271,6 +298,8 @@
           openGroups: Array.isArray(view?.groups) ? view.groups : [],
           artifacts: m.artifacts || [],
           sandbox: m.sandbox ? { ...m.sandbox, state: null } : undefined,
+          proof: m.proof || undefined,
+          contract: m.contract || undefined,
           tokens: m.tokens || 0,
           processedTokens: m.processed_tokens || 0,
           durationSeconds: dur,
@@ -278,6 +307,16 @@
           stepsExpanded: view?.expanded ?? activityExpandedByDefault(),
         };
       });
+      if (live.length) {
+        // The history may already hold the new message and the answer so far (the engine writes both down as it
+        // goes): the live bubbles replace that copy, or the turn shows twice.
+        const lastUser = [...messages].reverse().find((m) => m.role === 'user');
+        const at = lastUser ? messages.lastIndexOf(lastUser) : -1;
+        const sameTurn = live[0].role === 'user' && lastUser && lastUser.text === live[0].text
+          && messages.slice(at + 1).every((m) => m.role === 'assistant');
+        if (sameTurn) messages.splice(at + 1);
+        messages.push(...(sameTurn ? live.slice(1) : live));
+      }
       renderMessages();
       resumeConversationView(cid);
       renderSidebarLists();
@@ -295,18 +334,23 @@
       } catch (_) {}
     }
 
-    function offerToFollowRun(message) {
+    // `stopConversation`: the turn only waits for background commands, so the toast can also end them.
+    function offerToFollowRun(message, stopConversation = '') {
       if (!window.LoroToast) return;
       LoroToast.show({
         icon: 'sync',
         message,
+        secondary: stopConversation ? {
+          label: LoroI18n.t('Stop the commands'),
+          run: () => apiFetch(`/chat/cancel?conversation_id=${encodeURIComponent(stopConversation)}`, { method: 'POST' }).catch(() => {}),
+        } : null,
         action: {
           label: LoroI18n.t('Follow'),
           run: async () => {
             try {
               const run = (await (await apiFetch('/status', { cache: 'no-store' })).json()).active_run;
               if (!run || !run.running) LoroToast.show({ icon: 'check_circle', message: LoroI18n.t('The task has already finished.') });
-              else if (run.conversation_id) await openConversation(run.conversation_id, true);
+              else if (run.conversation_id) await openSearchResult(run.conversation_id, run.engine || '');
               else attachToActiveRun(run);
             } catch (_) {
               LoroToast.show({ icon: 'error', message: LoroI18n.t('Could not open the task. Check the connection.') });
@@ -314,6 +358,16 @@
           },
         },
       });
+    }
+
+    // «Automatic review» and «Separate copy» belong to one conversation of one engine: any other shows none.
+    let conversationTags = null;
+    function showConversationTags() {
+      const mine = conversationTags && conversationTags.cid === activeConversationId && conversationTags.engine === activeEngine ? conversationTags : null;
+      document.getElementById('automatic-review-tag')?.classList.toggle('hidden', !mine?.review);
+      // «Automatic review» or «Cross review», already in the server's language.
+      if (mine?.label) document.getElementById('automatic-review-text').textContent = mine.label;
+      document.getElementById('in-copy-tag')?.classList.toggle('hidden', !mine?.copy);
     }
 
     async function openOrchestration(cid, activate) {
@@ -386,6 +440,13 @@
         updatePendingProposalsBadge();
         const waiting = panel.body.querySelector('[data-inbox-waiting]');
         if (waiting) waiting.innerHTML = waitingRows();
+        // A post that reads its report aloud: the newest one not yet heard on this device, once.
+        const spoken = JSON.parse(localStorage.getItem('loro_reports_heard') || '[]');
+        const report = items.find(item => item.speech && !spoken.includes(item.run_id));
+        if (report && typeof speakText === 'function') {
+          localStorage.setItem('loro_reports_heard', JSON.stringify([...spoken, report.run_id].slice(-30)));
+          speakText(report.speech);
+        }
       };
       const refresh = () => loadItems().catch(() => {});
       /** Apply or ignore a proposed team adjustment from the activity list; it goes from both places. */
@@ -430,7 +491,7 @@
       }
       let historyFailed = false;
       try { await loadHistory(); } catch (_) { historyFailed = true; }
-      const labelFor = { permission: LoroI18n.t('Decide'), question: LoroI18n.t('Reply'), interrupted: LoroI18n.t('Open'), proposals: LoroI18n.t('Review'), changes: LoroI18n.t('Review'), background: LoroI18n.t('Open'), scheduled: LoroI18n.t('Open'), undelivered: LoroI18n.t('Deliver now'), team_question: LoroI18n.t('Reply') };
+      const labelFor = { permission: LoroI18n.t('Decide'), question: LoroI18n.t('Reply'), interrupted: LoroI18n.t('Open'), proposals: LoroI18n.t('Review'), changes: LoroI18n.t('Review'), background: LoroI18n.t('Open'), scheduled: LoroI18n.t('Open'), review: LoroI18n.t('Open'), undelivered: LoroI18n.t('Deliver now'), team_question: LoroI18n.t('Reply'), memories: LoroI18n.t('Review') };
       const engineName = (id) => enginesList.find(e => e.id === id)?.name || id;
       const historyRow = (entry, i) => {
         const when = Date.parse(entry.at) / 1000;
@@ -442,7 +503,7 @@
         return items.length ? items.map((item, i) => `
           <article class="${ui.card} flex items-center justify-between gap-3">
             <div class="min-w-0">
-              <h3 class="font-title text-[14.5px] font-semibold text-on-surface">${LoroSafe.esc(item.title)}</h3>
+              <h3 class="font-title text-[14.5px] font-semibold text-on-surface">${item.kind === 'review' ? '<span class="material-symbols-outlined text-[17px] align-[-3px] mr-1" aria-hidden="true">search</span>' : ''}${LoroSafe.esc(item.title)}</h3>
               ${item.kind === 'background' && (item.team || []).length ? LoroActivityCards.teamRows(item, engineName)
                 : item.detail ? `<p class="font-body text-[12.5px] text-on-surface-variant truncate">${LoroSafe.esc(item.detail)}</p>` : ''}
             </div>
@@ -465,9 +526,7 @@
       render();
       const openTarget = (engine, cid) => {
         panel.dialog.close();
-        Promise.resolve(engine && engine !== activeEngine ? selectEngine(engine) : null).then(() => {
-          if (!engine || engine === activeEngine) openConversation(cid, true);
-        });
+        openSearchResult(cid, engine || '');
       };
       panel.body.addEventListener('click', async (event) => {
         if (event.target.closest('#activity-more')) {
@@ -526,6 +585,12 @@
           if (item.target === 'orchestrator') LoroOrch.openSettings(); else openTool('memory');
           return;
         }
+        if (item.kind === 'memories') {  // «N memories may be outdated»: the knowledge panel, on those
+          panel.dialog.close();
+          LoroKnowledge.showToReview();
+          openTool('memory');
+          return;
+        }
         if (item.kind === 'team_question') {
           // CAP-13: a question of the team only the owner can answer; the row goes once it is answered.
           const sent = await LoroOrchLive.answerTeamQuestion(item.conversation_id, { id: item.question_id, question: item.question, options: item.options || [] });
@@ -558,14 +623,20 @@
           openTarget(item.engine, item.conversation_id);
           return;
         }
+        if (item.target === 'automation') { location.href = '/setup#automatizacion'; return; }  // the engine check: its results are in Settings
         if (!item.conversation_id) { panel.dialog.close(); return; }
         openTarget(item.engine, item.conversation_id);
       });
     }
 
-    /** `/status` describing the turn of one conversation (the one on screen by default). */
+    /**
+     * `/status` describing the turn of one conversation (the one on screen by default). A new chat, still without an id,
+     * asks about its folder: then `active_run` is only the new conversation working there, never the shared session's
+     * chat, which may be another client's (that showed this page's own turn as finished, or someone else's as its own).
+     */
     function statusPath(cid = activeConversationId) {
-      return cid ? `/status?conversation_id=${encodeURIComponent(cid)}` : '/status';
+      if (cid) return `/status?conversation_id=${encodeURIComponent(cid)}`;
+      return activeWorkdir ? `/status?workdir=${encodeURIComponent(activeWorkdir)}&engine=${encodeURIComponent(activeEngine || '')}` : '/status';
     }
 
     function attachToActiveRun(run) {
@@ -574,11 +645,28 @@
       updateButtons();
 
       const lastUser = [...messages].reverse().find(m => m.role === 'user');
-      if (run.prompt && (!lastUser || lastUser.text !== run.prompt)) {
+      const startedMs = Date.parse(run.started_at) || 0;
+      // The prompt of this very turn: the same text, and not from long before it started (a «sigue» said twice).
+      // An answer already finished before this run began belongs to an earlier turn with the same words (REV10-B11),
+      // even when the prompt itself carries no date.
+      const answeredBefore = (from) => startedMs > 0 && messages.slice(from + 1).some(
+        m => m.role === 'assistant' && !m.streaming && m.createdMs && m.createdMs < startedMs - 2000);
+      const ownPrompt = lastUser && run.prompt && lastUser.text === run.prompt
+        && (!lastUser.createdMs || !startedMs || lastUser.createdMs >= startedMs - 30000)
+        && !answeredBefore(messages.lastIndexOf(lastUser));
+      if (run.prompt && !ownPrompt) {
         // A bubble still streaming belongs to the previous turn (its end was missed while offline): it closes.
         for (const m of messages) if (m.streaming) { m.streaming = false; m.status = null; }
-        messages.push({ role: 'user', text: run.prompt, atts: [], steps: [], streaming: false, createdMs: Date.parse(run.started_at) || Date.now() });
+        messages.push({ role: 'user', text: run.prompt, atts: [], steps: [], streaming: false, createdMs: startedMs || Date.now() });
+      } else if (ownPrompt) {
+        // The engine writes its answer down as it goes: the history holds this turn's text so far as a finished
+        // message. The live bubble replaces it, or the same answer shows twice (one «worked», one running).
+        const at = messages.lastIndexOf(lastUser);
+        const after = messages.slice(at + 1);
+        if (after.length && after.every(m => m.role === 'assistant' && !m.streaming)) messages.splice(at + 1);
       }
+
+      if (run.task_state_resumed) LoroTaskState.mark(messages);
 
       const mappedSteps = (run.steps || []).map((st, position) => {
         if (st.kind === 'thought' && st.text) {
@@ -609,6 +697,7 @@
           pendingPermission: run.pending_permission_id,
           stepsExpanded: activityExpandedByDefault(),
         };
+        LoroLoop.fromSnapshot(last, run);
         messages.push(last);
       } else {
         last.text = run.text || last.text;
@@ -619,6 +708,7 @@
         if (run.artifacts && run.artifacts.length) last.artifacts = run.artifacts;
         last.status = run.status || last.status;
         last.pendingPermission = run.pending_permission_id;
+        LoroLoop.fromSnapshot(last, run);
       }
       renderMessages();
 
@@ -640,10 +730,15 @@
       const fed = (socketOwnsTurn && wsIsOpen()) || replayAbort;
       if (force !== true && fed && Date.now() - lastRunCheck < FED_RUN_CHECK_MS) return;
       lastRunCheck = Date.now();
+      const askedFor = activeConversationId;
+      const askedAtTurn = liveTurnEpoch;
       try {
         const res = await apiFetch(statusPath());
         if (!res.ok) return;
         const st = await res.json();
+        // The owner may have moved to another conversation while this answer travelled: it says nothing about that one.
+        // Nor does it about a turn of this same conversation that began meanwhile (REV10-B10).
+        if (activeConversationId !== askedFor || liveTurnEpoch !== askedAtTurn) return;
         const run = st.active_run;
         if (run && run.running && run.conversation_id === activeConversationId) {
           // While the socket is open, its events are the truth; a status snapshot would only repeat them.
@@ -656,7 +751,9 @@
           activeRunPollTimer = null;
           isStreaming = false;
           updateButtons();
-          await openConversation(activeConversationId);
+          // Without taking the conversation again: a queued message may start in it right now (queue_started), and
+          // the quiet load leaves alone a turn that began meanwhile.
+          await openConversation(activeConversationId, false);
           loadConversations();
           loadUsageSummary();
         }
@@ -783,8 +880,13 @@
     async function resolveSandbox(idx, sandboxId, action) {
       const m = messages[idx];
       if (!m || !m.sandbox) return;
+      // «Why?» before discarding (only with the learning switch on); cancelling it keeps the changes.
+      const reason = action === 'discard' ? await LoroCorrections.ask(LoroI18n.t('Discard these changes?'), LoroI18n.t('Discard')) : '';
+      if (reason === null) return;
       try {
-        const res = await apiFetch(`/sandbox/${encodeURIComponent(sandboxId)}/${action}`, { method: 'POST', body: '{}' });
+        const res = await apiFetch(`/sandbox/${encodeURIComponent(sandboxId)}/${action}`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(reason ? { reason } : {}),
+        });
         if (!res.ok) {  // WEB-FU-06: a busy project (409), a conflict or a copy that is gone (404) did not apply or discard anything
           const body = await res.json().catch(() => ({}));
           throw new Error(typeof body.detail === 'string' ? body.detail : `Error ${res.status}`);

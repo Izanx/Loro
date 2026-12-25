@@ -47,7 +47,7 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "loro_propose_memory",
         "description": (
-            i18n.mark("Proposes saving something useful for the future (how something is done here, a pitfall, a user preference, a decision and why, where something is). It stays pending until the user approves it. Never include secrets or passing state.")
+            i18n.mark("Proposes saving something useful for the future (how something is done here, a pitfall, a user preference, a decision and why, where something is, or a dead end: what was tried and failed). For a dead end use the category «descartado» and write it as «Tried: … · Failed because: … · Instead: …». It stays pending until the user approves it. Never include secrets or passing state.")
         ),
         "inputSchema": {
             "type": "object",
@@ -56,7 +56,7 @@ TOOLS: list[dict[str, Any]] = [
                 "scope": {"type": "string", "enum": ["project", "general"]},
                 "category": {
                     "type": "string",
-                    "enum": ["entorno", "trampa", "preferencia", "decision", "ubicacion", "otro"],
+                    "enum": ["entorno", "trampa", "preferencia", "decision", "ubicacion", "descartado", "otro"],
                 },
                 "replaces_id": {"type": "string", "description": i18n.mark("id of the memory this text updates, when the user asks to change one")},
             },
@@ -320,6 +320,24 @@ TOOLS: list[dict[str, Any]] = [
                 "level": {"type": "string", "enum": ["milestone", "warning"]},
             },
             "required": ["message"],
+        },
+    },
+    {
+        "name": "loro_save_state",
+        "description": i18n.mark(
+            "Saves where a long task stands (goal, what is done, what failed, next step) so it can go on after a cut. "
+            "Call it when a phase ends or before a risky step; it replaces the previous state of this conversation."),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "goal": {"type": "string", "maxLength": 300},
+                "done_when": {"type": "array", "items": {"type": "string", "maxLength": 200}, "maxItems": 8},
+                "done": {"type": "array", "items": {"type": "string", "maxLength": 200}, "maxItems": 8},
+                "failed": {"type": "array", "items": {"type": "string", "maxLength": 200}, "maxItems": 8},
+                "next": {"type": "string", "maxLength": 300},
+                "notes": {"type": "string", "maxLength": 600},
+            },
+            "required": ["goal", "next"],
         },
     },
 ]

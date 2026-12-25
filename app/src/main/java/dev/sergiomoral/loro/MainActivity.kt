@@ -1,6 +1,7 @@
 package dev.sergiomoral.loro
 
 import dev.sergiomoral.loro.ui.addSharedContent
+import dev.sergiomoral.loro.ui.openInboxWhenReady
 import dev.sergiomoral.loro.ui.onSystemSpeechResult
 import dev.sergiomoral.loro.ui.selectConversationWhenReady
 import dev.sergiomoral.loro.ui.startLiveWhenReady
@@ -22,15 +23,29 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.sergiomoral.loro.ui.i18n.AppLanguage
 import dev.sergiomoral.loro.ui.MainScreen
+import dev.sergiomoral.loro.ui.ViewModelProviders
 import dev.sergiomoral.loro.ui.MainViewModel
+import dev.sergiomoral.loro.ui.PermissionRow
+import dev.sergiomoral.loro.ui.PermissionStatus
+import dev.sergiomoral.loro.ui.WelcomeTourHost
+import androidx.lifecycle.lifecycleScope
+import dev.sergiomoral.loro.ui.answerLoop
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import dev.sergiomoral.loro.ui.finishWelcomeTour
+import dev.sergiomoral.loro.ui.launchedForShare
+import dev.sergiomoral.loro.ui.notificationStatus
+import dev.sergiomoral.loro.ui.openWelcomeTour
 import dev.sergiomoral.loro.ui.components.FullScreenHost
 import dev.sergiomoral.loro.ui.theme.LoroTheme
 import dev.sergiomoral.loro.util.LiveShortcuts
@@ -40,6 +55,18 @@ import java.io.File
 class MainActivity : ComponentActivity() {
 
     private val viewModel: MainViewModel by viewModels()
+
+    /** The system's own words inside the app («Close sheet», «Drag handle» for TalkBack) follow Loro's language, not the phone's. */
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(newBase)
+        val language = newBase.getSharedPreferences(LOCALE_PREFS, MODE_PRIVATE).getString(KEY_LANGUAGE, "es")
+        if (language == "es" || language == "en") {
+            applyOverrideConfiguration(android.content.res.Configuration().apply {
+                fontScale = 0f  // not set: the size of the text stays the phone's
+                setLocale(java.util.Locale.forLanguageTag(if (language == "es") "es-ES" else "en-US"))
+            })
+        }
+    }
 
     private var pendingAudioCallback: (() -> Unit)? = null
     private var pendingCameraUri: Uri? = null
@@ -52,13 +79,31 @@ class MainActivity : ComponentActivity() {
             pendingAudioCallback?.invoke()
         }
         pendingAudioCallback = null
+        refreshPermissions()
     }
 
     private var askNotifications by androidx.compose.runtime.mutableStateOf(false)
 
+    // What the welcome tour shows of each permission; read again when the app comes back (the user may have used Settings).
+    private var notificationsGranted by androidx.compose.runtime.mutableStateOf(false)
+    private var notificationsBlocked by androidx.compose.runtime.mutableStateOf(false)
+    private var microphoneGranted by androidx.compose.runtime.mutableStateOf(false)
+    private var cameraGranted by androidx.compose.runtime.mutableStateOf(false)
+
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { _ -> }
+    ) { granted ->
+        // Denied and the system no longer explains: it will not ask again (the second denial).
+        if (!granted && !ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.POST_NOTIFICATIONS)) {
+            notificationsBlocked = true
+        }
+        refreshPermissions()
+    }
+
+    // «Allow now» of the welcome tour: only asks, the camera is not opened.
+    private val cameraAllowLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { _ -> refreshPermissions() }
 
     private val cameraPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -109,13 +154,53 @@ class MainActivity : ComponentActivity() {
     private val exportDocumentLauncher = registerForActivityResult(
         ActivityResultContracts.CreateDocument("*/*")
     ) { uri ->
-        val bytes = pendingExportBytes
+        // Android may end this process while the system's file picker is in front: the export waits on disk (FAB84-32).
+        val bytes = pendingExportBytes ?: runCatching { pendingExportFile().readBytes() }.getOrNull()
         pendingExportBytes = null
+        pendingExportFile().delete()
         if (uri != null && bytes != null) {
             val saved = runCatching { contentResolver.openOutputStream(uri)?.use { it.write(bytes) } != null }.getOrDefault(false)
             if (!saved) viewModel.reportExportFailed()  // the user must not believe it was saved
         }
     }
+
+    private fun pendingExportFile() = File(cacheDir, "pending_export")
+
+    override fun onResume() {
+        super.onResume()
+        refreshPermissions()
+    }
+
+    private fun granted(permission: String): Boolean =
+        ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+
+    private fun refreshPermissions() {
+        notificationsGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || granted(Manifest.permission.POST_NOTIFICATIONS)
+        if (notificationsGranted) notificationsBlocked = false
+        microphoneGranted = granted(Manifest.permission.RECORD_AUDIO)
+        cameraGranted = granted(Manifest.permission.CAMERA)
+    }
+
+    /** The permission rows of the welcome tour: the launchers are this activity's, the tour only gets functions. */
+    private fun notificationsRow(): PermissionRow {
+        val status = notificationStatus(Build.VERSION.SDK_INT, notificationsGranted, notificationsBlocked)
+        return PermissionRow(status) {
+            if (status == PermissionStatus.NeedsSettings) {
+                startActivity(
+                    Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)
+                )
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                // The tour already explained it: the loose notice is not needed.
+                getSharedPreferences("loro_ui", MODE_PRIVATE).edit().putBoolean("notification_primer_seen", true).apply()
+                askNotifications = false
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
+
+    private fun optionalRow(isGranted: Boolean, ask: () -> Unit) =
+        PermissionRow(if (isGranted) PermissionStatus.Granted else PermissionStatus.Askable, ask)
 
     override fun onStart() {
         super.onStart()
@@ -156,6 +241,11 @@ class MainActivity : ComponentActivity() {
 
     /** A notice opened the app on its conversation (AVI-04). Read once, so a rotation does not repeat it. */
     private fun handleNotificationTap(intent: Intent?) {
+        if (intent?.getBooleanExtra(NotificationHelper.EXTRA_OPEN_ACTIVITY, false) == true) {
+            intent.removeExtra(NotificationHelper.EXTRA_OPEN_ACTIVITY)
+            viewModel.openInboxWhenReady()
+            return
+        }
         val conversationId = intent?.getStringExtra(NotificationHelper.EXTRA_OPEN_CONVERSATION)
         if (conversationId.isNullOrBlank()) return
         intent.removeExtra(NotificationHelper.EXTRA_OPEN_CONVERSATION)
@@ -207,15 +297,21 @@ class MainActivity : ComponentActivity() {
         }
         LiveShortcuts.publish(this)
         val fresh = isFreshShare(savedInstanceState != null, intent?.flags ?: 0)
+        // Before the viewModel reads the settings: a share has its own purpose, the welcome tour does not open over it.
+        viewModel.launchedForPairing = launchedForShare(intent?.action, fresh)
+        refreshPermissions()
         if (fresh) handleIncomingShare(intent)
-        handleNotificationTap(intent)
+        if (fresh) handleNotificationTap(intent)  // reopened from recents, an old notice does not choose the chat
         if (fresh) handleLiveRequest(intent)
         enableEdgeToEdge()
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val allowRotation = uiState.settings.client.allowRotation
             val language = uiState.settings.client.language
-            LaunchedEffect(language) { AppLanguage.choose(language) }
+            LaunchedEffect(language) {
+                AppLanguage.choose(language)
+                getSharedPreferences(LOCALE_PREFS, MODE_PRIVATE).edit().putString(KEY_LANGUAGE, language).apply()
+            }
             LaunchedEffect(allowRotation) {
                 val target = if (allowRotation) {
                     ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
@@ -237,13 +333,15 @@ class MainActivity : ComponentActivity() {
                 fontId = uiState.settings.themeFont,
                 iconId = uiState.settings.themeIcon
             ) {
-                if (askNotifications) {
+                if (askNotifications && uiState.settingsLoaded && !uiState.welcomeTourOpen) {
                     val done = { getSharedPreferences("loro_ui", MODE_PRIVATE).edit().putBoolean("notification_primer_seen", true).apply(); askNotifications = false }
                     dev.sergiomoral.loro.ui.components.NotificationPrimer(
                         onAllow = { done(); notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
                         onLater = { done() },
                     )
                 }
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                ViewModelProviders(viewModel) {
                 FullScreenHost {
                     MainScreen(
                         viewModel = viewModel,
@@ -259,7 +357,7 @@ class MainActivity : ComponentActivity() {
                         },
                         onTakeCameraPhoto = {
                             val hasCam = ContextCompat.checkSelfPermission(
-                                this,
+                                this@MainActivity,
                                 Manifest.permission.CAMERA
                             ) == PackageManager.PERMISSION_GRANTED
                             if (hasCam) {
@@ -278,10 +376,29 @@ class MainActivity : ComponentActivity() {
                         },
                         onExportFile = { name, bytes ->
                             pendingExportBytes = bytes
+                            lifecycleScope.launch(Dispatchers.IO) { runCatching { pendingExportFile().writeBytes(bytes) } }
                             exportDocumentLauncher.launch(name)
                         },
                         onEnsureAudioPermission = { onGranted -> withMicrophone(onGranted) }
                     )
+                }
+                }
+                if (uiState.welcomeTourOpen) {
+                    WelcomeTourHost(
+                        nodes = uiState.settings.nodes,
+                        activeNodeId = uiState.settings.activeNodeId,
+                        requireHttps = uiState.settings.requireHttps,
+                        onUpsertNode = { node, active -> viewModel.upsertNode(node, active) },
+                        notifications = notificationsRow(),
+                        microphone = optionalRow(microphoneGranted) { withMicrophone { } },
+                        camera = optionalRow(cameraGranted) { cameraAllowLauncher.launch(Manifest.permission.CAMERA) },
+                        onFinish = {
+                            viewModel.finishWelcomeTour()
+                            // Skipped before the notification page: the loose notice goes on as it always did.
+                            if (notificationsGranted) askNotifications = false
+                        },
+                    )
+                }
                 }
             }
         }
@@ -308,3 +425,5 @@ class MainActivity : ComponentActivity() {
 }
 
 private const val STATE_CAMERA_URI = "pending_camera_uri"
+private const val LOCALE_PREFS = "loro_locale"
+private const val KEY_LANGUAGE = "language"

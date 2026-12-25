@@ -70,7 +70,7 @@
         <section data-section="resumen" class="flex flex-col gap-5">
           <div>
             <h2 class="font-headline text-[22px] text-on-surface">Overview</h2>
-            <p class="mt-1 text-[14px] text-on-surface-variant">How your Loro server is right now and what is left to set up.</p>
+            <p class="lo-explain mt-1">How your Loro server is right now and what is left to set up.</p>
           </div>
           <div id="summary-checks" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
         </section>
@@ -79,7 +79,7 @@
         <section data-section="conexion" class="hidden flex flex-col gap-5">
           <div>
             <h2 class="font-headline text-[22px] text-on-surface">Connection</h2>
-            <p class="mt-1 text-[14px] text-on-surface-variant">Where you can use Loro from: only this computer, at home or also outside.</p>
+            <p class="lo-explain mt-1">Where you can use Loro from: only this computer, at home or also outside.</p>
           </div>
           <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-4">
             <h3 class="font-title text-[15px] font-semibold text-on-surface">Who can connect?</h3>
@@ -92,7 +92,7 @@
           </article>
           <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-4">
             <h3 class="font-title text-[15px] font-semibold text-on-surface">Use it away from home</h3>
-            <p class="text-[13px] leading-relaxed text-on-surface-variant">To connect from outside you need a secure "bridge" to this computer. The two simplest options:</p>
+            <p class="lo-explain">To connect from outside you need a secure "bridge" to this computer. The two simplest options:</p>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div class="rounded-md border border-outline-variant bg-surface-container p-3.5">
                 <p class="font-title text-[14px] font-semibold text-on-surface">Tailscale <span class="badge badge-success badge-sm ml-1 text-on-success-container">Recommended</span></p>
@@ -100,7 +100,7 @@
               </div>
               <div class="rounded-md border border-outline-variant bg-surface-container p-3.5">
                 <p class="font-title text-[14px] font-semibold text-on-surface">Cloudflare Tunnel or your own domain</p>
-                <p class="mt-1 text-[12.5px] leading-relaxed text-on-surface-variant">It gives you a public web address (<code class="font-code">https://loro.tudominio.com</code>). More steps, but it works from any device with nothing to install.</p>
+                <p class="mt-1 text-[12.5px] leading-relaxed text-on-surface-variant">It gives you a public web address (<code class="font-code break-all">https://loro.tudominio.com</code>). More steps, but it works from any device with nothing to install.</p>
               </div>
             </div>
             <label class="flex flex-col gap-1">
@@ -117,7 +117,7 @@
           <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-4">
             <div>
               <h3 class="font-title text-[15px] font-semibold text-on-surface">Encryption (HTTPS)</h3>
-              <p class="mt-0.5 text-[13px] text-on-surface-variant">Encrypts the connection so nobody on your network can read it.</p>
+              <p class="lo-explain mt-0.5">Encrypts the connection so nobody on your network can read it.</p>
             </div>
             <div id="tls-choices" class="grid grid-cols-1 gap-2"></div>
             <div id="tls-custom" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -136,6 +136,7 @@
               </span>
               <input type="checkbox" id="cfg-behind-proxy" class="checkbox checkbox-sm mt-1 w-5 h-5" />
             </label>
+            <p id="proxy-hint" role="alert" class="hidden text-[13px] leading-relaxed text-warning">Loro is receiving requests through a proxy or a tunnel and this setting is off. Turn it on so that nobody who comes in through it counts as this computer.</p>
           </article>
           <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-3">
             <label class="flex items-start justify-between gap-4 cursor-pointer">
@@ -157,11 +158,11 @@
         <section data-section="seguridad" class="hidden flex flex-col gap-5">
           <div>
             <h2 class="font-headline text-[22px] text-on-surface">Security</h2>
-            <p class="mt-1 text-[14px] text-on-surface-variant">Who can get in and what they can do from outside this computer.</p>
+            <p class="lo-explain mt-1">Who can get in and what they can do from outside this computer.</p>
           </div>
           <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-4">
             <h3 class="font-title text-[15px] font-semibold text-on-surface">Loro permissions</h3>
-            <p class="text-[13px] text-on-surface-variant">The permissions of the server app. The same checks as the first-run guide.</p>
+            <p class="lo-explain">The permissions of the server app. The same checks as the first-run guide.</p>
           <div id="mac-permissions" hidden>
            <div class="flex flex-col gap-4">
             <div id="mac-permissions-cards" class="grid gap-3"></div>
@@ -178,10 +179,44 @@
             Disk and local network checks are available on macOS.
           </p>
           </article>
+          <article id="system-limits" class="card card-bordered bg-base-100 p-5 flex flex-col gap-3">
+            <div>
+              <h3 class="font-title text-[15px] font-semibold text-on-surface">System limits</h3>
+              <p class="lo-explain mt-0.5">The operating system itself holds the engines: they write only in the folder of their turn (or its copy), cannot read your keys, other engines' logins or Loro's data, and cannot change their own settings. After a turn reads a web page or another party's tool, Loro's Git and project commands ask you first.</p>
+            </div>
+            <p id="limits-status" class="text-[13px] text-on-surface-variant" role="status"></p>
+            <label class="flex flex-col gap-1">
+              <span class="text-[14px] text-on-surface">Who is held</span>
+              <select id="limits-mode" class="select select-bordered select-sm text-[14px]">
+                <option value="team">Only the posts in Bots</option><option value="all">Every turn</option><option value="off">Nobody</option>
+              </select>
+            </label>
+            <label class="flex items-start justify-between gap-4 cursor-pointer">
+              <span>
+                <span class="text-[14px] text-on-surface">Limit the network</span>
+                <span class="mt-0.5 block text-[13px] leading-relaxed text-on-surface-variant">A held engine reaches only its maker's services and the sites you allow; this computer's own addresses stay open. Not GitHub: a held engine cannot publish. macOS only.</span>
+                <span id="limits-posts" class="mt-0.5 block text-[13px] leading-relaxed text-on-surface-variant"></span>
+              </span>
+              <input type="checkbox" id="limits-network" class="checkbox checkbox-sm mt-1 w-5 h-5" />
+            </label>
+            <div id="limits-hosts-box" class="flex flex-col gap-2">
+              <span class="text-[14px] text-on-surface">Sites you allow</span>
+              <ul id="limits-hosts" class="flex flex-wrap gap-2"></ul>
+              <form id="limits-host-form" class="flex gap-2">
+                <input id="limits-host" type="text" class="input input-bordered input-sm grow min-w-0 text-[14px] font-code" placeholder="pypi.org" aria-label="Site to allow" />
+                <button type="submit" class="btn btn-sm">Allow</button>
+              </form>
+              <div id="limits-blocked-box" class="hidden flex flex-col gap-2">
+                <span class="text-[14px] text-on-surface">Recently blocked</span>
+                <ul id="limits-blocked" class="flex flex-col gap-1"></ul>
+              </div>
+            </div>
+            <p class="text-[12px] text-on-surface-variant">Loosening these limits is only possible from this computer.</p>
+          </article>
           <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-4">
             <div>
               <h3 class="font-title text-[15px] font-semibold text-on-surface">Access key</h3>
-              <p class="mt-0.5 text-[13px] leading-relaxed text-on-surface-variant">The password the app and the web use to get in. It travels in the QR code, so you rarely need to copy it. If you think someone saw it, generate a new one: you will have to scan the QR again on your devices.</p>
+              <p class="lo-explain mt-0.5">The password the app and the web use to get in. It travels in the QR code, so you rarely need to copy it. If you think someone saw it, generate a new one: you will have to scan the QR again on your devices.</p>
             </div>
             <div class="input input-bordered input-sm flex items-center gap-2 w-full">
               <input id="token" type="password" readonly class="grow min-w-0 border-0 bg-transparent p-0 focus:outline-none focus:ring-0 font-code text-primary" aria-label="Access key" />
@@ -194,16 +229,14 @@
           </article>
           <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 class="font-title text-[15px] font-semibold text-on-surface">Paired devices</h3>
-                <p class="text-[12px] text-on-surface-variant">Each device gets its own revocable token without sharing the master key.</p>
-              </div>
+              <h3 class="font-title text-[15px] font-semibold text-on-surface">Paired devices</h3>
               <div class="flex flex-wrap gap-2">
                 <button type="button" id="btn-pair-full" class="btn btn-primary btn-sm">New code (2 min)</button>
                 <button type="button" id="btn-pair-readonly" class="btn btn-outline btn-sm">Read only</button>
                 <button type="button" id="btn-logout-all" class="btn btn-outline btn-sm text-error">Sign out everywhere</button>
               </div>
             </div>
+            <p class="lo-explain">Each device gets its own revocable token without sharing the master key.</p>
             <div id="tailscale-box" class="hidden flex-wrap items-center gap-2 text-xs text-on-surface-variant">
               <span>Tailscale found: <code id="tailscale-name" class="font-code"></code></span>
               <button type="button" id="btn-pair-tailscale" class="btn btn-outline btn-sm">Code via Tailscale</button>
@@ -223,7 +256,7 @@
           </article>
           <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-3">
             <h3 class="font-title text-[15px] font-semibold text-on-surface">Project secrets</h3>
-            <p class="text-[13px] leading-relaxed text-on-surface-variant">The agent gets them as environment variables when working in that folder. No need to type them in the chat and they are never shown again. The agent can read them, so store only what it needs.</p>
+            <p class="lo-explain">The agent gets them as environment variables when working in that folder. No need to type them in the chat and they are never shown again. The agent can read them, so store only what it needs.</p>
             <select id="secret-project" aria-label="Project" class="select select-bordered select-sm w-full text-[14px]"></select>
             <div class="flex flex-wrap gap-2">
               <input id="secret-name" placeholder="API_KEY" aria-label="Name" class="input input-bordered input-sm flex-1 min-w-[140px] text-[14px] font-code" />
@@ -234,7 +267,7 @@
           </article>
           <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-3">
             <h3 class="font-title text-[15px] font-semibold text-on-surface">Security log</h3>
-            <p class="text-[13px] leading-relaxed text-on-surface-variant">Recent sign-ins and changes. Alerts also reach your "Notice outside the app".</p>
+            <p class="lo-explain">Recent sign-ins and changes. Alerts also reach your "Notice outside the app".</p>
             <div id="audit-list" class="flex flex-col gap-1 max-h-64 overflow-y-auto text-[12.5px]"></div>
           </article>
         </section>
@@ -243,13 +276,21 @@
         <section data-section="motores" class="hidden flex flex-col gap-5">
           <div>
             <h2 class="font-headline text-[22px] text-on-surface">Engines</h2>
-            <p class="mt-1 text-[14px] text-on-surface-variant">An engine is the AI agent that works on your computer. You can install several and switch between them from the chat. Each one is set up on its own.</p>
+            <p class="lo-explain mt-1">An engine is the AI agent that works on your computer. You can install several and switch between them from the chat. Each one is set up on its own.</p>
           </div>
           <div id="engines" class="flex flex-col gap-4"><p class="text-[13px] text-on-surface-variant">Checking engines…</p></div>
+            <article id="acp-engines" class="card card-bordered bg-base-100 p-5 flex flex-col gap-3" data-acp>
+              <div>
+                <h3 class="font-title text-[15px] font-semibold text-on-surface">More engines (ACP)</h3>
+                <p class="lo-explain mt-0.5">Agents that speak ACP (Agent Client Protocol) work in Loro without an adapter of their own. Loro does not install them: install the one you want following its page, then add it here. It asks you before anything sensitive, but Loro only decides about what the agent asks.</p>
+              </div>
+              <ul id="acp-list" class="flex flex-col gap-2"></ul>
+              <p id="acp-source" class="text-[12px] text-on-surface-variant"></p>
+            </article>
             <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-3">
               <div>
                 <h3 class="font-title text-[15px] font-semibold text-on-surface">Visible engines</h3>
-                <p class="mt-0.5 text-[12.5px] text-on-surface-variant">Applies to this browser. You can keep using the active engine.</p>
+                <p class="lo-explain mt-0.5">Applies to this browser. You can keep using the active engine.</p>
               </div>
               <div id="presentation-engines" class="flex flex-col gap-3"></div>
               <p id="presentation-notice" class="text-xs text-warning empty:hidden" role="status"></p>
@@ -260,12 +301,12 @@
         <section data-section="proyectos" class="hidden flex flex-col gap-5">
           <div>
             <h2 class="font-headline text-[22px] text-on-surface">Projects and work</h2>
-            <p class="mt-1 text-[14px] text-on-surface-variant">The folders where you keep your code, and how conversations work on them and what happens with their changes.</p>
+            <p class="lo-explain mt-1">The folders where you keep your code, and how conversations work on them and what happens with their changes.</p>
           </div>
           <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-4">
             <div>
               <h3 class="font-title text-[15px] font-semibold text-on-surface">Project folders</h3>
-              <p class="mt-0.5 text-[13px] text-on-surface-variant">For example <code class="font-code text-primary">~/Projects</code>. Each subfolder will show up as a project.</p>
+              <p class="lo-explain mt-0.5">For example <code class="font-code text-primary">~/Projects</code>. Each subfolder will show up as a project.</p>
             </div>
             <ul id="projects-list" class="flex flex-col gap-2"></ul>
             <div class="flex gap-2">
@@ -326,7 +367,7 @@
         <section data-section="chat" class="hidden flex flex-col gap-5">
           <div>
             <h2 class="font-headline text-[22px] text-on-surface">Chat</h2>
-            <p class="mt-1 text-[14px] text-on-surface-variant">How the chat shows things, the keyboard shortcuts and the language of the agents. These preferences are saved in this browser.</p>
+            <p class="lo-explain mt-1">How the chat shows things, the keyboard shortcuts and the language of the agents. These preferences are saved in this browser.</p>
           </div>
             <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-4">
               <h3 class="font-title text-[15px] font-semibold text-on-surface">Chat and activity</h3>
@@ -353,10 +394,6 @@
               <label class="flex items-center justify-between gap-3 text-[14px] text-on-surface cursor-pointer">
                 <span>Suggest compacting long conversations</span>
                 <input type="checkbox" class="toggle toggle-sm shrink-0" data-presentation="compact_notice">
-              </label>
-              <label class="flex items-center justify-between gap-3 text-[14px] text-on-surface cursor-pointer">
-                <span>Suggest next steps under the last answer</span>
-                <input type="checkbox" class="toggle toggle-sm shrink-0" data-presentation="suggested_replies">
               </label>
               <label class="flex items-center justify-between gap-3 text-[14px] text-on-surface">
                 <span>Statistics open with</span>
@@ -391,13 +428,11 @@
               <p id="alerts-note" class="text-[12.5px] text-on-surface-variant empty:hidden"></p>
             </article>
             <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-3">
-              <div class="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h3 class="font-title text-[15px] font-semibold text-on-surface">Keyboard shortcuts</h3>
-                  <p class="mt-0.5 text-[12.5px] text-on-surface-variant">Use Alt, or Ctrl or Cmd, with a key. Esc cancels and Backspace clears. Applies to this browser.</p>
-                </div>
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <h3 class="font-title text-[15px] font-semibold text-on-surface">Keyboard shortcuts</h3>
                 <button type="button" id="shortcuts-reset" class="btn btn-outline btn-sm">Restore defaults</button>
               </div>
+              <p class="lo-explain">Use Alt, or Ctrl or Cmd, with a key. Esc cancels and Backspace clears. Applies to this browser.</p>
               <div id="shortcut-settings" class="flex flex-col"></div>
               <p id="shortcut-notice" class="text-xs text-warning empty:hidden" role="status"></p>
             </article>
@@ -416,7 +451,7 @@
         <section data-section="voz" class="hidden flex flex-col gap-5">
           <div>
             <h2 class="font-headline text-[22px] text-on-surface">Voice</h2>
-            <p class="mt-1 text-[14px] text-on-surface-variant">Two things: how Loro hears you and how it speaks to you. These settings are for the web version and are saved in this browser; the Android app has its own.</p>
+            <p class="lo-explain mt-1">Two things: how Loro hears you and how it speaks to you. These settings are for the web version and are saved in this browser; the Android app has its own.</p>
           </div>
           <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-4">
             <span><span class="font-title text-[16px] font-semibold text-on-surface">How I hear you</span>
@@ -494,7 +529,7 @@
         <section data-section="apariencia" class="hidden flex flex-col gap-5">
           <div>
             <h2 class="font-headline text-[22px] text-on-surface">Appearance</h2>
-            <p class="mt-1 text-[14px] text-on-surface-variant">These preferences are saved in this browser.</p>
+            <p class="lo-explain mt-1">These preferences are saved in this browser.</p>
           </div>
             <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-4">
               
@@ -545,18 +580,162 @@
             </article>
         </section>
 
+        <!-- Automatización -->
+        <section data-section="automatizacion" class="hidden flex flex-col gap-5">
+          <div>
+            <h2 class="font-headline text-[22px] text-on-surface">Automation</h2>
+            <p class="lo-explain mt-1">What Loro does by itself. Each switch can be turned off.</p>
+          </div>
+          <article id="automation-cases" class="hidden card card-bordered bg-base-100 p-5 flex flex-col gap-3">
+            <label class="flex items-start justify-between gap-4 cursor-pointer">
+              <span>
+                <span class="font-title text-[15px] font-semibold text-on-surface">Keep a record of finished tasks</span>
+                <span class="mt-1 block text-[13px] leading-relaxed text-on-surface-variant">Loro remembers what was asked, the state of the project before and after, and what you did with the result, so later it can measure what works. It stays on this computer and uses no AI.</span>
+              </span>
+              <input type="checkbox" id="cfg-case-bank" class="checkbox checkbox-sm mt-1 w-5 h-5" />
+            </label>
+            <div id="case-bank-kept" class="hidden flex flex-wrap items-center justify-between gap-3">
+              <span id="case-bank-count" class="text-[13px] text-on-surface-variant"></span>
+              <button type="button" id="case-bank-delete" class="btn btn-sm">Delete them</button>
+            </div>
+            <label id="stale-memories-row" class="hidden flex items-start justify-between gap-4 cursor-pointer border-t border-outline-variant/60 pt-3">
+              <span>
+                <span class="font-title text-[15px] font-semibold text-on-surface">Flag memories that may be outdated</span>
+                <span class="mt-1 block text-[13px] leading-relaxed text-on-surface-variant">When the files a memory talks about change, Loro stops sending it in full and asks you to check it.</span>
+              </span>
+              <input type="checkbox" id="cfg-stale-memories" class="checkbox checkbox-sm mt-1 w-5 h-5" />
+            </label>
+            <label id="loop-watch-row" class="hidden flex items-start justify-between gap-4 cursor-pointer border-t border-outline-variant/60 pt-3">
+              <span>
+                <span class="font-title text-[15px] font-semibold text-on-surface">Watch for loops</span>
+                <span class="mt-1 block text-[13px] leading-relaxed text-on-surface-variant">When the agent runs the same command, it fails the same way again and again and it edits files in between, Loro tells you. It only tells you: it never stops anything by itself.</span>
+              </span>
+              <input type="checkbox" id="cfg-loop-watch" class="checkbox checkbox-sm mt-1 w-5 h-5" />
+            </label>
+            <label id="task-state-row" class="hidden flex items-start justify-between gap-4 cursor-pointer border-t border-outline-variant/60 pt-3">
+              <span>
+                <span class="font-title text-[15px] font-semibold text-on-surface">Save where long tasks stand</span>
+                <span class="mt-1 block text-[13px] leading-relaxed text-on-surface-variant">Agents write down their progress so a task can go on after a quota cut, a restart or a change of model.</span>
+              </span>
+              <input type="checkbox" id="cfg-task-state" class="checkbox checkbox-sm mt-1 w-5 h-5" />
+            </label>
+            <div id="helper-row" class="hidden flex flex-col gap-3 border-t border-outline-variant/60 pt-3">
+              <span>
+                <span class="font-title text-[15px] font-semibold text-on-surface">Helper engine</span>
+                <span class="mt-1 block text-[13px] leading-relaxed text-on-surface-variant">Who writes Loro’s small texts: commit messages, conversation summaries and names, and rules from your corrections. With no engine, each one uses the conversation’s engine. It never reviews work.</span>
+              </span>
+              <label class="flex items-center justify-between gap-4 pl-1">
+                <span class="font-title text-[14px] font-semibold text-on-surface">Engine</span>
+                <select id="cfg-helper-engine" class="select select-bordered select-sm w-48"><option value="">No engine</option></select>
+              </label>
+              <label id="helper-model-row" class="hidden flex items-center justify-between gap-4 pl-1">
+                <span class="font-title text-[14px] font-semibold text-on-surface">Model</span>
+                <input type="text" id="cfg-helper-model" maxlength="120" placeholder="Cheapest" class="input input-bordered input-sm w-48" />
+              </label>
+            </div>
+            <label id="day-after-row" class="hidden flex items-start justify-between gap-4 cursor-pointer border-t border-outline-variant/60 pt-3">
+              <span>
+                <span class="font-title text-[15px] font-semibold text-on-surface">Review big changes afterwards</span>
+                <span class="mt-1 block text-[13px] leading-relaxed text-on-surface-variant">After a large change, a cheaper agent reads it in a copy of the project and tells you only if it finds something. It uses quota.</span>
+              </span>
+              <input type="checkbox" id="cfg-day-after" class="checkbox checkbox-sm mt-1 w-5 h-5" />
+            </label>
+            <div id="day-after-options" class="hidden flex flex-col gap-3 pl-1">
+              <label class="flex items-center justify-between gap-4">
+                <span class="font-title text-[14px] font-semibold text-on-surface">Engine</span>
+                <select id="cfg-day-after-engine" class="select select-bordered select-sm w-48"><option value="">Automatic</option></select>
+              </label>
+              <label class="flex items-center justify-between gap-4">
+                <span class="font-title text-[14px] font-semibold text-on-surface">Model</span>
+                <input type="text" id="cfg-day-after-model" maxlength="120" placeholder="Cheapest" class="input input-bordered input-sm w-48" />
+              </label>
+              <label class="flex items-center justify-between gap-4">
+                <span>
+                  <span class="font-title text-[14px] font-semibold text-on-surface">Large change: files</span>
+                  <span class="mt-1 block text-[13px] leading-relaxed text-on-surface-variant">A change counts as large when it touches this many files…</span>
+                </span>
+                <input type="number" id="cfg-big-files" min="1" max="100" step="1" inputmode="numeric" class="input input-bordered input-sm w-20 text-right" />
+              </label>
+              <label class="flex items-center justify-between gap-4">
+                <span>
+                  <span class="font-title text-[14px] font-semibold text-on-surface">Large change: lines</span>
+                  <span class="mt-1 block text-[13px] leading-relaxed text-on-surface-variant">…or changes this many lines (either one is enough). Raise them to be reviewed less often and spend less quota.</span>
+                </span>
+                <input type="number" id="cfg-big-lines" min="10" max="5000" step="10" inputmode="numeric" class="input input-bordered input-sm w-20 text-right" />
+              </label>
+              <span id="day-after-today" class="text-[13px] text-on-surface-variant"></span>
+            </div>
+            <label id="cross-review-row" class="hidden flex items-start justify-between gap-4 cursor-pointer border-t border-outline-variant/60 pt-3">
+              <span>
+                <span class="font-title text-[15px] font-semibold text-on-surface">Adversarial cross review</span>
+                <span class="mt-1 block text-[13px] leading-relaxed text-on-surface-variant">In the orchestrator, another engine tries to break each change before you see it, and the author fixes what is proven. It uses more quota.</span>
+                <span id="cross-review-needs" class="hidden mt-1 block text-[13px] leading-relaxed text-warning">Needs “Final review” turned on in the orchestrator profile. <a href="/chat#orchestrator-settings" class="link">Open the orchestrator settings</a></span>
+              </span>
+              <input type="checkbox" id="cfg-cross-review" class="checkbox checkbox-sm mt-1 w-5 h-5" />
+            </label>
+            <label id="learn-corrections-row" class="hidden flex items-start justify-between gap-4 cursor-pointer border-t border-outline-variant/60 pt-3">
+              <span>
+                <span class="font-title text-[15px] font-semibold text-on-surface">Propose rules from my corrections</span>
+                <span class="mt-1 block text-[13px] leading-relaxed text-on-surface-variant">When you reject similar changes several times, Loro proposes a short rule for you to approve. Your notes stay on this computer; one short request is sent to the engine you choose to word the rule.</span>
+              </span>
+              <input type="checkbox" id="cfg-learn-corrections" class="checkbox checkbox-sm mt-1 w-5 h-5" />
+            </label>
+            <div id="engine-canary-row" class="hidden flex flex-col gap-2 border-t border-outline-variant/60 pt-3">
+              <label class="flex items-start justify-between gap-4 cursor-pointer">
+                <span>
+                  <span class="font-title text-[15px] font-semibold text-on-surface">Check every night that Loro understands the engines</span>
+                  <span class="mt-1 block text-[13px] leading-relaxed text-on-surface-variant">Each installed engine answers two short fixed requests in an empty folder. If Loro stops understanding one, or its output changes after an update, you get a note in «Waiting for you». It uses a little quota every day.</span>
+                </span>
+                <input type="checkbox" id="cfg-engine-canary" class="checkbox checkbox-sm mt-1 w-5 h-5" />
+              </label>
+              <ul id="engine-canary-results" class="flex flex-col gap-1 text-[13px] text-on-surface-variant"></ul>
+              <div class="flex items-center gap-3">
+                <button type="button" id="engine-canary-run" class="btn btn-sm">Check now</button>
+                <span id="engine-canary-running" class="hidden text-[13px] text-on-surface-variant">Checking the engines…</span>
+              </div>
+            </div>
+            <label id="loop-attempts-row" class="hidden flex items-center justify-between gap-4">
+              <span class="font-title text-[14px] font-semibold text-on-surface">Failures before telling you</span>
+              <input type="number" id="cfg-loop-attempts" min="2" max="10" step="1" inputmode="numeric" class="input input-bordered input-sm w-20 text-right" />
+            </label>
+            <label id="quota-floor-row" class="hidden flex items-start justify-between gap-4 border-t border-outline-variant/60 pt-3">
+              <span>
+                <span class="font-title text-[15px] font-semibold text-on-surface">Quota kept for you</span>
+                <span class="mt-1 block text-[13px] leading-relaxed text-on-surface-variant">Percent of an engine’s quota that automatic jobs (reviews, the nightly check, model comparisons, the helper engine and rules from your corrections) never touch. When an engine has less left than this, they leave it alone. 0 means they may use it all.</span>
+              </span>
+              <span class="flex items-center gap-1">
+                <input type="number" id="cfg-quota-floor" min="0" max="50" step="5" inputmode="numeric" class="input input-bordered input-sm w-20 text-right" />
+                <span class="text-[13px] text-on-surface-variant">%</span>
+              </span>
+            </label>
+            <div id="night-row" class="hidden flex flex-col gap-2 border-t border-outline-variant/60 pt-3">
+              <span>
+                <span class="font-title text-[15px] font-semibold text-on-surface">Night hours</span>
+                <span class="mt-1 block text-[13px] leading-relaxed text-on-surface-variant">When Loro does its quiet work: the nightly engine check starts at the first hour, and new models are compared inside the window. Use the hours your computer is on and you are not working. The window may cross midnight (for example from 23 to 5).</span>
+              </span>
+              <label class="flex items-center justify-between gap-4 pl-1">
+                <span class="font-title text-[14px] font-semibold text-on-surface">From (hour)</span>
+                <input type="number" id="cfg-night-from" min="0" max="23" step="1" inputmode="numeric" class="input input-bordered input-sm w-20 text-right" />
+              </label>
+              <label class="flex items-center justify-between gap-4 pl-1">
+                <span class="font-title text-[14px] font-semibold text-on-surface">To (hour)</span>
+                <input type="number" id="cfg-night-to" min="0" max="23" step="1" inputmode="numeric" class="input input-bordered input-sm w-20 text-right" />
+              </label>
+            </div>
+          </article>
+        </section>
+
         <!-- Límites -->
         <section data-section="limites" class="hidden flex flex-col gap-5">
           <div>
             <h2 class="font-headline text-[22px] text-on-surface">Usage limits</h2>
-            <p class="mt-1 text-[14px] text-on-surface-variant">Each service limits how much you can use it in a time window. Here is what you have left and when it resets.</p>
+            <p class="lo-explain mt-1">Each service limits how much you can use it in a time window. Here is what you have left and when it resets.</p>
           </div>
           <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-3">
             <div class="flex items-center justify-between gap-2">
               <h3 class="card-title text-[16px] font-semibold">Quotas</h3>
               <button type="button" id="quotas-refresh" class="btn btn-sm gap-1"><span class="material-symbols-outlined text-[15px]" aria-hidden="true">refresh</span>Refresh</button>
             </div>
-            <p class="text-[13px] text-on-surface-variant">Each service limits how much you can use it in a time window. Here is what you have left and when it resets.</p>
             <div id="quotas" class="flex flex-col gap-4"></div>
           </article>
         </section>
@@ -573,11 +752,10 @@
         <section data-section="diagnostico" class="hidden flex flex-col gap-5">
           <div>
             <h2 class="font-headline text-[22px] text-on-surface">Maintenance</h2>
-            <p class="mt-1 text-[14px] text-on-surface-variant">Updates, computer status, backups and a log of what the server does. Useful when something fails.</p>
+            <p class="lo-explain mt-1">Updates, computer status, backups and a log of what the server does. Useful when something fails.</p>
           </div>
           <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-3">
             <h3 class="font-title text-[15px] font-semibold text-on-surface">Updates</h3>
-            <p class="text-[13px] text-on-surface-variant">Versions of Loro and the agents on this computer.</p>
             <div id="updates-host" class="card card-bordered bg-base-100 flex min-h-[28rem] flex-col"></div>
           </article>
           <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-3">
@@ -614,12 +792,10 @@
           </article>
           <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 class="font-title text-[15px] font-semibold text-on-surface">Storage and diagnostics</h3>
-                <p class="m-0 text-[12px] text-on-surface-variant">Conversations, projects and knowledge are never removed here.</p>
-              </div>
+              <h3 class="font-title text-[15px] font-semibold text-on-surface">Storage and diagnostics</h3>
               <a href="/maintenance/diagnostics" download class="btn btn-sm text-[12px]">Save diagnostic report</a>
             </div>
+            <p class="lo-explain">Conversations, projects and knowledge are never removed here.</p>
             <div id="storage-rows" class="flex flex-col gap-2 text-[13px]"></div>
           </article>
           <article class="card card-bordered bg-base-100 p-5 flex flex-col gap-4">
@@ -691,6 +867,7 @@
 
   <script src="/static/i18n.js"></script>
   <script src="/static/dialog.js"></script>
+  <script src="/static/button-icons.js"></script>
 <script src="/static/device-alert.js"></script>
   <script src="/static/safe.js"></script>
   <script src="/static/updates.js"></script>
@@ -706,6 +883,9 @@
   <script src="/static/setup-diagnostics.js"></script>
   <script src="/static/setup-voice.js"></script>
   <script src="/static/setup-state.js"></script>
+  <script src="/static/setup-automation.js"></script>
+  <script src="/static/setup-acp.js"></script>
+  <script src="/static/setup-limits.js"></script>
   <script src="/static/setup-security.js"></script>
   <script src="/static/setup-maintenance.js"></script>
   <script src="/static/setup-start.js"></script>

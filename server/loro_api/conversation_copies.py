@@ -7,13 +7,14 @@ changes reaches the project only when the user applies it.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import subprocess
 import threading
 import time
 import uuid
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +25,11 @@ from .json_store import StoreUnreadable, read_store
 logger = logging.getLogger("loro-api")
 
 DIFF_PREVIEW_CHARS = 12_000
+
+
+def digest(patch: bytes) -> str:
+    """A fingerprint of a copy's changes, to apply later exactly what was looked at (and nothing added since)."""
+    return hashlib.sha256(patch).hexdigest()
 
 
 @dataclass
@@ -37,6 +43,7 @@ class Copy:
     conversation_id: str = ""
     engine: str = ""
     branch: str = ""  # where its changes were left, when the owner reviews them with Git
+    started_on: str | None = None  # the project's branch when its pending work started (None: not known)
     # Task 63: the ignored files `.worktreeinclude` brought in, the folders linked by `copy.shared`, and what was
     # skipped as [path, reason] (`worktree_include` reasons).
     copied: list[str] = field(default_factory=list)
@@ -44,7 +51,20 @@ class Copy:
     skipped: list[list[str]] = field(default_factory=list)
 
     def tree(self) -> worktrees.Worktree:
-        return worktrees.Worktree(Path(self.root), Path(self.workdir), self.baseline, Path(self.project_root))
+        return worktrees.Worktree(Path(self.root), Path(self.workdir), self.baseline, Path(self.project_root),
+                                  started_on=self.started_on)
+
+    def in_project(self, files: list[str]) -> list[str]:
+        """The changed files (paths from the repository's top) as paths from the project the user opened, which may
+        be a subfolder of it. One outside the project keeps a leading «../», so no folder granted there matches it
+        (REV10-A5)."""
+        try:
+            prefix = Path(self.workdir).resolve().relative_to(Path(self.root).resolve()).as_posix()
+        except ValueError:
+            prefix = "."
+        if prefix in ("", "."):
+            return list(files)
+        return [path[len(prefix) + 1:] if path.startswith(prefix + "/") else f"../{path}" for path in files]
 
 
 # C-21: how long what waits in a copy is trusted without asking Git again.
@@ -105,11 +125,18 @@ class CopyStore:
                 return copy.project
         return folder
 
+    def projects_of(self, folders: set[str]) -> dict[str, str]:
+        """`project_of` for a whole list, reading the copies once."""
+        roots = [(path, copy.project) for copy in self.all() for path in {Path(copy.root), Path(copy.root).resolve()}]
+        return {folder: next((project for root, project in roots
+                              if Path(folder).is_relative_to(root) or Path(folder).resolve().is_relative_to(root)), folder)
+                for folder in folders}
+
     def create(self, workdir: str) -> Copy:
         copy_id = uuid.uuid4().hex[:12]
         tree = worktrees.create(workdir, self.folder, copy_id)
         copy = Copy(copy_id, str(Path(workdir).expanduser().resolve()), str(tree.project_root), str(tree.root),
-                    str(tree.workdir), tree.baseline, copied=tree.included.copied, shared=tree.included.shared,
+                    str(tree.workdir), tree.baseline, started_on=tree.started_on, copied=tree.included.copied, shared=tree.included.shared,
                     skipped=[list(item) for item in tree.included.skipped])
         project_secrets.alias(copy.root, copy.project_root)
         self.forget_pending(copy.id)
@@ -162,8 +189,34 @@ class CopyStore:
             return  # syncing now would take from the conversation what it already did
         if not self.pending(copy)[1]:
             copy.branch = ""
+            copy.started_on = worktrees.current_branch(Path(copy.project_root))
             copy.baseline = worktrees.sync(copy.tree())
             self.save(copy)
+
+    def mark(self, copy: Copy) -> str:
+        """What the copy holds before a run, when something already waits in it; empty when nothing does (then what the
+        run changes is all that waits)."""
+        return worktrees.snapshot(Path(copy.root)) if self.pending(copy)[1] else ""
+
+    def since(self, copy: Copy, before: str) -> tuple[bytes, list[str]]:
+        """What changed in the copy after `mark`: what waited there from before is not this run's."""
+        if not before:
+            return self.pending(copy)
+        patch = worktrees.collect(replace(copy.tree(), baseline=before))
+        return patch, [f for f in worktrees.changed_files(patch) if not worktrees._is_noise(f)]
+
+    def undo(self, copy: Copy, before: str, patch: bytes) -> Path:
+        """Takes out of the copy what a run changed (`since`) and keeps it as a patch: the owner may want it."""
+        aside = self.folder.parent / "copies-removed"
+        aside.mkdir(parents=True, exist_ok=True)
+        saved = aside / f"{copy.id}-{uuid.uuid4().hex[:6]}.patch"
+        saved.write_bytes(patch)
+        if before:
+            self.forget_pending(copy.id)
+            worktrees.back_to(Path(copy.root), before)
+        else:
+            self.discard(copy)
+        return saved
 
     def to_branch(self, copy: Copy) -> str:
         """Leave the pending changes as a commit of the conversation's branch; empty when it cannot be done."""
@@ -199,8 +252,12 @@ class CopyStore:
         return {"id": copy.id, "files": worktrees.changed_files(patch), "branch": copy.branch,
                 "diff": patch.decode("utf-8", errors="replace")[:DIFF_PREVIEW_CHARS]}
 
-    def apply(self, copy: Copy) -> tuple[bool, str, list[str]]:
+    def apply(self, copy: Copy, expected: str = "") -> tuple[bool, str, list[str]]:
+        """Brings the copy's changes into the project. With `expected` (a `digest` taken when they were looked at),
+        only those very changes: anything that changed in the copy since then is left for the owner."""
         patch, files = self.pending(copy)
+        if expected and digest(patch) != expected:
+            return False, "The changes in the copy are not the ones that were reviewed.", files
         ok, message = worktrees.apply(Path(copy.project_root), patch)
         if ok:
             copy.baseline = worktrees.accept(copy.tree())
@@ -213,21 +270,27 @@ class CopyStore:
         worktrees.reset(copy.tree())
         self._nothing_pending(copy.id)
 
-    def drop(self, copy: Copy) -> None:
-        """Remove a copy. Changes nobody applied or discarded are kept as a patch, never just lost."""
+    def drop(self, copy: Copy) -> Path | None:
+        """Remove a copy. Changes nobody applied or discarded are kept as a patch, never just lost; when they cannot be
+        read or saved, the whole copy is moved aside instead. Returns where they are, if there were any."""
+        saved: Path | None = None
+        aside = self.folder.parent / "copies-removed"
         try:
             patch, files = self.pending(copy)
             if files:
-                kept = self.folder.parent / "copies-removed" / f"{copy.id}.patch"
-                kept.parent.mkdir(parents=True, exist_ok=True)
-                kept.write_bytes(patch)
-                logger.warning("Kept the unapplied changes of a removed copy in %s", kept)
-        except (worktrees.WorktreeError, OSError):
-            logger.warning("Could not look at the changes of a copy being removed", exc_info=True)
-        worktrees.remove(copy.tree())
+                aside.mkdir(parents=True, exist_ok=True)
+                saved = aside / f"{copy.id}.patch"
+                saved.write_bytes(patch)
+                logger.warning("Kept the unapplied changes of a removed copy in %s", saved)
+        except (worktrees.WorktreeError, OSError, subprocess.SubprocessError):
+            saved = worktrees.set_aside(Path(copy.root), Path(copy.project_root), aside)
+            logger.warning("Could not save the changes of a copy being removed: it is kept whole in %s", saved, exc_info=True)
+        if saved != Path(copy.root):
+            worktrees.remove(copy.tree())
         with self._file_lock:
             try:
                 self._write([c for c in self.all() if c.id != copy.id])
             except StoreUnreadable:
                 logger.warning("The list of copies is unreadable: %s stays in it until it is fixed", copy.id)
         self.forget_pending(copy.id)
+        return saved

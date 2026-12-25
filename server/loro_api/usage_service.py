@@ -18,6 +18,7 @@ from .adapters.codex import DEFAULT_MODEL as CODEX_DEFAULT_MODEL
 from .adapters.opencode import DEFAULT_MODEL as OPENCODE_DEFAULT_MODEL
 from .adapters.registry import AdapterRegistry
 from .config import ConfigManager
+from .local_models import is_local, local_providers
 from .metrics import MetricsStore
 from .orchestrator.routing import FailureReason
 from .orchestrator.usage import usage_meta
@@ -129,6 +130,8 @@ class UsageService:
         adapter = self.adapters.get_adapter(engine)
         if not getattr(getattr(adapter, "capabilities", None), "supports_quotas", False):
             return None
+        if engine == "opencode" and is_local(model, local_providers(self.cfg_mgr.config.default_workdir)):
+            return None  # a model on this computer has no quota: nothing waits for it and nothing is kept for it
         cached = self.cache.get(engine)
         age = time.monotonic() - cached[0] if cached else None
         # Fresh cache: use it. Otherwise one short probe (callers query all candidates in parallel),

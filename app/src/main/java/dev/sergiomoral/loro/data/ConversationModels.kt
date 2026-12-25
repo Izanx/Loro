@@ -81,6 +81,9 @@ data class TranscriptMessage(
     val artifacts: List<ArtifactRef> = emptyList(),
     /** Changes of this conversation's separate copy that still wait to be applied. */
     val sandbox: SandboxDraft? = null,
+    /** The checks this answer claimed, beside what proves them. */
+    val proof: ProofBook? = null,
+    val contract: TaskContract? = null,
     val tokens: Long = 0,
     @SerialName("processed_tokens") val processedTokens: Long = 0,
     @SerialName("duration_seconds") val durationSeconds: Double? = null,
@@ -95,7 +98,13 @@ data class TranscriptMessage(
 @Serializable
 data class ConversationMessagesResponse(
     @SerialName("conversation_id") val conversationId: String,
-    val messages: List<TranscriptMessage> = emptyList()
+    val messages: List<TranscriptMessage> = emptyList(),
+    /** Loro started this conversation by itself to review a change («Automatic review»). */
+    @SerialName("automatic_review") val automaticReview: Boolean = false,
+    /** «Automatic review» or «Cross review», already in the server's language. */
+    @SerialName("review_label") val reviewLabel: String = "",
+    /** It works in a copy of the project apart: what it changes waits there to be applied («Separate copy»). */
+    @SerialName("in_copy") val inCopy: Boolean = false,
 )
 
 @Serializable
@@ -125,6 +134,8 @@ data class ActiveRunInfo(
     /** What the run waits for: "permission", "question" or "none" (AVI-02). */
     @SerialName("pending_kind") val pendingKind: String = "none",
     @SerialName("conversation_id") val conversationId: String? = null,
+    /** Whose conversation it is, so «Follow» opens it with its own engine (None for an orchestration, and older servers). */
+    val engine: String? = null,
     @SerialName("started_at") val startedAt: String? = null,
     val prompt: String = "",
     val status: String = "",
@@ -133,7 +144,14 @@ data class ActiveRunInfo(
     val checklist: List<ChecklistStep> = emptyList(),
     val questions: List<QuestionItem> = emptyList(),
     val subagents: List<SubagentBadge> = emptyList(),
-    val artifacts: List<ArtifactRef> = emptyList()
+    val artifacts: List<ArtifactRef> = emptyList(),
+    /** Tasks the agent left in the background and the turn waits for after answering; 0 with older servers. */
+    @SerialName("waiting_background") val waitingBackground: Int = 0,
+    /** The card «it repeats itself» waiting for the owner; null with a server that does not have the detective. */
+    @SerialName("loop_notice") val loopNotice: LoopNotice? = null,
+    /** The turn began with the saved state of the task (the chip); false with an older server. */
+    @SerialName("task_state_resumed") val taskStateResumed: Boolean = false,
+    @SerialName("background_labels") val backgroundLabels: List<String> = emptyList()
 )
 
 // --- Turns cut off by a server restart (docs/design/tareas-relevo-memoria.md §5) ---
@@ -147,6 +165,8 @@ data class InterruptedRun(
     val prompt: String = "",
     @SerialName("had_effects") val hadEffects: Int = 0,
     @SerialName("started_at") val startedAt: String = "",
+    /** The next step the agent saved for this conversation, when it saved one («It saved where it was: …»). */
+    @SerialName("saved_next") val savedNext: String = "",
 )
 
 @Serializable

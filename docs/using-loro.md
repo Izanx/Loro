@@ -4,7 +4,7 @@ The full manual is [user-guide.md](user-guide.md) (also in [Spanish](user-guide.
 
 ## Chats, engines and projects
 
-A **conversation** belongs to an **engine** (Claude Code, Codex, Antigravity, OpenCode, or a [connector](conectores/README.md) of yours) and to a **project folder**. For several engines the list also shows the sessions you started in a terminal, so you can continue them from the phone. You can switch engine in a conversation, or hand a task over to another agent: Loro shows the **handoff** text, with secrets redacted, before sending it.
+A **conversation** belongs to an **engine** (Claude Code, Codex, Antigravity, OpenCode, one of the thirteen agents under **More engines (ACP)**, or a [connector](conectores/README.md) of yours) and to a **project folder**. For several engines the list also shows the sessions you started in a terminal, so you can continue them from the phone. You can switch engine in a conversation, or hand a task over to another agent: Loro shows the **handoff** text, with secrets redacted, before sending it.
 
 Type `/` in the box to see local commands that spend no agent turn (for example `/estado`, `/tests`, `/lint`, `/run`) and the ones each engine adds. Tap the microphone to dictate; replies can be read aloud, and **Live** mode lets you talk back and forth.
 
@@ -16,7 +16,7 @@ Each chat has a mode:
 - **Accept edits:** the agent may edit files; commands not approved beforehand are refused.
 - **Auto:** the agent decides which actions are safe. In **Settings → Engines** you choose how much freedom that means; the most permissive setting runs with no permission checks at all, so use it only for work you fully trust.
 
-**Safe mode** (a general switch) makes Claude Code and Codex ask before every sensitive action, and makes Loro's own tools that publish or change things ask you too. Questions and permission requests appear on the screen and in **Activity**.
+**Safe mode** (a general switch) makes Claude Code, Codex and Antigravity ask before every action (OpenCode only reads), and makes Loro's own tools that publish or change things ask you too. Questions and permission requests appear on the screen and in **Activity**.
 
 Always on, whatever the mode: credentials and keys of your user are never handed to the chat; project secrets are hidden in what you see; actions that publish ask for confirmation; the remote terminal is off until you turn it on. [SECURITY.md](../SECURITY.md) has the full picture.
 
@@ -37,13 +37,25 @@ Good to know:
 - **Quotas.** When an engine runs out of quota, Loro tells you and moves the task to another engine when it can.
 - **Suggestions.** From real results Loro proposes adjusting an executor's strengths or marking a capability «Yes»; nothing changes until you accept.
 
+## A team that works while you are away (Bots)
+
+**Bots** holds your scheduled tasks and your **posts**: robots with a name, something to take care of and a mandate that Loro enforces (read only, or change files in a copy; how many runs, minutes and files). A post wakes at its time or when something happens: a new commit, a check that fails, the start of your day. It leaves you a report, and its changes wait for your approval. Start from a template: a secretary, a quality guardian, translations, security or publishing. Posts spend your quota, so keep their limits small.
+
+## Trusting what the agent says
+
+- The **proof book** appears under an answer that says «the tests pass» and shows the command of that same turn that proves it, or says that nothing does.
+- A **task contract** (in the **+** menu) turns your request into criteria, each with a command that must end well.
+- The **loop detective** tells you when the agent repeats the same failure. You decide whether it goes on, tries something else or stops.
+- After reading a web page or somebody else's tool, Loro's Git and the project commands ask you first.
+- **System limits** (macOS and Linux) let the operating system itself hold the engines in their folder, away from your keys.
+
 ## Your project, from the phone
 
-Browse and edit files, review the changes an agent made (and discard them), use the Git panel (status, diff, branches, commits, stash, pull requests), run the project actions you defined (lint, test, build, deploy), preview the app you are building, and see the artifacts the agents write. **Scheduled tasks** run in a copy of the project and wait for your approval. **Checkpoints** let you go back to before a turn.
+Browse and edit files, review the changes an agent made (and discard them), use the Git panel (status, diff, branches, commits, stash, pull requests), run the project actions you defined (lint, test, build, deploy), preview the app you are building, and see the artifacts the agents write. **Checkpoints** let you go back to before a turn.
 
 ## Memories, skills and MCP
 
-Agents share what they learn: project and global **memories** and **skills** are delivered to every engine, and agents can *propose* new ones; you approve or discard them. Loro also gives each agent 24 `loro_*` MCP tools to use what Loro knows and does (search memory, safe Git, project actions, send you a file). You can switch any tool off in **Settings → MCP**.
+Agents share what they learn: project and global **memories** and **skills** are delivered to every engine, and agents can *propose* new ones; you approve or discard them. Loro also gives each agent 25 `loro_*` MCP tools to use what Loro knows and does (search memory, safe Git, project actions, send you a file). You can switch any tool off in **Settings → MCP**.
 
 ## Settings worth knowing
 

@@ -1,5 +1,6 @@
 package dev.sergiomoral.loro.ui
 
+import dev.sergiomoral.loro.util.ModelNames
 import dev.sergiomoral.loro.data.ActivityCost
 import dev.sergiomoral.loro.data.LiveMessage
 import dev.sergiomoral.loro.data.LiveHome
@@ -198,7 +199,7 @@ internal fun liveShortDetail(detail: String?): String {
 
 /** «engine name · model», without empty parts. */
 internal fun liveModelLine(engineName: String, model: String): String =
-    listOf(engineName, model).filter { it.isNotBlank() }.joinToString(" · ")
+    listOf(engineName, ModelNames.current(model)).filter { it.isNotBlank() }.joinToString(" · ")
 
 /** CAP-12: what the team pill says, «Team · N» with N executors. */
 internal fun liveTeamLabel(executors: Int): String = tr("Team · $executors")

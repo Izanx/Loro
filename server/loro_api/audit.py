@@ -22,6 +22,7 @@ ALERTS = {
     "device_paired": i18n.mark("Loro: a new device was paired."),
     "token_regenerated": i18n.mark("Loro: the access key was changed."),
     "remote_terminal_enabled": i18n.mark("Loro: the remote terminal was turned on."),
+    "free_network": i18n.mark("Loro: a post was given a free network."),
     "too_many_failures": i18n.mark("Loro: many failed access attempts."),
     "sensitive_output": i18n.mark("Loro: an agent mentioned sensitive paths you had not asked about."),
 }

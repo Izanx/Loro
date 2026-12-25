@@ -1,5 +1,7 @@
 package dev.sergiomoral.loro.ui
 
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.clickable
@@ -64,15 +66,18 @@ internal fun LoroSnackbar(data: SnackbarData) {
                 modifier = Modifier.weight(1f)
             )
             data.visuals.actionLabel?.let { action ->
-                Text(
-                    text = action,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = GeminiBlue,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier
                         .clip(CircleShape)
                         .clickable(role = Role.Button) { data.performAction() }
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                )
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                ) {
+                    // The only notice with an action is the lost connection («Retry»).
+                    Icon(Icons.Rounded.Refresh, contentDescription = null, tint = GeminiBlue, modifier = Modifier.size(18.dp))
+                    Text(text = action, style = MaterialTheme.typography.labelLarge, color = GeminiBlue)
+                }
             }
         }
     }

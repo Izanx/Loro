@@ -50,7 +50,7 @@ internal fun sizeText(bytes: Long): String = when {
 
 /** What the server leaves behind, with a button to clear each kind, and the diagnostic report. */
 @Composable
-fun MaintenanceScreen(api: LoroApiClient.Maintenance) {
+fun MaintenanceScreen(api: LoroApiClient.Maintenance, scrolls: Boolean = true) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var rows by remember { mutableStateOf(emptyList<StorageRow>()) }
@@ -82,7 +82,9 @@ fun MaintenanceScreen(api: LoroApiClient.Maintenance) {
     LaunchedEffect(Unit) { act { rows = api.storage() } }
 
     // Lives inside the Ajustes page (its top bar gives the title and the back arrow), not as a layer of its own.
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    // Inside a page that already scrolls (Storage, under the server card) it is one more block, not a second scroll.
+    val area = if (scrolls) Modifier.fillMaxSize().verticalScroll(rememberScrollState()) else Modifier.fillMaxWidth()
+    Column(area, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Conversations, projects and knowledge are never removed here.",
             style = MaterialTheme.typography.bodySmall, color = GeminiTextMuted)
         rows.forEach { row ->

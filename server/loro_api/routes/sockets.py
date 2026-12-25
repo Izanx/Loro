@@ -121,7 +121,8 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
                 conversation_id_override=conversation,
                 image_ids=payload.get("image_ids") or [],
                 engine_override=payload.get("engine"),
-            ), "chat", refusal)
+                contract_id=str(payload.get("contract_id") or "")[:64],
+            ), "chat", refusal, prompt=str(payload.get("prompt") or ""))
             start_following(run, send_id, slot.origin if slot else "")
 
         async def attach_direct_stream(after_seq: int, conversation_id: str | None) -> None:
@@ -168,7 +169,14 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
                     if send_id and send_ledger.seen(send_id):
                         await websocket.send_json({"type": "accepted", "client_message_id": send_id, "duplicate": True})
                         continue
-                    await run_chat({**data, "prompt": prompt}, send_id)
+                    if send_id and not send_ledger.reserving(send_id):  # another socket is reserving it right now
+                        await websocket.send_json({"type": "accepted", "client_message_id": send_id, "duplicate": True})
+                        continue
+                    try:
+                        await run_chat({**data, "prompt": prompt}, send_id)
+                    finally:
+                        if send_id:
+                            send_ledger.done_reserving(send_id)
         except WebSocketDisconnect:
             pass
         finally:

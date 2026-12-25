@@ -17,7 +17,16 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from . import audit, i18n, output_guard, project_changes, project_secrets, turn_documents, worktrees
+from . import (
+    audit,
+    i18n,
+    output_guard,
+    outside_content,
+    project_changes,
+    project_secrets,
+    turn_documents,
+    worktrees,
+)
 from .abandoned_runs import AbandonedRuns
 from .activity_board import ActivityBoard
 from .activity_service import ActivityService
@@ -26,7 +35,9 @@ from .adapters.base import instructions_for_turn
 from .artifact_gallery import ArtifactGallery
 from .config import ConfigManager
 from .conversation_copies import Copy, CopyStore
+from .knowledge_context import strip_context
 from .live_run import LiveRun, pending_kind
+from .loop_watch import LoopSignal, LoopWatch
 from .metrics import MetricsStore
 from .notify_webhook import notify_event
 from .owner_notices import KEY as OWNER_NOTICES
@@ -39,10 +50,12 @@ from .run_slots import (
     RunSlots,
     SessionView,
     folder_key,
+    is_working,
     same_project,
 )
 from .server_shared import AUDITED_EVENTS, AUDITED_FIELDS, BUSY_MESSAGE, cancel_runtime_proc
 from .session_store import SessionStore
+from .tool_labels import with_tool_label
 from .turn_copies import TurnCopies, sandbox_refusal
 from .turn_pipeline import current_slot
 from .usage_service import UsageService
@@ -83,6 +96,15 @@ class _TurnMarks:
         return f"engine={engine} total={time.monotonic() - self.started:.1f}s " + " ".join(parts)
 
 
+def asked(runtime: dict[str, Any]) -> str:
+    """What the owner asked in a running turn, to show it. The engines keep there the whole text they were given, which
+    for a post or a scheduled task starts with Loro's own instructions."""
+    return strip_context(str(runtime.get("prompt") or ""))
+
+
+_FINAL = ("done", "error", "cancelled")  # the card never comes after an event that ends the turn
+
+
 def audit_fields(ev: dict[str, Any]) -> dict[str, Any]:
     """What the log keeps of a run event: its metadata, and only the size of any text (REV-056)."""
     fields = {k: ev[k] for k in AUDITED_FIELDS if ev.get(k) not in (None, "", [], {})}
@@ -99,6 +121,23 @@ async def sse(run: LiveRun, after_seq: int = 0) -> AsyncIterator[str]:
     """A run's events as Server-Sent Events."""
     async for ev in run.follow(after_seq=after_seq):
         yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
+
+
+def last_step(runtimes: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The newest step that is not a thought, of any of the runtimes of a task, in a few fields (None before the first)."""
+    newest: dict[str, Any] | None = None
+    for runtime in runtimes:
+        step = next((s for s in reversed(runtime.get("steps") or []) if s.get("kind") != "thought"), None)
+        if step is not None and (newest is None or str(step.get("started_at") or "") >= str(newest.get("started_at") or "")):
+            newest = step
+    if newest is None:
+        return None
+    labelled = with_tool_label(newest)
+    # Claude's steps keep what a terminal tool runs only as their detail: say it is a command so clients can tidy it.
+    command = newest.get("command") or (newest.get("detail") if labelled.get("icon") == "terminal" else "")
+    return {"label": str(labelled.get("label") or ""), "tool_name": str(newest.get("tool_name") or ""),
+            "command": str(command or "")[:200], "detail": str(newest.get("detail") or "")[:200],
+            "paths": [str(p)[:300] for p in list(newest.get("paths") or [])[:3]]}
 
 
 class RunService:
@@ -128,6 +167,7 @@ class RunService:
         # C-59: how the last turns ended, so a client that was away (the app's background monitor) can tell a
         # turn that ran out of quota from one that finished.
         self.ended: deque[dict[str, Any]] = deque(maxlen=ENDED_KEPT)
+        self.day_after: Any = None  # the «day after» review (`day_after.DayAfter`), set once the routes exist
 
     # ----- the context of a turn -----
 
@@ -202,13 +242,16 @@ class RunService:
     async def reserve_slot(
         self, *, project: str = "", engine: str = "", workdir: str = "", conversation_id: str | None = None,
         key: str | None = None, switch_engine: bool = False, direct: bool = True, mode: str = "",
-        allow_copy: bool = False, isolate: bool = False, read_only_when_busy: bool = False,
+        allow_copy: bool = False, isolate: bool = False, read_only_when_busy: bool = False, detached: bool = False,
+        unattended: bool = False,
     ) -> RunSlot | None:
         """A place for one more turn, with the session as it will see it; None while its project is busy.
 
         `workdir` and `conversation_id` (empty: a new one) are what the client asked for; `None` keeps the session's.
         With `read_only_when_busy`, a chat whose project works on something else starts at once in the engine's
-        plan mode instead of waiting (C-32); engines that cannot enforce it still wait.
+        plan mode instead of waiting (C-32); engines that cannot enforce it still wait. `detached` keeps the owner's
+        session out of it without making a copy (an auditor reading a post's copy as it is, block 14).
+        `unattended`: Loro starts it by itself, so no client takes it for its own new chat.
         """
         cfg_mgr, copies, slots = self.cfg_mgr, self.copies, self.slots
         load_state, save_state = self.session.load, self.session.save
@@ -247,10 +290,11 @@ class RunService:
             folder = isolated.workdir if isolated else place
             seen = {**state, "workdir": folder} if isolated else state
             view = SessionView(seen, load_state, save_state)
-            view.detached = isolate
+            view.detached = isolate or detached
             for _ in range(40):
                 slot = slots.reserve(folder, engine_id, mine, view, direct)
                 if slot is not None:
+                    slot.unattended = unattended
                     if isolated is not None:
                         view.shown_as[slot.project] = isolated.project
                         slot.copy, slot.origin = isolated, folder_key(isolated.project)
@@ -350,7 +394,8 @@ class RunService:
 
     def blocker_reason(self, item: dict[str, Any]) -> str:
         """UX-12: what keeps a queued item from starting, for the client to tell: «maintenance», «orchestration»,
-        «own_turn» (a turn of its own conversation) or «other_conversation»; empty when nothing does."""
+        «own_turn» (a turn of its own conversation), «background_work» (the turn in the way already answered and only
+        waits for tasks it left in the background) or «other_conversation»; empty when nothing does."""
         if self.slots.maintenance.locked():
             return "maintenance"
         blockers = self.queue_blockers(item)
@@ -360,6 +405,8 @@ class RunService:
             return "own_turn"
         if any(self.is_orchestration(blocker) for blocker in blockers):
             return "orchestration"
+        if any(blocker.runtime.get("waiting_background") for blocker in blockers):
+            return "background_work"
         own = item["conversation_id"]
         return "own_turn" if own and any(blocker.conversation_id == own for blocker in blockers) else "other_conversation"
 
@@ -373,7 +420,15 @@ class RunService:
     # ----- launching -----
 
     def launch(self, slot: RunSlot | None, events: AsyncIterator[dict[str, Any]], label: str,
-               refusal: dict[str, Any] | None = None) -> LiveRun:
+               refusal: dict[str, Any] | None = None, prompt: str | None = None) -> LiveRun:
+        """`prompt`: what the owner asked, shown by `/status` from this moment on. Until the engine starts (preparing
+        the conversation, a copy, the knowledge) the turn is «launching»: clients that look then must see it working
+        with its message, or they reload the chat over it and lose both (a queued message vanished, 21-dic)."""
+        if slot is not None:
+            slot.runtime["launching"] = True
+            if prompt is not None:
+                slot.runtime["prompt"] = prompt
+
         async def abandon() -> None:
             if slot is not None:
                 await self.abandon_run(slot)
@@ -408,6 +463,8 @@ class RunService:
         changes = False
         logger.info("Event %s start", label)
         marks = _TurnMarks()
+        automation = self.cfg_mgr.config.automation
+        watch = LoopWatch(automation.loop_attempts) if automation.loop_watch else None  # D4: it informs, never stops
         answer: list[str] = []
         secrets_now = project_secrets.every_value()
         events = self._without_split_secrets(events, secrets_now)
@@ -416,7 +473,10 @@ class RunService:
         documents_before = await self._documents_before(slot)
         try:
             async for event in events:
+                if slot.runtime.get("running"):  # the engine says it works by itself from now on
+                    slot.runtime.pop("launching", None)
                 marks.see(event)
+                outside_content.see(event, slot.runtime)
                 event = _with_error_kind(event)
                 if event.get("type") in ("init", "done") and event.get("conversation_id") and not event.get("agent_role") \
                         and slot.engine != ORCHESTRATOR:
@@ -424,6 +484,9 @@ class RunService:
                     # The board and the list must name it the same way, or the mark that the turn ended is kept
                     # under an id the list does not show (or dropped, when no id was known while it worked).
                     slot.runtime["conversation_id"] = str(event["conversation_id"])
+                if event.get("type") == "init" and event.get("conversation_id") and slot.direct \
+                        and not slot.view.detached and slot.engine != ORCHESTRATOR:
+                    await self._remember_started(slot, str(event["conversation_id"]))
                 if event.get("type") in ("done", "error", "cancelled") and not event.get("agent_role"):
                     outcome, error_kind = str(event["type"]), str(event.get("error_kind") or "")
                 if event.get("type") == "error" and event.get("error_kind") == "quota":
@@ -454,11 +517,17 @@ class RunService:
                     documents_before = None
                     project_changes.forget()  # the chip of changes must not keep the figure of mid-turn
                 yield event
+                signal = watch.see(event) if watch is not None and event.get("type") not in _FINAL else None
+                if signal is not None:
+                    yield self._loop_notice(slot, signal, secrets_now)
                 # The engine has recorded what it waits for by the time we are asked for the next event.
                 if event.get("type") in ("init", "permission_request", "permission_resolved", "question", "questions"):
                     self.activity.publish()
             await self._keep_new_documents(slot, documents_before)
         finally:
+            slot.runtime.pop("launching", None)
+            slot.runtime.pop("loop_notice", None)  # a card that waits for an answer does not outlive its turn
+            slot.runtime.pop("loop_tail", None)
             logger.info("Event %s timing %s", label, marks.summary(slot.engine))
             self.slots.release(slot)
             if slot.copy is not None:  # C-21: the turn may have changed what waits in its copy
@@ -467,6 +536,33 @@ class RunService:
             self.activity.publish()
             self.prompt_queue.turn_ended(slot.project, outcome or "error", error_kind)
             self._remember_end(slot, outcome or "error", error_kind, quota_engine)
+            if self.day_after is not None:  # only now: the project is free again, the owner's next turn never waits
+                self.day_after.turn_ended(
+                    project=slot.origin, conversation_id=str(slot.conversation_id or ""), engine=slot.engine,
+                    label=label, outcome=outcome or "error", started_at=slot.started_at, in_copy=slot.copy is not None,
+                    model=slot.view.model)
+
+    async def _remember_started(self, slot: RunSlot, cid: str) -> None:
+        """Leaving a working chat for another engine and coming back must find it (N-32)."""
+        async with self.session_update_lock, self.session.lock:
+            state = self.session.load()
+            if self.session.note_started_conversation(state, slot.engine, slot.origin, cid):
+                self.session.save(state)
+
+    @staticmethod
+    def _loop_notice(slot: RunSlot, signal: LoopSignal, secrets: dict[str, str]) -> dict[str, Any]:
+        """The turn repeats the same failure: the client is told (the turn goes on), and the card also travels in the
+        snapshot of the turn (`active_run.loop_notice`) for a client that opens the chat later."""
+        notice: dict[str, Any] = {"type": "loop_suspected", "command": signal.command, "count": signal.count}
+        tail = signal.tail
+        if secrets:
+            notice = project_secrets.hide(notice, secrets)
+            tail = project_secrets.hide(tail, secrets)
+        slot.runtime["loop_notice"] = notice
+        slot.runtime["loop_tail"] = tail  # for the note a dead end leaves; never sent to a client
+        slot.runtime["loop_suspected"] = True  # for the record of the attempt (case bank), kept after the card is answered
+        audit.record("loop_suspected", str(notice["command"])[:80])
+        return notice
 
     def _remember_end(self, slot: RunSlot, outcome: str, error_kind: str, quota_engine: str) -> None:
         notice = self.usage.notices.latest(conversation_id=str(slot.conversation_id)) if slot.conversation_id else None
@@ -505,8 +601,22 @@ class RunService:
     def run_summary(self, slot: RunSlot) -> dict[str, Any]:
         return {
             "conversation_id": slot.conversation_id, "engine": slot.engine, "workdir": slot.project,
-            "prompt": str(slot.runtime.get("prompt") or "")[:120],
+            "prompt": asked(slot.runtime)[:120],
             "pending_kind": pending_kind(slot.pending_permission_id(), slot.runtime.get("questions")),
+            # The agent already answered: how many tasks it left in the background the turn waits for, and which.
+            "waiting_background": int(slot.runtime.get("waiting_background") or 0),
+            "background_labels": list(slot.runtime.get("background_labels") or []),
+            # What the phone's ongoing notice shows for each task (several may work at once): when it began, its model,
+            # the project the owner opened (not the copy's folder), the last thing it did and, for an orchestration,
+            # how many executors work in parallel and with which engines.
+            "started_at": slot.started_at,
+            "model": slot.view.model,
+            "project": slot.origin,
+            "running": is_working(slot.runtime) or any(c.get("running") for c in slot.children),
+            "pending_permission_id": slot.pending_permission_id(),
+            "step": last_step(slot.runtimes()),
+            "working": sum(1 for c in slot.children if c.get("running")),
+            "working_engines": sorted({str(c["engine"]) for c in slot.children if c.get("running") and c.get("engine")}),
         }
 
     # ----- stopping -----
@@ -526,7 +636,7 @@ class RunService:
             where, engine = orchestration, "orchestrator"
         else:
             where, engine = (slot.conversation_id, slot.engine) if slot.direct else (None, None)
-        await self.record_abandoned(str(slot.runtime.get("prompt") or ""), where, engine)
+        await self.record_abandoned(asked(slot.runtime), where, engine)
         await self.cancel_run(slot)
 
     async def cancel_run(self, slot: RunSlot) -> bool:

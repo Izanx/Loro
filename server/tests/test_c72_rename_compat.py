@@ -158,6 +158,21 @@ class EnvironmentTests(unittest.TestCase):
             self.assertEqual(config.get_default_data_dir(), folder.resolve())
             self.assertEqual(ConfigManager(folder).config.port, 9123)
 
+    def test_a_project_with_its_own_env_and_state_is_not_loros_data_folder(self) -> None:
+        """Review 0.9.0, I-1: installing or purging from there overwrote or deleted the project."""
+        folder = temp_dir(self)
+        for name in (".env", "state.json"):
+            (folder / name).write_text("{}", encoding="utf-8")
+        previous = Path.cwd()
+        self.addCleanup(os.chdir, previous)
+        os.chdir(folder)
+        with mock.patch.dict(os.environ, {f"{VU}_DATA_DIR": "", "LORO_DATA_DIR": ""}):
+            self.assertNotEqual(config.get_default_data_dir(), folder.resolve())
+            (folder / "knowledge.sqlite3").write_bytes(b"")  # an old server's folder
+            self.assertEqual(config.get_default_data_dir(), folder.resolve())
+            (folder / ".git").mkdir()
+            self.assertNotEqual(config.get_default_data_dir(), folder.resolve())
+
     def test_an_old_name_cannot_be_set_as_a_project_secret(self) -> None:
         from loro_api import project_secrets
 
@@ -438,6 +453,8 @@ class StartupTests(unittest.TestCase):
             data, login = self.run_main(argv, env, frozen=True)
             self.assertFalse(data.called or login.called, (argv, env))
 
+    @unittest.skipIf(sys.platform == "win32" and not sys.flags.utf8_mode,
+                     "on Windows outside UTF-8 mode main() runs itself again in a child before it gets here")
     def test_the_source_code_never_changes_the_login_entry(self) -> None:
         data, login = self.run_main([], {"LORO_DATA_DIR": "", f"{VU}_DATA_DIR": ""}, frozen=False)
         self.assertTrue(data.called)

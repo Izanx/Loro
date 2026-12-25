@@ -22,7 +22,7 @@ const C = window.LoroActivityCards;
 
 
 def run(script: str):
-    out = subprocess.run([NODE, "-e", PRELUDE + script, str(SOURCE)], capture_output=True, text=True, check=True).stdout
+    out = subprocess.run([NODE, "-e", PRELUDE + script, str(SOURCE)], capture_output=True, text=True, encoding="utf-8", check=True).stdout
     return json.loads(out)
 
 

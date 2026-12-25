@@ -4,6 +4,8 @@ window.LoroMetrics = (() => {
   const esc = LoroSafe.esc;  // the one shared escaping (safe.js loads first)
   const NAMES = { agy: 'Antigravity', codex: 'Codex', claude: 'Claude Code', opencode: 'OpenCode', orchestrator: LoroI18n.t('Orchestrator') };
   const name = (id) => NAMES[id] || window.voxEngineNames?.[id] || id;
+  /** «claude · default» as the owner reads it: the engine's name and its model's. */
+  const labelName = (key) => String(key).split(' · ').map((part) => part === 'default' ? LoroI18n.t('Default') : NAMES[part] || LoroModels.name(part)).join(' · ');
   let days = Number(LoroPresentation.get('stats_days')) || 30;  // the period it opens with (Settings > Chat)
 
   // One colour per engine, the same in every chart. The class names are written whole so Tailwind keeps them.
@@ -64,7 +66,7 @@ window.LoroMetrics = (() => {
     const engines = Object.entries(m.by_engine || {}).sort((a, b) => b[1] - a[1]).slice(0, 5)
       .map(([k, n]) => ({ name: name(k), value: n, bg: engineBg(k) }));
     const labels = Object.entries(m.by_label || {}).sort((a, b) => b[1] - a[1]).slice(0, 4)
-      .map(([k, n], i) => ({ name: k, value: n, bg: TURN_BG[i % 5] }));
+      .map(([k, n], i) => ({ name: labelName(k), value: n, bg: TURN_BG[i % 5] }));
     return `<section class="${LoroDialog.ui.card} flex flex-col gap-2">
       <div class="flex items-baseline justify-between gap-2"><h2 class="font-title text-[14px] font-semibold text-on-surface">${esc(m.title)}</h2>
         <span class="font-title text-[24px] font-semibold text-primary">${m.total}</span></div>
@@ -88,7 +90,7 @@ window.LoroMetrics = (() => {
     const items = data.metrics || [];
     view.body.lastElementChild.outerHTML = tokensCard(data.tokens) + (items.length
       ? `<div class="grid grid-cols-1 md:grid-cols-2 gap-3">${items.map(metricCard).join('')}</div>`
-      : `<p class="${ui.note()}">${LoroI18n.t('No data in this period yet. It fills up as you use handovers, memory and the orchestrator.')}</p>`);
+      : data.tokens?.turns ? '' : `<p class="${ui.note()}">${LoroI18n.t('No data in this period yet. It fills up as you use handovers, memory and the orchestrator.')}</p>`);
   }
 
   function open() {

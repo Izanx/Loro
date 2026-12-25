@@ -14,7 +14,12 @@ _HOME_PROTECTED = (
     ".ssh", ".aws", ".gnupg", ".kube", ".azure", ".docker", ".config/gcloud", ".config/gh",
     ".netrc", ".npmrc", ".pypirc", ".git-credentials", ".config/git/credentials",
     ".codex/auth.json", ".claude/.credentials.json", ".gemini/oauth_creds.json",
-    ".config/opencode/auth.json", ".local/share/opencode/auth.json",
+    ".config/opencode/auth.json", ".local/share/opencode/auth.json", ".gemini/antigravity-cli/antigravity-oauth-token",
+    # The agents that work through ACP.
+    ".qwen/oauth_creds.json", ".qwen/.env", ".copilot", ".config/github-copilot", ".local/share/kiro-cli",
+    "Library/Application Support/kiro-cli", ".config/goose/secrets.yaml", ".config/cursor/auth.json",
+    ".cline/data/secrets.json", ".local/share/kilo/auth.json", ".augment/session.json", ".vibe/.env",
+    ".local/share/devin", ".config/devin", ".qoder", ".kimi/credentials", ".kimi/config.toml",
     "Library/Keychains",
     # Shell startup files, histories and CLI settings: keys end up written in them.
     ".zshrc", ".zshenv", ".zprofile", ".zsh_history", ".bashrc", ".bash_profile", ".bash_history", ".profile",
@@ -52,6 +57,12 @@ def protect_data_dir(data_dir: Path) -> None:
     protect(data_dir)
     for name in _WORK_SUBDIRS:
         allow(data_dir / name)
+
+
+def secret_places() -> tuple[list[Path], list[Path]]:
+    """(protected places, places carved out of them): what the system limits of block 13 hide from engines."""
+    home = Path.home().resolve()
+    return [home / relative for relative in _HOME_PROTECTED] + list(_extra), list(_allowed)
 
 
 def is_home_or_above(folder: Path) -> bool:

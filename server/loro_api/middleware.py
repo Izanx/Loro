@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import ipaddress
 import json
+import logging
 import re
 import time
 from collections import defaultdict, deque
@@ -17,6 +18,8 @@ from . import audit, i18n
 from .config import ConfigManager
 from .devices import DeviceStore
 from .secret_compare import same_secret
+
+logger = logging.getLogger("loro-api")
 
 SESSION_COOKIE_NAME = "loro_session"
 LEGACY_SESSION_COOKIE_NAME = "voxnode_session"  # compat: browsers logged in before the rename keep their session
@@ -55,6 +58,12 @@ PROXY_HEADERS = (
     b"x-forwarded-for",
     b"x-real-ip",
     b"forwarded",
+    # Proxies that leave out the client's address often still add one of these (nginx with only
+    # `X-Forwarded-Proto`, Akamai, Fastly…): any of them means someone else relayed the request.
+    b"x-forwarded-host",
+    b"x-forwarded-proto",
+    b"true-client-ip",
+    b"via",
 )
 
 SECURITY_HEADERS: tuple[tuple[bytes, bytes], ...] = (
@@ -93,6 +102,40 @@ _behind_proxy = False
 def _peer_is_loopback(scope: Mapping[str, Any]) -> bool:
     client = scope.get("client")
     return (client[0] if client else "") in ("127.0.0.1", "::1", "localhost")
+
+
+# What made Loro think a proxy or tunnel is in front while «Behind a proxy or a tunnel» is off: {"at": epoch, "why": …}.
+# Only a hint for the owner's panel: requests are already judged by their own headers.
+_proxy_hint: dict[str, Any] | None = None
+
+
+def proxy_hint() -> dict[str, Any] | None:
+    """The last sign of a proxy in front with the setting off, or None (also once the setting is on)."""
+    return None if _behind_proxy else _proxy_hint
+
+
+def _note_proxy_signs(scope: Mapping[str, Any], public_hosts: tuple[str, ...]) -> None:
+    """Remember a request that reached this computer through someone else while the setting is off.
+
+    Two signs: a proxy header, or a browser whose `Origin` is the configured public address while `Host` is a
+    loopback name (a reverse proxy that forwards neither the client's address nor the public name, the one case
+    Loro cannot tell apart from a visit on this computer; the `Origin` shows up as soon as that browser logs in or
+    posts). The public address has to match so a hostile page the owner visits cannot raise a false alarm."""
+    global _proxy_hint
+    if _behind_proxy or not _peer_is_loopback(scope):
+        return
+    hmap = _header_map(scope.get("headers", []))
+    why = next((h.decode() for h in PROXY_HEADERS if h in hmap), "")
+    if not why and is_loopback_host_header(scope):
+        origin = urlsplit(_header(scope, b"origin"))
+        names = {_split_host_port(h)[0] for h in public_hosts}
+        if origin.hostname and origin.hostname.lower() in names:
+            why = "origin"
+    if not why:
+        return
+    if _proxy_hint is None:
+        logger.warning("A request reached Loro through a proxy or tunnel (%s) but «Behind a proxy or a tunnel» is off", why)
+    _proxy_hint = {"at": time.time(), "why": why}
 
 
 def is_direct_local_scope(scope: Mapping[str, Any]) -> bool:
@@ -311,6 +354,7 @@ async def close_live_connections(subjects: Iterable[str] | None, code: int = 440
     return closed
 
 
+MIN_UNGUESSABLE = 20  # characters of an access key nobody finds by trying
 LOGIN_BODY_LIMIT = 64 * 1024  # these routes are open to anyone who reaches the port
 
 
@@ -435,6 +479,7 @@ class BearerAuthMiddleware:
             _header(scope, b"accept-language"),
         ))
         extra_hosts = self._public_hosts()
+        _note_proxy_signs(scope, extra_hosts)
         if scope["type"] == "websocket" and not origin_allowed(scope, extra_hosts):
             await self._reject(scope, send_with_security_headers, 403, "Origin not allowed")
             return
@@ -489,16 +534,14 @@ class BearerAuthMiddleware:
         # SEG-02: anything on this computer may read the settings, but changing them (pairing codes included)
         # takes the owner's key or the session the tray opens.
         needs_owner = path.startswith("/api/setup/") and scope["type"] == "http" and method_is_write(scope)
-        if is_web_shell or is_preview or is_mcp_call or (is_setup_route and is_local and not needs_owner):
+        # The update waiter asks this very computer who answers on the port: only from here, and it reveals no data.
+        is_health_probe = scope["type"] == "http" and scope.get("method") == "GET" and path == "/health" and is_local
+        if is_web_shell or is_preview or is_mcp_call or is_health_probe or (is_setup_route and is_local and not needs_owner):
             await self.app(scope, receive, send_with_security_headers)
             return
 
         ip = _client_ip_from_scope(scope)
         now = time.monotonic()
-        if self._is_rate_limited(ip, now):
-            await self._reject(scope, send_with_security_headers, 429, "Too many failed authentication attempts")
-            return
-
         api_token = self.cfg_mgr.config.api_token
         if not api_token:
             await self._reject(scope, send_with_security_headers, 500, "API_TOKEN not configured")
@@ -521,9 +564,15 @@ class BearerAuthMiddleware:
             if auth_info is None and same_secret(api_token, token):
                 auth_info = {"device_id": "master", "scope": "master"}
 
+        # A good key goes in even when others behind the same address (a router, a tunnel) keep failing: a long one cannot
+        # be guessed. A short one the owner chose by hand could, so it waits like the rest.
+        limited = self._is_rate_limited(ip, now)
+        if limited and auth_info is not None and auth_info.get("scope") == "master" and len(api_token) < MIN_UNGUESSABLE \
+                and same_secret(api_token, token or ""):
+            auth_info = None
         if auth_info is None:
-            # Every route that answers 401 shares the cap, not only login and pairing; a valid key is never held back.
-            if self._too_many_overall(ip, now):
+            # Every route that answers 401 shares the cap, not only login and pairing.
+            if limited or self._too_many_overall(ip, now):
                 await self._reject(scope, send_with_security_headers, 429, "Too many failed authentication attempts")
                 return
             if token:  # a request with no key at all (a browser tab with no session) guesses nothing: it must not lock the owner out

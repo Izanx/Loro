@@ -22,6 +22,9 @@ window.LoroToolsTabs = (() => {
     const conversation = conversationsList.find((c) => c.id === activeConversationId);
     const engine = enginesList.find((e) => e.id === activeEngine);
     const gauge = gauges.get(activeConversationId);
+    // What the picker shows, not the values the server uses («default», «medium»).
+    const model = (modelsList || []).find((m) => m.id === activeModel)?.name || LoroModels.name(activeModel);
+    const efforts = { low: t('Low'), medium: t('Medium'), high: t('High'), xhigh: t('Very high'), max: 'Max' };
     const modes = { auto: 'Auto', 'accept-edits': LoroI18n.t('Accept Edits'), plan: 'Plan' };
     const full = !!gauge && (gauge.percent >= 70 || gauge.tokens >= 200000);
     const canCompact = ['agy', 'claude'].includes(activeEngine);
@@ -43,9 +46,9 @@ window.LoroToolsTabs = (() => {
         ${row(t('Project'), activeWorkdir || '—')}
         ${row(t('Conversation'), conversation?.title || (activeConversationId ? activeConversationId : t('New conversation')))}
         ${row(t('Engine'), engine?.name || activeEngine || '—')}
-        ${row(t('Model'), activeModel || '—')}
+        ${row(t('Model'), model || '—')}
         ${row(t('Mode'), modes[activeMode] || activeMode || '—')}
-        ${row(t('Effort'), activeEffort || '—')}
+        ${row(t('Effort'), efforts[activeEffort] || activeEffort || '—')}
         ${row(t('Messages'), String(messages.length))}
       </dl></section>
       <div class="flex flex-wrap gap-1.5">

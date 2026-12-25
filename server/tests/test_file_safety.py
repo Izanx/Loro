@@ -9,7 +9,7 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-from posix_only import posix_only
+from posix_only import needs_symlinks, posix_only
 
 from loro_api import workspace
 from loro_api.adapters.codex_changes import CodexChanges, read_rollout_patches
@@ -45,6 +45,8 @@ class ProtectedPathTests(unittest.TestCase):
         for relative in (".sshkeys-doc/readme", "proyecto/.ssh.txt", ".npmrc-ejemplo", "Documentos/notas.md"):
             self.assertFalse(is_protected(home / relative), relative)
 
+    @needs_symlinks()
+
     def test_a_link_into_a_credential_folder_stays_protected(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             link = Path(tmp) / "inocente"
@@ -65,6 +67,8 @@ class WorkspacePathTests(TempProject):
         self.assertTrue(workspace.workspace_path(self.root, ".gitignore", write=True))
         self.assertTrue(workspace.workspace_path(self.root, ".github/ci.yml", write=True))
 
+    @needs_symlinks()
+
     def test_links_leaving_the_project_are_rejected(self) -> None:
         (self.root / "salida").symlink_to(Path.home())
         with self.assertRaises(ValueError):
@@ -78,6 +82,7 @@ class WorkspacePathTests(TempProject):
 
 
 class WorkspaceFileTests(TempProject):
+    @needs_symlinks()
     def test_listing_hides_dot_files_and_links_and_pages(self) -> None:
         self.write("b.txt")
         self.write("A.txt")
@@ -138,6 +143,8 @@ class WorkspaceFileTests(TempProject):
         with self.assertRaises(workspace.WorkspaceTooLarge):
             workspace.upload_file(self.root / "grande", io.BytesIO(b"x" * 20), max_bytes=10)
         self.assertEqual(list(self.root.iterdir()), [])
+
+    @needs_symlinks()
 
     def test_archive_leaves_out_git_data_and_links(self) -> None:
         self.write("p/a.txt")
@@ -215,6 +222,8 @@ class RejectAgentChangesTests(TempProject):
             with self.assertRaises(ValueError, msg=patch["kind"]["type"]):
                 self.reject("a.txt", patch)
             self.assertEqual(path.read_text(encoding="utf-8"), "otra cosa\n")
+
+    @needs_symlinks()
 
     def test_outside_paths_links_and_renames_are_refused(self) -> None:
         with self.assertRaises(ValueError):

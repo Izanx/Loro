@@ -73,6 +73,18 @@ class TurnEndTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(ev["conversation_title"], "Arreglo del login")
         self.assertEqual(saved["custom_titles"]["c1"], "Arreglo del login")
 
+    async def test_the_end_of_the_turn_carries_the_proof_book_and_keeps_it_for_the_diary(self) -> None:
+        turn = self.turn("t4")
+        turn.answer = ["Arreglado. Las pruebas pasan."]
+        turn.activity.record({"type": "status", "tool_name": "bash", "step_index": 0, "command": "pytest",
+                              "exit_code": 1, "step_state": "DONE"})
+        with mock.patch("loro_api.turn_pipeline.task_suggestion", return_value=None):
+            ev = await self.pipeline._conversation_finished(
+                turn, {"type": "done", "conversation_id": "c1", "response": "Arreglado. Las pruebas pasan."}, "c1")
+        self.assertEqual(ev["proof"]["claims"][0]["state"], "failed")
+        self.assertEqual(turn.activity.proof["claims"][0]["state"], "failed")  # type: ignore[index]
+        self.assertNotIn("label", turn.activity.proof["claims"][0])  # type: ignore[index]
+
     async def test_a_title_the_user_chose_wins(self) -> None:
         state = self.session.load()
         state["custom_titles"] = {"c1": "Mío"}

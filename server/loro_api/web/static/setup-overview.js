@@ -13,7 +13,7 @@
       const network = state.config.host !== '127.0.0.1';
       $('summary-checks').innerHTML = [
         check(readyEngines.length > 0, 'smart_toy', !engines.length ? LoroI18n.t('Checking engines…') : readyEngines.length ? LoroI18n.t(`${readyEngines.length} of ${engines.length} engines ready`) : LoroI18n.t('No engine ready'),
-          !engines.length ? 'Un momento' : readyEngines.length ? readyEngines.map((e) => e.name).join(', ') : LoroI18n.t('Install and sign in to at least one'), '#motores'),
+          !engines.length ? LoroI18n.t('One moment') : readyEngines.length ? readyEngines.map((e) => e.name).join(', ') : LoroI18n.t('Install and sign in to at least one'), '#motores'),
         check(network, 'wifi_off', network ? LoroI18n.t('Reachable from your phone') : LoroI18n.t('Only reachable from this computer'),
           network ? state.local_url : LoroI18n.t('Change it in Connection to use the app'), '#conexion'),
         check(projects.length > 0, 'folder_off', LoroI18n.t(`${projects.length} project folder${projects.length === 1 ? '' : 's'}`), projects.join(', ') || LoroI18n.t('Add where you keep your code'), '#proyectos'),

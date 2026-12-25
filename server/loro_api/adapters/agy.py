@@ -8,15 +8,16 @@ import shutil
 import sqlite3
 import tempfile
 import time
-import uuid
 from collections import deque
 from collections.abc import AsyncIterator
 from contextlib import suppress
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from .. import i18n, project_secrets, subagents
+from .. import i18n, project_secrets, subagents, system_limits
+from ..agy_conversations import has_conversation
+from ..agy_subagents import LaunchLog, TranscriptFollower
+from ..agy_transcripts import _find_transcript_path
 from ..config import ServerConfig
 from ..engine_processes import cmd_script_unsafe, option_value
 from ..engines import (
@@ -27,16 +28,20 @@ from ..engines import (
     get_cli_conversation_workdir,
     get_desktop_conversation_meta,
     list_recent_conversations,
+    marked_environment,
     process_group_kwargs,
     read_conversation_messages,
     search_conversations_content,
-    subprocess_kwargs,
     terminate_process_tree,
 )
 from ..quota_errors import classify_error
+from ..stream_lines import LIMIT, read_line
+from .agy_ask import AskingAgy
+from .approvals import PERMISSION_FULL_CHARS, Approvals
 from .base import AgentCapabilities, AgentRunContext
 
 AGY_PRINT_TIMEOUT_SECONDS = 7 * 24 * 3600
+AGY_COMMAND_SECONDS = 60  # its own short commands (models, usage, compact, clean): one that hangs is ended
 VALID_MODES = frozenset({"auto", "plan", "accept-edits"})
 VALID_EFFORTS = frozenset({"low", "medium", "high", "xhigh", "max"})
 
@@ -219,54 +224,10 @@ def read_agy_context_tokens(conversation_id: str, agy_dir: Path | None = None) -
     return 0
 
 
-def _parse_iso_epoch(raw: str) -> float | None:
-    text = (raw or "").strip()
-    if not text:
-        return None
-    if text.endswith("Z"):
-        text = f"{text[:-1]}+00:00"
-    try:
-        return datetime.fromisoformat(text).timestamp()
-    except ValueError:
-        return None
-
-
-def _format_transcript_action(tc: dict[str, Any]) -> str:
-    t_name = _normalize_tool_name(str(tc.get("name") or ""))
-    raw_args = tc.get("args")
-    args: dict[str, Any] = raw_args if isinstance(raw_args, dict) else {}
-    target = str(args.get("toolSummary") or "").strip()
-    if not target:
-        raw_path = str(args.get("Path") or "").strip()
-        raw_cmd = str(args.get("CommandLine") or "").strip()
-        raw_query = str(args.get("query") or args.get("Role") or "").strip()
-        if raw_path:
-            target = Path(raw_path).name or raw_path
-        elif raw_cmd:
-            target = raw_cmd[:60]
-        elif raw_query:
-            target = raw_query[:60]
-    labels = {
-        "read_file": "Leyendo",
-        "edit_file": "Editando",
-        "write_file": "Escribiendo",
-        "run_command": "Ejecutando",
-        "search_web": "Buscando",
-        "send_message": "Respondiendo",
-        "invoke_subagent": "Lanzando",
-    }
-    if t_name in labels:
-        base = labels[t_name]
-        return f"{base} {target}"[:90] if (target and t_name != "send_message") else base
-    if target:
-        return f"{t_name}: {target}"[:90]
-    return t_name or "Trabajando…"
-
-
-def _read_transcript_last_action(brain_dir: Path, cid: str) -> str:
+def _last_call(brain_dir: Path, cid: str) -> dict[str, Any] | None:
+    """What a child conversation did last, from the end of its transcript: its last tool call, or `{}` while it
+    thinks; None when there is nothing to tell."""
     transcript = brain_dir / cid / ".system_generated" / "logs" / "transcript.jsonl"
-    if not transcript.exists():
-        return ""
     try:
         size = transcript.stat().st_size
         with transcript.open("rb") as fh:
@@ -274,14 +235,11 @@ def _read_transcript_last_action(brain_dir: Path, cid: str) -> str:
                 fh.seek(size - 16384)
             chunk = fh.read().decode("utf-8", errors="replace")
     except OSError:
-        return ""
+        return None
     lines = chunk.splitlines()
     if size > 16384 and lines:
         lines = lines[1:]
     for raw_line in reversed(lines):
-        raw_line = raw_line.strip()
-        if not raw_line:
-            continue
         try:
             entry = json.loads(raw_line)
         except json.JSONDecodeError:
@@ -290,141 +248,123 @@ def _read_transcript_last_action(brain_dir: Path, cid: str) -> str:
             continue
         tcs = entry.get("tool_calls")
         if isinstance(tcs, list) and tcs and isinstance(tcs[-1], dict):
-            return _format_transcript_action(tcs[-1])
+            return tcs[-1]
         if entry.get("status") == "RUNNING" or entry.get("thinking"):
-            return "Pensando…"
-    return ""
+            return {}
+    return None
 
 
-def _read_agy_subagents(
-    root_id: str,
-    *,
-    agy_dir: Path | None = None,
-    turn_started_epoch: float | None = None,
-    known_ids: set[str] | None = None,
-) -> list[dict[str, Any]]:
-    """Read live child subagent state from conversation_summaries.db and their transcript logs."""
-    if not root_id:
-        return []
+def _call_view(call: dict[str, Any]) -> dict[str, str]:
+    """A child's tool call as the `last_action` of the contract (label in the server's language)."""
+    if not call:
+        return {"label": i18n.t("Thinking…"), "detail": "", "tool_name": ""}
+    tool = _normalize_tool_name(str(call.get("name") or ""))
+    raw = call.get("args")
+    args: dict[str, Any] = raw if isinstance(raw, dict) else {}
+    target = str(args.get("toolSummary") or "").strip().strip('"')
+    if not target:
+        path = str(args.get("Path") or args.get("AbsolutePath") or "").strip().strip('"')
+        target = (Path(path).name or path) if path else str(
+            args.get("CommandLine") or args.get("query") or args.get("Role") or "").strip().strip('"')
+    return subagents.action_view(tool, target)
+
+
+def _read_agy_children(cids: list[str], agy_dir: Path | None = None) -> dict[str, dict[str, Any]]:
+    """How each child conversation is doing: finished (idle), stopped (killed), its steps and its last action."""
+    if not cids:
+        return {}
     root = agy_dir or (Path.home() / ".gemini" / "antigravity-cli")
-    child_ids = [cid for cid in _agy_child_ids(root_id, root) if cid != root_id]
-    if not child_ids:
-        return []
     sum_db = root / "conversation_summaries.db"
     if not sum_db.exists():
-        return []
-    placeholders = ",".join("?" for _ in child_ids)
+        return {}
     try:
         conn = sqlite3.connect(sum_db, timeout=1.5)
         rows = conn.execute(
-            f"SELECT conversation_id, title, agent_name, status, step_count, not_fully_idle, killed, last_modified_time "
-            f"FROM conversation_summaries WHERE conversation_id IN ({placeholders}) ORDER BY last_modified_time ASC",
-            tuple(child_ids),
+            "SELECT conversation_id, status, step_count, not_fully_idle, killed FROM conversation_summaries "
+            f"WHERE conversation_id IN ({','.join('?' for _ in cids)})",
+            tuple(cids),
         ).fetchall()
         conn.close()
     except sqlite3.Error:
-        return []
-    known = known_ids or set()
-    brain_dir = root / "brain"
-    results: list[dict[str, Any]] = []
-    for cid, title, agent_name, status, step_count, not_fully_idle, killed, lmt in rows:
-        cid_str = str(cid or "")
-        if not cid_str:
-            continue
-        done = bool(killed) or (str(status or "") == "CASCADE_RUN_STATUS_IDLE" and not bool(not_fully_idle))
-        if turn_started_epoch is not None and cid_str not in known and done:
-            mod_epoch = _parse_iso_epoch(str(lmt or ""))
-            if mod_epoch is not None and mod_epoch < turn_started_epoch - 2.0:
-                continue
-        type_name = str(agent_name or "").strip()
-        role_base = str(title or "").strip() or type_name or "Subagente"
-        detail = "Completado" if done else (_read_transcript_last_action(brain_dir, cid_str) or "Trabajando…")
-        results.append({
-            "id": cid_str,
-            "role": role_base,
-            "type_name": type_name,
-            "done": done,
-            "detail": detail,
-            "step_count": int(step_count or 0),
-            **({"state": "failed"} if killed else {}),
-        })
-    return results
+        return {}
+    found: dict[str, dict[str, Any]] = {}
+    for cid, status, step_count, not_fully_idle, killed in rows:
+        idle = str(status or "") == "CASCADE_RUN_STATUS_IDLE" and not bool(not_fully_idle)
+        call = None if idle or killed else _last_call(root / "brain", str(cid))
+        found[str(cid)] = {"idle": idle, "killed": bool(killed), "steps": int(step_count or 0),
+                           "last_action": _call_view(call) if call is not None else None}
+    return found
 
 
-def _sync_subagents(
-    runtime: dict[str, Any],
-    discovered: list[dict[str, Any]],
-) -> tuple[list[dict[str, Any]], str | None]:
-    """Reconcile runtime['subagents'] with DB snapshots and return (changed_events, status_summary)."""
-    subs: list[dict[str, Any]] = [dict(s) for s in (runtime.get("subagents") or [])]
-    changed: list[dict[str, Any]] = []
-    any_change = False
+# A child that went idle without telling its parent: its notice (the report, or why it failed) may be a moment behind.
+CHILD_NOTICE_GRACE = 6.0
 
-    for item in discovered:
-        cid = item["id"]
-        target = next((s for s in subs if s.get("id") == cid), None)
-        if target is None:
-            target = next(
-                (
-                    s for s in subs
-                    if str(s.get("id") or "").startswith("step:")
-                    and (not item["type_name"] or not s.get("type_name") or s.get("type_name") == item["type_name"])
-                ),
-                None,
-            )
-        if target is None:
-            new_entry = subagents.normalise_legacy(dict(item))
-            subs.append(new_entry)
-            changed.append(dict(new_entry))
-            any_change = True
-        else:
-            prev = dict(target)
-            target["id"] = cid
-            if not target.get("role") or target.get("role") in ("Subagente", item["type_name"]):
-                target["role"] = item["role"]
-                target["base_role"] = item["role"]
-            if item["type_name"]:
-                target["type_name"] = item["type_name"]
-            target["done"] = item["done"]
-            target["detail"] = item["detail"]
-            target["step_count"] = item["step_count"]
-            subagents.normalise_legacy(target, failed=item.get("state") == "failed")
-            if target != prev:
-                changed.append(dict(target))
-                any_change = True
 
-    if not any_change:
-        return [], None
+class _AgySubagents:
+    """The subagents of one agy turn, followed in the parent's transcript (`agy_subagents.LaunchLog`) and in the
+    children's own conversations. `poll()` returns the `subagent` events of the ones that changed."""
 
-    # Disambiguate identical generic roles (e.g. multiple parallel "self" or "Subagente" workers).
-    counts: dict[str, int] = {}
-    for s in subs:
-        base = str(s.get("base_role") or s.get("role") or "Subagente")
-        s["base_role"] = base
-        counts[base] = counts.get(base, 0) + 1
-    seen_idx: dict[str, int] = {}
-    for s in subs:
-        base = s["base_role"]
-        if counts[base] > 1:
-            seen_idx[base] = seen_idx.get(base, 0) + 1
-            numbered = f"{base} {seen_idx[base]}"
-            if s.get("role") != numbered:
-                s["role"] = numbered
-                if not any(c.get("id") == s.get("id") for c in changed):
-                    changed.append(dict(s))
+    def __init__(self, runtime: dict[str, Any], transcript: Path | None, *, agy_dir: Path | None = None,
+                 clock: Any = time.monotonic) -> None:
+        self.log = LaunchLog()
+        runtime["subagents"] = self.log.launches
+        self.follower = TranscriptFollower(transcript) if transcript is not None else None
+        self.agy_dir = agy_dir
+        self.clock = clock
+        self._sent: dict[str, str] = {}
+        self._idle_since: dict[str, float] = {}
 
-    runtime["subagents"] = subs
-    active = [s for s in subs if not s.get("done")]
-    if active:
-        sample = next((s.get("detail") for s in active if s.get("detail")), "")
-        n = len(active)
-        noun = "subagente activo" if n == 1 else "subagentes activos"
-        summary = f"{n} {noun} · {sample}" if sample else f"{n} {noun}"
-    else:
-        n = len(subs)
-        noun = "subagente completado" if n == 1 else "subagentes completados"
-        summary = f"{n} {noun}"
-    return changed, summary
+    def follow(self, transcript: Path | None) -> None:
+        """The conversation got its transcript only now (a new one): read it from the start."""
+        if self.follower is None and transcript is not None:
+            self.follower = TranscriptFollower(transcript, from_start=True)
+
+    def poll(self) -> tuple[list[dict[str, Any]], str | None]:
+        was_running = {s["id"] for s in self.log.running()}
+        for entry in self.follower.read() if self.follower else []:
+            self.log.feed(entry)
+        # Also the ones whose end was just read: their last count of steps still counts.
+        working = {self.log.child_of[s["id"]]: s for s in self.log.launches
+                   if s["id"] in self.log.child_of and (s["state"] == "running" or s["id"] in was_running)}
+        now = self.clock()
+        for cid, child in _read_agy_children(list(working), self.agy_dir).items():
+            sub = working[cid]
+            sub["tool_count"] = child["steps"]
+            if sub["state"] != "running":
+                pass
+            elif child["killed"]:
+                subagents.finish(sub, True, i18n.t("Stopped"))
+            elif child["idle"]:
+                if now - self._idle_since.setdefault(cid, now) >= CHILD_NOTICE_GRACE:
+                    subagents.finish(sub, False)
+            else:
+                self._idle_since.pop(cid, None)
+                if child["last_action"] is not None:
+                    sub["last_action"] = child["last_action"]
+            subagents.refresh_compat(sub)
+        return self._changes()
+
+    def close(self, failed: bool) -> list[dict[str, Any]]:
+        """The turn ended: what still runs ends with it (failed if the turn was cut)."""
+        for sub in self.log.running():
+            subagents.finish(sub, failed)
+        return self._changes()[0]
+
+    def _changes(self) -> tuple[list[dict[str, Any]], str | None]:
+        events = []
+        for sub in self.log.launches:
+            snapshot = json.dumps(sub, sort_keys=True, default=str)
+            if self._sent.get(sub["id"]) != snapshot:
+                self._sent[sub["id"]] = snapshot
+                events.append({"type": "subagent", **sub})
+        if not events:
+            return [], None
+        running = len(self.log.running())
+        if running:
+            return events, i18n.t("One subagent still working") if running == 1 else i18n.t(
+                "{} subagents still working", running)
+        done = len(self.log.launches)
+        return events, i18n.t("One subagent finished") if done == 1 else i18n.t("{} subagents finished", done)
 
 
 def _parse_json_field(val: Any) -> Any:
@@ -436,6 +376,17 @@ def _parse_json_field(val: Any) -> Any:
             except Exception:
                 return val
     return val
+
+
+async def _finish(proc: asyncio.subprocess.Process) -> tuple[bytes, bytes]:
+    """What one of agy's short commands wrote; one that hangs, or that nobody waits for any more, is ended."""
+    try:
+        return await asyncio.wait_for(proc.communicate(), AGY_COMMAND_SECONDS)
+    except TimeoutError:
+        raise RuntimeError(i18n.t("{} exceeded the time limit.", "Antigravity")) from None
+    finally:
+        if proc.returncode is None:
+            await terminate_process_tree(proc)
 
 
 class AgyAdapter:
@@ -465,6 +416,9 @@ class AgyAdapter:
         found = get_cli_conversation_workdir(conversation_id) or get_desktop_conversation_meta(conversation_id).get("workdir")
         return found or None
 
+    async def has_conversation(self, cfg: ServerConfig, conversation_id: str) -> bool:
+        return await asyncio.to_thread(has_conversation, conversation_id)
+
     async def read_messages(
         self,
         cfg: ServerConfig,
@@ -492,9 +446,9 @@ class AgyAdapter:
                 env=agy_env(),
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
-                **subprocess_kwargs(),
+                **process_group_kwargs(),
             )
-            out_b, err_b = await proc.communicate()
+            out_b, err_b = await _finish(proc)
         except FileNotFoundError:
             return []
         if proc.returncode != 0:
@@ -521,9 +475,9 @@ class AgyAdapter:
                 env=agy_env(),
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
-                **subprocess_kwargs(),
+                **process_group_kwargs(),
             )
-            out_b, err_b = await proc.communicate()
+            out_b, err_b = await _finish(proc)
         except FileNotFoundError:
             return []
         if proc.returncode != 0:
@@ -558,9 +512,9 @@ class AgyAdapter:
             env=agy_env(),
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
-            **subprocess_kwargs(),
+            **process_group_kwargs(),
         )
-        out_b, err_b = await proc.communicate()
+        out_b, err_b = await _finish(proc)
         output = (out_b + b"\n" + err_b).decode("utf-8", errors="replace").strip()
         if proc.returncode != 0:
             raise RuntimeError(output or "compact failed")
@@ -581,9 +535,9 @@ class AgyAdapter:
             env=agy_env(),
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
-            **subprocess_kwargs(),
+            **process_group_kwargs(),
         )
-        out_b, err_b = await proc.communicate()
+        out_b, err_b = await _finish(proc)
         output = (out_b + b"\n" + err_b).decode("utf-8", errors="replace").strip()
         if proc.returncode != 0:
             raise RuntimeError(output or "clean failed")
@@ -648,6 +602,11 @@ class AgyAdapter:
 
             # Approvals go through the phone in safe mode or when the owner asked for them.
             safe_mode = bool(state.get("safe_mode", False)) or settings.permission == "ask"
+            # A turn with nobody to ask (the principal, a capability test) only reads, as in Claude and Codex.
+            silent = bool(ctx.extra.get("detached")) and not ctx.extra.get("asks_owner")
+            asking = safe_mode and not silent
+            if safe_mode and silent:
+                resolved_mode = "plan"
             wrapped = f"{ctx.system_wrapper}{desktop_context_prefix}{prompt}{file_suffix}"
             cmd = [
                 cfg.engine("agy").bin,
@@ -661,20 +620,21 @@ class AgyAdapter:
                 "--print-timeout",
                 f"{AGY_PRINT_TIMEOUT_SECONDS}s",
             ]
-            if safe_mode:
-                cmd.extend(["--input-format", "stream-json"])
-            else:
+            if not safe_mode:
                 cmd.append("--dangerously-skip-permissions")
             if resolved_mode in VALID_MODES:
                 cmd.extend(["--mode", resolved_mode])
             # Model ids like "claude-sonnet-5-5-low" already carry their effort; a different
             # --effort makes agy reject the turn ("conflicts with --effort=medium").
-            if resolved_effort in VALID_EFFORTS and model_accepts_effort(resolved_model):
+            effort_sent = resolved_effort if resolved_effort in VALID_EFFORTS and model_accepts_effort(resolved_model) else None
+            if effort_sent:
                 cmd.extend(["--effort", resolved_effort])
             if settings.sandbox:
                 cmd.append("--sandbox")
             if conv_id and option_value(conv_id):
                 cmd.extend(["--conversation", conv_id])
+            if asking:  # `agy -p` cannot ask: the same turn goes through `agy acp`, which can
+                cmd = [cfg.engine("agy").bin, "acp", *(["--sandbox"] if settings.sandbox else [])]
 
             if cmd_script_unsafe(cmd):  # `agy.cmd` would run what the text says (MP84-05)
                 yield {"type": "error", "message": i18n.t("This Antigravity is a .cmd launcher, which cannot receive the message safely. Install the agy.exe version.")}
@@ -683,23 +643,28 @@ class AgyAdapter:
             # stderr goes to a file, not a pipe nobody reads until the end: a chatty agy would fill the pipe and stall.
             stderr_file = tempfile.TemporaryFile()  # noqa: SIM115 -- closed in the `finally` below
             try:
+                marked, mark = marked_environment(project_secrets.environment(resolved_workdir, agy_env()))
+                launch, environment = system_limits.wrap(cmd, resolved_workdir, self.engine_id, marked)
                 proc = await asyncio.create_subprocess_exec(
-                    *cmd,
+                    *launch,
                     cwd=resolved_workdir,
-                    env=project_secrets.environment(resolved_workdir, agy_env()),
-                    stdin=asyncio.subprocess.PIPE if safe_mode else asyncio.subprocess.DEVNULL,
+                    env=environment,
+                    stdin=asyncio.subprocess.PIPE if asking else asyncio.subprocess.DEVNULL,
                     stdout=asyncio.subprocess.PIPE,
                     stderr=stderr_file,
+                    limit=LIMIT,
                     **process_group_kwargs(),
                 )
             except OSError as exc:  # the program is gone, or the prompt is longer than the system allows in argv (ORC-12)
                 stderr_file.close()
                 yield {"type": "error", "message": i18n.t("Could not start agy: {}", exc)}
                 return
-            ctx.set_active_process(proc, self.engine_id)
-            runtime["active_stdin"] = proc.stdin if safe_mode else None
-            runtime["pending_permission_id"] = None
-            runtime["pending_permission_nonce"] = None
+            ctx.set_active_process(proc, self.engine_id, sweep=mark)
+            runtime["active_stdin"] = proc.stdin if asking else None
+            approvals = Approvals(runtime)
+            acp = AskingAgy(proc, wrapped, workdir=resolved_workdir, model=resolved_model, effort=effort_sent,
+                            mode=resolved_mode, conversation=conv_id if conv_id and option_value(conv_id) else None,
+                            ) if asking else None
             runtime["running"] = True
             runtime["conversation_id"] = conv_id
             runtime["prompt"] = prompt
@@ -708,11 +673,11 @@ class AgyAdapter:
             runtime["steps"] = []
             runtime["checklist"] = []
             runtime["questions"] = []
-            runtime["subagents"] = []
             runtime["artifacts"] = []
+            # Its subagents are read from what agy writes down (one id each, from launch to end).
+            team = _AgySubagents(runtime, _find_transcript_path(conv_id) if conv_id else None)
 
             turn_started_mono = time.monotonic()
-            turn_started_epoch = time.time()
             silence_limit = cfg.engine("agy").timeout_seconds + 15
             last_line_mono = turn_started_mono
             last_subagent_poll = 0.0
@@ -727,23 +692,15 @@ class AgyAdapter:
                 assert proc.stdout is not None
                 while True:
                     if read_task is None:
-                        read_task = asyncio.create_task(proc.stdout.readline())
+                        read_task = asyncio.create_task(acp.read_line() if acp else read_line(proc.stdout))
                     done_tasks, _ = await asyncio.wait({read_task}, timeout=1.5)
                     now_mono = time.monotonic()
+                    for asked in approvals.progress():  # an answer that arrived, or the next request in line
+                        yield asked
                     if result_cid and now_mono - last_subagent_poll >= 1.4:
                         last_subagent_poll = now_mono
-                        known_ids = {
-                            str(s.get("id") or "")
-                            for s in (runtime.get("subagents") or [])
-                            if s.get("id") and not str(s.get("id")).startswith("step:")
-                        }
-                        discovered = await asyncio.to_thread(
-                            _read_agy_subagents,
-                            result_cid,
-                            turn_started_epoch=turn_started_epoch,
-                            known_ids=known_ids,
-                        )
-                        changed_subs, summary = _sync_subagents(runtime, discovered)
+                        team.follow(_find_transcript_path(result_cid))
+                        changed_subs, summary = await asyncio.to_thread(team.poll)
                         if changed_subs:  # its subagents are working: not stuck
                             last_line_mono = now_mono
                         for sub_ev in changed_subs:
@@ -772,25 +729,22 @@ class AgyAdapter:
                         ev = json.loads(line)
                     except json.JSONDecodeError:
                         continue
+                    if not isinstance(ev, dict):  # a line that is JSON but not an event (a number, a list): not for us
+                        continue
 
                     ev_type = ev.get("event")
-                    if ev_type == "permission_request":
+                    if ev_type == "permission_request" and acp:
                         req_id = str(ev.get("request_id") or ev.get("id") or "")
                         tool = _normalize_tool_name(str(ev.get("tool_name") or ev.get("tool") or "tool"))
-                        detail = str(ev.get("detail") or ev.get("command") or ev.get("path") or "")[:300]
-                        title = str(ev.get("title") or i18n.t("Allow {}", tool))
-                        runtime["status"] = i18n.t("Waiting for approval…")
-                        runtime["pending_permission_id"] = req_id
-                        request_nonce = uuid.uuid4().hex
-                        runtime["pending_permission_nonce"] = request_nonce
-                        yield {
-                            "type": "permission_request",
-                            "request_id": req_id,
-                            "request_nonce": request_nonce,
-                            "tool_name": tool,
-                            "detail": detail,
-                            "title": title,
-                        }
+                        detail_full = str(ev.get("detail") or "")[:PERMISSION_FULL_CHARS]  # the whole command is seen before saying yes
+                        detail = detail_full[:300]
+                        title = (i18n.t("Allow running a command") if tool == "run_command" else
+                                 i18n.t("Allow changing files") if tool in ("write_file", "edit_file") else
+                                 i18n.t("Allow {}", tool))
+                        shown = approvals.ask(req_id, tool, detail, title, acp.reply(req_id),
+                                              {"full": detail_full} if len(detail_full) > 300 else None)
+                        if shown is not None:
+                            yield shown
                     elif ev_type == "init":
                         result_cid = ev.get("conversation_id") or result_cid
                         runtime["conversation_id"] = result_cid
@@ -874,49 +828,6 @@ class AgyAdapter:
                                 if qs:
                                     runtime["questions"] = qs
                                     yield {"type": "question", "questions": qs}
-                            elif t_name == "invoke_subagent":
-                                role = str(
-                                    params.get("Role")
-                                    or params.get("role")
-                                    or params.get("TypeName")
-                                    or params.get("type_name")
-                                    or "Subagente"
-                                ).strip() or "Subagente"
-                                t_type = str(params.get("TypeName") or params.get("type_name") or "").strip()
-                                done = (step_state or "").lower() in (
-                                    "done",
-                                    "completed",
-                                    "finished",
-                                    "success",
-                                )
-                                subs = [dict(s) for s in (runtime.get("subagents") or [])]
-                                step_idx = su.get("step_index")
-                                sub_id = f"step:{step_idx}" if step_idx is not None else f"step:{len(subs)}"
-                                existing = next((s for s in subs if s.get("id") == sub_id), None)
-                                sub_detail = "Lanzado" if done else "Iniciando…"
-                                if existing:
-                                    existing["done"] = done
-                                    if role != "Subagente":
-                                        existing["role"] = role
-                                        existing["base_role"] = role
-                                    if t_type:
-                                        existing["type_name"] = t_type
-                                    existing["detail"] = sub_detail
-                                    emit_sub = dict(subagents.normalise_legacy(existing))
-                                else:
-                                    emit_sub = {
-                                        "id": sub_id,
-                                        "role": role,
-                                        "base_role": role,
-                                        "type_name": t_type,
-                                        "done": done,
-                                        "detail": sub_detail,
-                                        "step_count": 0,
-                                    }
-                                    subagents.normalise_legacy(emit_sub)
-                                    subs.append(emit_sub)
-                                runtime["subagents"] = subs
-                                yield {"type": "subagent", **emit_sub}
                             elif t_name == "write_file":
                                 wpath = str(params.get("Path") or "").strip()
                                 if wpath.endswith(".md") and ".gemini" in Path(wpath).parts:
@@ -939,6 +850,8 @@ class AgyAdapter:
                                 "exit_code": t_info.get("exit_code") if isinstance(t_info.get("exit_code"), int) else None,
                             }
                     elif ev_type == "result":
+                        if runtime["cancel_requested"]:  # agy tells its own Stop as an error: the end below says it
+                            continue
                         got_result = True
                         res = ev.get("result") or {}
                         result_cid = res.get("conversation_id") or result_cid
@@ -1004,18 +917,9 @@ class AgyAdapter:
                                 resp_text, ctx.download_registry
                             )
                             if result_cid:
-                                known_ids = {
-                                    str(s.get("id") or "")
-                                    for s in (runtime.get("subagents") or [])
-                                    if s.get("id") and not str(s.get("id")).startswith("step:")
-                                }
-                                discovered = await asyncio.to_thread(
-                                    _read_agy_subagents,
-                                    result_cid,
-                                    turn_started_epoch=turn_started_epoch,
-                                    known_ids=known_ids,
-                                )
-                                changed_subs, _ = _sync_subagents(runtime, discovered)
+                                team.follow(_find_transcript_path(result_cid))
+                                changed_subs, _ = await asyncio.to_thread(team.poll)
+                                changed_subs += team.close(False)
                                 for sub_ev in changed_subs:
                                     yield {"type": "subagent", **sub_ev}
                                 runtime["unread_cids"].add(result_cid)
@@ -1029,6 +933,9 @@ class AgyAdapter:
                             }
 
                 rc = await proc.wait()
+                if not got_result:  # the turn ends without its answer: its subagents end with it
+                    for sub_ev in team.close(runtime["cancel_requested"] or rc != 0):
+                        yield sub_ev
                 if runtime["cancel_requested"]:
                     yield {"type": "cancelled", "message": i18n.t("Run cancelled")}
                 elif not got_result:
@@ -1050,6 +957,8 @@ class AgyAdapter:
                         }
             except TimeoutError:
                 await terminate_process_tree(proc)
+                for sub_ev in team.close(True):
+                    yield sub_ev
                 yield {"type": "error", "message": i18n.t("Timed out ({}s)", cfg.engine('agy').timeout_seconds)}
             finally:
                 # The consumer may close the generator (quota cap, cancelled task): agy and what it started must go too.

@@ -24,7 +24,10 @@ class OrchestratorButtonTargetTest(unittest.TestCase):
 
     def test_button_calls_the_new_action(self):
         html = (REPO / "server/loro_api/web/chat.html").read_text(encoding="utf-8")
-        self.assertIn('id="orch-config-btn" data-orch-only onclick="openOrchestratorButton()"', html)
+        button = re.search(r'<button[^>]*id="orch-config-btn"[^>]*>', html)
+        self.assertIsNotNone(button)
+        self.assertIn(" data-orch-only ", button.group(0))
+        self.assertIn('onclick="openOrchestratorButton()"', button.group(0))
 
 
 if __name__ == "__main__":

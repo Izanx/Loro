@@ -87,7 +87,7 @@ internal fun LiveOwnerQuestionItem(q: LiveOwnerQuestion, onAnswer: (LiveOwnerQue
         val meta = listOfNotNull(q.executorId.ifBlank { null }, liveStamp(q.at).ifBlank { null },
             if (q.stopped) tr("That part stopped until you answer") else null).joinToString(" · ")
         if (meta.isNotBlank()) RawText(meta, style = MaterialTheme.typography.labelSmall, color = GeminiTextMuted)
-        LoroTextButton(onClick = { onAnswer(q) }, style = LoroButtonStyle.Primary) {
+        LoroTextButton(onClick = { onAnswer(q) }, style = LoroButtonStyle.Primary, autoIcon = false) {
             Icon(Icons.AutoMirrored.Rounded.Reply, contentDescription = null, modifier = Modifier.size(16.dp))
             Text("Reply", Modifier.padding(start = 6.dp))
         }

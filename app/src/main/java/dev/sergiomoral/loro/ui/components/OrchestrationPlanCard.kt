@@ -1,5 +1,6 @@
 package dev.sergiomoral.loro.ui.components
 
+import dev.sergiomoral.loro.util.ModelNames
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -66,7 +67,7 @@ internal fun planSteps(plan: OrchestrationPlan): List<Pair<Int, List<Orchestrati
 
 /** «executor · engine · model», without empty parts; null when nobody can take the task now. */
 internal fun planWho(item: OrchestrationPlanItem, engineName: (String) -> String): String? =
-    listOf(item.executorId, item.engine.takeIf { it.isNotBlank() }?.let(engineName).orEmpty(), item.model)
+    listOf(item.executorId, item.engine.takeIf { it.isNotBlank() }?.let(engineName).orEmpty(), ModelNames.current(item.model))
         .filter { it.isNotBlank() }.joinToString(" · ").ifBlank { null }
 
 /**

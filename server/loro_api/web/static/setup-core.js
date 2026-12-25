@@ -8,6 +8,7 @@
       ['chat', 'forum', LoroI18n.t('Chat')],
       ['voz', 'record_voice_over', LoroI18n.t('Voice')],
       ['apariencia', 'palette', LoroI18n.t('Appearance')],
+      ['automatizacion', 'bolt', LoroI18n.t('Automation')],
       ['limites', 'data_usage', LoroI18n.t('Usage limits')],
       ['mcp', 'build', 'MCP'],
       ['diagnostico', 'monitor_heart', LoroI18n.t('Maintenance')],

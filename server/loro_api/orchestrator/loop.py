@@ -7,10 +7,12 @@ import logging
 import uuid
 from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
 from contextlib import aclosing
+from functools import partial
 from pathlib import Path
 from typing import Any
 
-from .. import i18n
+from .. import cross_review as adversary
+from .. import i18n, makers
 from ..context_hints import long_conversation, measure
 from ..engines import extract_send_files
 from ..owner_notices import KEY as OWNER_NOTICES
@@ -86,6 +88,7 @@ async def run_orchestration(
     probe: ProbeCapabilities | None = None,
     budget: QuotaBudget | None = None,
     plan_turn: bool = False,
+    cross_review: bool = False,
 ) -> AsyncIterator[dict[str, Any]]:
     """One user turn: principal → (executor → principal)* until it answers or rounds run out.
 
@@ -255,15 +258,26 @@ async def run_orchestration(
 
     review_files: list[str] = list(dict.fromkeys(changed_before[0]))  # files this user turn changed, for the final review
     writer_engine = changed_before[1]
+    writer_model = ""  # the model that wrote the change, when known: its maker decides who reviews it (block 14)
     reviewed = False
+    # Adversarial cross review (switch `automation.cross_review`): the verified problems the author was asked to fix,
+    # whether the adversary already looked at that fix, and how the review ended (the badge of the answer).
+    to_recheck: list[str] = []
+    rechecked = False
+    review_state = ""
 
-    async def review_final(answer: str) -> AsyncIterator[dict[str, Any]]:
-        """ORQ-D: a read-only reviewer, from another engine when the team has one, reads the change."""
+    async def review_final(answer: str, request: Callable[[str], str] | None = None) -> AsyncIterator[dict[str, Any]]:
+        """ORQ-D: a read-only reviewer, from another engine when the team has one, reads the change. `request` builds
+        what it is asked from the Git summary (the adversarial review and its second look); by default, today's."""
         wanted = Delegation(instruction="review", area="revision", difficulty="media", writes=False)
         ready = available() if available else set(ENGINE_NAMES)
         blocked_ids = {w.id for w in profile.executors if w.engine in exhausted}
         picked = None
-        for excluded in ({w.id for w in profile.executors if w.engine == writer_engine} | blocked_ids, blocked_ids):
+        author = (writer_engine, writer_model)
+        # Another maker first, then another engine whose maker Loro cannot tell, then anyone (block 14).
+        tiers = [{w.id for w in profile.executors if makers.distance(author, (w.engine, w.model)) > limit} | blocked_ids
+                 for limit in (0, 1)]
+        for excluded in (*tiers, blocked_ids):
             picked, _, _ = await choose_executor(profile, wanted, orchestration["workdir"], quota_remaining, ready,
                                                  excluded, await save(store.messages, oid), recent_failure, probe=probe, budget=budget)
             if picked is not None:
@@ -276,8 +290,8 @@ async def run_orchestration(
             await save(store.register_worker, oid, reviewer_id, participant)
             worker_cids[reviewer_id] = None
         diff_stat, _ = await save(changed_file_context, orchestration["workdir"], review_files, [])
-        turn = ChildTurn("executor", participant, None, review_prompt(prompt, answer, review_files, diff_stat),
-                         uuid.uuid4().hex, round_no, profile=profile)
+        asked = request(diff_stat) if request is not None else review_prompt(prompt, answer, review_files, diff_stat)
+        turn = ChildTurn("executor", participant, None, asked, uuid.uuid4().hex, round_no, profile=profile)
         text, finished, ran, failure = "", None, "", None
         async for ev in run_child(turn):
             if ev["type"] == "init":
@@ -559,7 +573,8 @@ async def run_orchestration(
                                       if principal_before.get(p) != principal_after.get(p) and p not in review_files)
                 if by_principal:
                     review_files.extend(by_principal)
-                    writer_engine = writer_engine or profile.principal.engine
+                    if not writer_engine:
+                        writer_engine, writer_model = profile.principal.engine, profile.principal.model
             known = {att.get("id") for att in sent_files}
             for att in [*(done.get("attachments") or []), *turn.mcp_attachments]:
                 if isinstance(att, dict) and att.get("id") and att["id"] not in known:
@@ -642,8 +657,46 @@ async def run_orchestration(
                     else _strip_orphan_delegate_markup(str(done.get("response") or ""))
                 )
             final = clean_principal_answer(cleaned_visible, turn.turn_id)
-            if profile.final_review and review_files and not reviewed and not plan_turn \
-                    and not (cancel_event and cancel_event.is_set()):
+            owner_stopped = bool(cancel_event and cancel_event.is_set())
+            if cross_review and to_recheck and not rechecked and not owner_stopped:
+                # The author answered after the round of fixing: the adversary looks at only that fix, once.
+                rechecked = True
+                second = ""
+                pending_fix = list(to_recheck)
+                async for ev in review_final(final, partial(adversary.recheck_prompt, pending_fix, review_files)):
+                    if ev["type"] == "_review":
+                        second = str(ev["verdict"])
+                    else:
+                        yield ev
+                # A second look that could not run: the fixed answer goes out, marked as not reviewed.
+                review_state = (adversary.state_after("fix", adversary.parse_verdict(second), True) if second
+                                else adversary.NOT_REVIEWED)
+                if review_state == adversary.UNRESOLVED:
+                    final += i18n.t("\n\nAdversarial review (still not fixed): {}", (second or "")[:600])
+            elif cross_review and profile.final_review and review_files and not reviewed and not plan_turn and not owner_stopped:
+                reviewed = True
+                verdict = ""
+                async for ev in review_final(final, partial(adversary.adversarial_prompt, prompt, final, review_files)):
+                    if ev["type"] == "_review":
+                        verdict = str(ev["verdict"])
+                    else:
+                        yield ev
+                first = adversary.parse_verdict(verdict) if verdict else ""
+                findings = adversary.verified_findings(verdict) if first == "fix" else []
+                if not verdict:
+                    review_state = adversary.NOT_REVIEWED  # it could not run: the answer goes out as it is
+                elif first == "fix" and not findings:
+                    review_state = adversary.NOTES  # «fix» with nothing proven is only a note
+                elif first == "fix":
+                    if profile.delegates and round_no < profile.max_rounds and profile.executor is not None:
+                        to_recheck = findings
+                        principal_prompt = adversary.fix_request(findings)
+                        continue
+                    review_state = adversary.UNRESOLVED  # no round left to fix it: the owner is told
+                    final += i18n.t("\n\nAdversarial review (not fixed): {}", verdict[:600])
+                else:
+                    review_state = adversary.state_after(first, None, False)
+            elif profile.final_review and review_files and not reviewed and not plan_turn and not owner_stopped:
                 reviewed = True
                 verdict = ""
                 async for ev in review_final(final):
@@ -658,6 +711,8 @@ async def run_orchestration(
                     final += i18n.t("\n\nFinal review (not fixed): {}", verdict[:600])
             final_meta: dict[str, Any] = with_files({"engine": profile.principal.engine, "usage": usage_meta(done.get("usage")),
                                                      **context_meta(done.get("usage"))})
+            if review_state:  # the badge of the adversarial review, also when the conversation is reopened
+                final_meta["review_state"] = review_state
             if turn.mcp_questions:  # C-44: the card the principal asked for, also when the conversation is reopened
                 final_meta["questions"] = list(turn.mcp_questions)
                 yield {"type": "question", "questions": list(turn.mcp_questions), "agent_role": "principal", "round": round_no}
@@ -670,7 +725,7 @@ async def run_orchestration(
                 "type": "done", "response": final, "orchestration_id": oid, "conversation_id": oid,
                 "rounds": round_no,
                 "usage": usage_totals if usage_totals["total_tokens"] > 0 else done.get("usage"),
-                **done_extras(), **measured,
+                **done_extras(), **measured, **({"review_state": review_state} if review_state else {}),
             }
             return
         assert request is not None
@@ -735,6 +790,7 @@ async def run_orchestration(
                                 if ev["type"] == "report" and ev.get("files") and ev.get("applied"):
                                     review_files.extend(f for f in ev["files"] if f not in review_files)
                                     writer_engine = str(ev.get("engine") or writer_engine)
+                                    writer_model = str(ev.get("model") or "")
                                 if ev["type"] == "report" and ev.get("local_id"):
                                     link_statuses[str(ev["local_id"])] = str(ev.get("status") or "")
                                 yield ev
@@ -935,7 +991,7 @@ async def run_orchestration(
                    **chain_fields(request, report=True)}
         if request.writes and files:
             review_files.extend(f for f in files if f not in review_files)
-            writer_engine = profile.executor.engine
+            writer_engine, writer_model = profile.executor.engine, ran_model or profile.executor.model
         checked = ""
         if request.verification and files and report_done and parallel is not None and parallel.check is not None:
             checked = await parallel.check(request.verification)

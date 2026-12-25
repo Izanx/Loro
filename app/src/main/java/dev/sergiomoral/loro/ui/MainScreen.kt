@@ -1,5 +1,6 @@
 package dev.sergiomoral.loro.ui
 
+import dev.sergiomoral.loro.util.ModelNames
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
@@ -124,7 +125,7 @@ internal fun MainScreenBody(
         Density(contextDensity.density, contextDensity.fontScale * client.textScale)
     }
     val activeModelDisplay = state.models.firstOrNull { it.id == state.activeModel }?.name
-        ?: state.activeModel
+        ?: ModelNames.current(state.activeModel).ifBlank { dev.sergiomoral.loro.data.EngineNames.of(state.activeEngine) }
     val (quotaRemaining, quotaDescription) = quotaOutlineOf(state, client)
     val previewServerImage: (String) -> Unit = remember(ui, viewModel) {
         { path -> ui.previewImageSourceState.value = viewModel.serverImageUrl(path) to path.trim().substringAfterLast('/') }
@@ -196,6 +197,7 @@ internal fun MainScreenBody(
         editingImageState = ui.editingImageState,
         codeViewerTargetState = ui.codeViewerTargetState,
         showSettingsScreenState = ui.showSettingsScreenState,
+        settingsStartSectionState = ui.settingsStartSectionState,
         showServerConnectionSheetState = ui.showServerConnectionSheetState,
         showModelAgentSheetState = ui.showModelAgentSheetState,
         showChatActionsSheetState = ui.showChatActionsSheetState,

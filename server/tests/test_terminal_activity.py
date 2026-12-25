@@ -1,5 +1,6 @@
 """A terminal tells whether it is running a command, and when a long one ends (COD-06)."""
 
+import os
 import tempfile
 import time
 import unittest
@@ -19,7 +20,7 @@ def wait_for(condition, seconds: float = 10.0) -> bool:
     return False
 
 
-@unittest.skipUnless(terminal_workspace.supported(), "needs a POSIX terminal")
+@unittest.skipUnless(os.name == "posix" and terminal_workspace.supported(), "needs a POSIX terminal")
 class TerminalActivityTests(unittest.TestCase):
     def test_busy_while_a_command_runs_and_one_notice_when_a_long_one_ends(self) -> None:
         with tempfile.TemporaryDirectory() as folder:

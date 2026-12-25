@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmarks
+import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.FolderOpen
@@ -65,7 +66,8 @@ fun AttachmentSheet(
     onTakeCamera: () -> Unit,
     onPickGallery: () -> Unit,
     onPickDocument: () -> Unit,
-    onOpenPrompts: () -> Unit = {}
+    onOpenPrompts: () -> Unit = {},
+    onOpenContract: () -> Unit = {},
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -116,66 +118,7 @@ fun AttachmentSheet(
                 }
             }
 
-            // 2x2 Gemini Attachment Grid
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    AttachmentOptionCard(
-                        label = "Camera",
-                        icon = Icons.Rounded.PhotoCamera,
-                        badgeBg = GeminiPrimaryContainer,
-                        badgeTint = GeminiOnPrimaryContainer,
-                        onClick = {
-                            onDismiss()
-                            onTakeCamera()
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                    AttachmentOptionCard(
-                        label = "Gallery",
-                        icon = Icons.Rounded.PhotoLibrary,
-                        badgeBg = GeminiSecondaryContainer,
-                        badgeTint = GeminiOnSecondaryContainer,
-                        onClick = {
-                            onDismiss()
-                            onPickGallery()
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    AttachmentOptionCard(
-                        label = "File / Code",
-                        icon = Icons.Rounded.Code,
-                        badgeBg = GeminiTertiaryContainer,
-                        badgeTint = GeminiOnTertiaryContainer,
-                        onClick = {
-                            onDismiss()
-                            onPickDocument()
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                    AttachmentOptionCard(
-                        label = "Prompts",
-                        icon = Icons.Rounded.Bookmarks,
-                        badgeBg = GeminiPrimaryContainer,
-                        badgeTint = GeminiOnPrimaryContainer,
-                        onClick = {
-                            onDismiss()
-                            onOpenPrompts()
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
+            AttachmentGrid(onDismiss, onTakeCamera, onPickGallery, onPickDocument, onOpenPrompts, onOpenContract)
 
             // Active workspace note
             Surface(
@@ -255,4 +198,91 @@ private fun AttachmentOptionCard(
             )
         }
     }
+}
+
+/** The options of the sheet, two per row: camera, gallery, file, prompts and «With a contract». */
+@Composable
+private fun AttachmentGrid(
+    onDismiss: () -> Unit,
+    onTakeCamera: () -> Unit,
+    onPickGallery: () -> Unit,
+    onPickDocument: () -> Unit,
+    onOpenPrompts: () -> Unit,
+    onOpenContract: () -> Unit,
+) {
+            // 2x2 Gemini Attachment Grid
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    AttachmentOptionCard(
+                        label = "Camera",
+                        icon = Icons.Rounded.PhotoCamera,
+                        badgeBg = GeminiPrimaryContainer,
+                        badgeTint = GeminiOnPrimaryContainer,
+                        onClick = {
+                            onDismiss()
+                            onTakeCamera()
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    AttachmentOptionCard(
+                        label = "Gallery",
+                        icon = Icons.Rounded.PhotoLibrary,
+                        badgeBg = GeminiSecondaryContainer,
+                        badgeTint = GeminiOnSecondaryContainer,
+                        onClick = {
+                            onDismiss()
+                            onPickGallery()
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    AttachmentOptionCard(
+                        label = "File / Code",
+                        icon = Icons.Rounded.Code,
+                        badgeBg = GeminiTertiaryContainer,
+                        badgeTint = GeminiOnTertiaryContainer,
+                        onClick = {
+                            onDismiss()
+                            onPickDocument()
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    AttachmentOptionCard(
+                        label = "Prompts",
+                        icon = Icons.Rounded.Bookmarks,
+                        badgeBg = GeminiPrimaryContainer,
+                        badgeTint = GeminiOnPrimaryContainer,
+                        onClick = {
+                            onDismiss()
+                            onOpenPrompts()
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // The text in the composer is the request: Loro proposes what has to be true before it starts.
+                    AttachmentOptionCard(
+                        label = "With a contract",
+                        icon = Icons.Rounded.TaskAlt,
+                        badgeBg = GeminiSecondaryContainer,
+                        badgeTint = GeminiOnSecondaryContainer,
+                        onClick = {
+                            onDismiss()
+                            onOpenContract()
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                }
+            }
 }

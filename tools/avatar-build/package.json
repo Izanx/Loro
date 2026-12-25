@@ -1,0 +1,10 @@
+{
+  "name": "loro-avatar-build",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Genera las caras de los puestos de Autómatas (web: SVG; Android: WebP) desde loro-faces.mjs. Solo en desarrollo.",
+  "scripts": { "build": "node build.mjs" },
+  "devDependencies": {
+    "sharp": "0.34.5"
+  }
+}

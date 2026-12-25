@@ -1,5 +1,6 @@
 package dev.sergiomoral.loro.qr
 
+import dev.sergiomoral.loro.ui.i18n.tr
 import android.net.Uri
 import dev.sergiomoral.loro.data.ServerNode
 import dev.sergiomoral.loro.network.isValidCertPin
@@ -38,7 +39,7 @@ fun parseQrPairing(raw: String): ServerNode? {
                 parsed.code.trim().takeIf { it.isNotBlank() }?.let { "pair:$it" }.orEmpty()
             }
             return ServerNode(
-                name = parsed.name.trim().ifBlank { "Node" },
+                name = parsed.name.trim().ifBlank { tr("Node") },
                 primaryUrl = parsed.url.trim().trimEnd('/'),
                 apiToken = resolvedToken,
                 certSha256 = parsed.cert_sha256.trim().lowercase()
@@ -50,7 +51,7 @@ fun parseQrPairing(raw: String): ServerNode? {
         val url = uri.getQueryParameter("url").orEmpty().trim().trimEnd('/')
         val token = uri.getQueryParameter("token").orEmpty().trim()
         val code = uri.getQueryParameter("code").orEmpty().trim()
-        val name = uri.getQueryParameter("name").orEmpty().trim().ifBlank { "Node" }
+        val name = uri.getQueryParameter("name").orEmpty().trim().ifBlank { tr("Node") }
         val certSha = uri.getQueryParameter("cert_sha256").orEmpty().trim().lowercase()
         val resolvedToken = token.ifBlank { code.takeIf { it.isNotBlank() }?.let { "pair:$it" }.orEmpty() }
         if (url.isNotBlank() && isValidCertPin(certSha)) {

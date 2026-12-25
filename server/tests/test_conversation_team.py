@@ -11,9 +11,9 @@ from asgi_client import request
 from test_claude_subagents import SESSION, at, side, write_session, write_subagent
 
 from loro_api import subagents
-from loro_api.adapters.agy import _sync_subagents
 from loro_api.adapters.claude import ClaudeAdapter
 from loro_api.adapters.opencode import _activity_events
+from loro_api.agy_subagents import LaunchLog
 from loro_api.config import ConfigManager
 from loro_api.conversation_team import build_team
 from loro_api.orchestrator import OrchestratorProfile, Participant
@@ -172,17 +172,12 @@ class RouteTests(unittest.TestCase):
 
 class OtherEnginesTests(unittest.TestCase):
     def test_agy_subagents_gain_the_contract(self) -> None:
-        runtime: dict[str, Any] = {"subagents": []}
-        found = [{"id": "child-1", "role": "Revisar", "type_name": "x", "done": False, "detail": "Leyendo a.py", "step_count": 4},
-                 {"id": "child-2", "role": "Otro", "type_name": "y", "done": True, "detail": "Completado", "step_count": 9,
-                  "state": "failed"}]
-        changed, _ = _sync_subagents(runtime, found)
-        first, second = changed
-        self.assertEqual((first["state"], first["tool_count"], first["last_action"]["label"], first["ended_at"]),
-                         ("running", 4, "Leyendo a.py", None))
-        self.assertTrue(first["started_at"])
-        self.assertEqual((second["state"], second["done"], bool(second["ended_at"])), ("failed", True, True))
-        self.assertEqual((first["detail"], first["step_count"]), ("Leyendo a.py", 4))  # the old names are untouched
+        log = LaunchLog()
+        [sub] = log.feed({"step_index": 4, "type": "PLANNER_RESPONSE", "created_at": "2026-12-23T07:16:37Z",
+                          "tool_calls": [{"name": "invoke_subagent", "args": {"Role": "Revisar", "TypeName": "x"}}]})
+        self.assertEqual((sub["id"], sub["state"], sub["tool_count"], sub["ended_at"], sub["done"]),
+                         ("agy:4:0", "running", 0, None, False))
+        self.assertEqual(sub["started_at"], "2026-12-23T07:16:37Z")
 
     def test_opencode_task_gives_id_state_and_report(self) -> None:
         runtime: dict[str, Any] = {"subagents": []}

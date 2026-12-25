@@ -7,7 +7,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import dev.sergiomoral.loro.ui.theme.GeminiOnPrimaryContainer
 import dev.sergiomoral.loro.ui.theme.GeminiPrimaryContainer
 import androidx.compose.foundation.lazy.items
@@ -45,7 +44,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import dev.sergiomoral.loro.data.EngineItem
 import dev.sergiomoral.loro.ui.RelayPhase
@@ -102,7 +100,7 @@ fun RelaySheet(
             }
             Spacer(Modifier.size(12.dp))
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                state.reason?.let { Note(it, GeminiWarning) }
+                state.reason?.let { PanelNote(it, GeminiWarning) }
                 when (state.phase) {
                     RelayPhase.ConfirmStop -> if (state.stopsOrchestration) {
                         // An orchestration is not stopped without asking, and need not be: the handover can go in a copy (C-32).
@@ -138,7 +136,7 @@ fun RelaySheet(
                             }
                         }
                     }
-                    RelayPhase.Failed -> Note(state.error ?: "The handover did not finish.", GeminiError)
+                    RelayPhase.Failed -> PanelNote(state.error ?: "The handover did not finish.", GeminiError)
                 }
             }
         }
@@ -162,7 +160,7 @@ private fun RelayForm(
     var goal by remember { mutableStateOf(preview?.goal.orEmpty()) }
     var packet by remember { mutableStateOf(preview?.packet.orEmpty()) }
     if (targets.isEmpty()) {
-        Note("No other engine available. Install or sign in to one in Settings.", GeminiWarning)
+        PanelNote("No other engine available. Install or sign in to one in Settings.", GeminiWarning)
         return
     }
     var model by remember(target) { mutableStateOf("") }
@@ -194,8 +192,10 @@ private fun RelayForm(
     if (target != "orchestrator" && models.isNotEmpty()) {
         Text("Model of the new agent", style = MaterialTheme.typography.labelLarge, color = GeminiText)
         androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(listOf(dev.sergiomoral.loro.data.ModelItem("", "Default")) + models, key = { it.id }) { item ->
-                val selected = item.id == model
+            // An engine that lists its own default says which model it is: a bare «Default» next to it says less.
+            val offered = if (models.any { it.id == "default" }) models else listOf(dev.sergiomoral.loro.data.ModelItem("", "Default")) + models
+            items(offered, key = { it.id }) { item ->
+                val selected = item.id == model.ifEmpty { offered.first { it.id.isEmpty() || it.id == "default" }.id }
                 Surface(
                     shape = CircleShape,
                     color = if (selected) GeminiPrimaryContainer else GeminiSurfaceContainer,
@@ -217,10 +217,10 @@ private fun RelayForm(
         textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = LoroMono))
     val warnings = preview?.warnings.orEmpty() +
         (preview?.redactedCount?.takeIf { it > 0 }?.let { listOf("$it possible secrets were hidden.") } ?: emptyList())
-    warnings.forEach { Note(it, GeminiWarning) }
+    warnings.forEach { PanelNote(it, GeminiWarning) }
     Text("The text will be sent to ${PROVIDERS[target] ?: name(target)}. Check it has nothing you do not want to share.",
         style = MaterialTheme.typography.bodySmall, color = GeminiTextMuted)
-    state.error?.let { Note(it, GeminiError) }
+    state.error?.let { PanelNote(it, GeminiError) }
     LoroTextButton(
         style = LoroButtonStyle.Primary,
         enabled = target.isNotBlank() && goal.isNotBlank() && packet.isNotBlank() && workdir.isNotBlank(),
@@ -235,14 +235,4 @@ private fun Progress(text: String) {
         Spacer(Modifier.width(10.dp))
         Text(text, style = MaterialTheme.typography.bodyMedium, color = GeminiText)
     }
-}
-
-@Composable
-private fun Note(text: String, accent: Color) {
-    Text(
-        text,
-        Modifier.fillMaxWidth().background(accent.copy(alpha = 0.12f), RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
-        style = MaterialTheme.typography.bodySmall,
-        color = GeminiText,
-    )
 }

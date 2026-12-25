@@ -10,7 +10,7 @@ object ServerFeatures {
     private val names = mapOf(
         "client_message_id" to tr("sends that are not repeated on reconnect"),
         "pending_kind" to tr("exact permission and question notices"),
-        "voice_mode" to "respuestas breves en Live",
+        "voice_mode" to tr("short answers in Live"),
         "notify_webhook" to tr("notices outside the app"),
     )
 

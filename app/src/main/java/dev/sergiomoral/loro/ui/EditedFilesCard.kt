@@ -93,8 +93,10 @@ internal fun turnStat(data: DiffResponse?, path: String, workdir: String = ""): 
         }
     }
 
-private fun relativeEditedPath(path: String, workdir: String): String? {
-    if (!path.startsWith('/')) return path.removePrefix("./")
+private fun relativeEditedPath(rawPath: String, rawWorkdir: String): String? {
+    val path = rawPath.replace('\\', '/')  // a Windows path (`C:\proj\a.ts`) is absolute too
+    val workdir = rawWorkdir.replace('\\', '/')
+    if (!path.startsWith('/') && !Regex("^[A-Za-z]:/").containsMatchIn(path)) return path.removePrefix("./")
     if (workdir.isBlank()) return null
     val root = macTempPath(workdir).trimEnd('/') + "/"
     return macTempPath(path).takeIf { it.startsWith(root) }?.removePrefix(root)
@@ -157,7 +159,7 @@ internal fun EditedFilesCard(
                         color = GeminiText,
                     )
                     Text(
-                        text = editedPaths.joinToString(", ") { it.substringAfterLast('/') },
+                        text = editedPaths.joinToString(", ") { fileNameOf(it) },
                         style = MaterialTheme.typography.bodySmall,
                         color = GeminiTextMuted,
                         maxLines = 1,
@@ -187,11 +189,14 @@ internal fun EditedFilesCard(
     }
 }
 
+/** The file name of a path from any system: a Windows one uses `\` and showed whole. */
+internal fun fileNameOf(path: String): String = path.substringAfterLast('/').substringAfterLast('\\')
+
 /** Show the project-relative folder, or an abbreviated location for a path outside the project. */
 internal fun shortFolder(path: String, stat: DiffFileItem?, workdir: String = ""): String {
     val relative = stat?.displayPath?.takeIf { it.isNotBlank() && !it.startsWith('/') } ?: relativeEditedPath(path, workdir)
     if (relative != null) return relative.substringBeforeLast('/', "")
-    val folder = path.substringBeforeLast('/', "").split('/').filter { it.isNotEmpty() }
+    val folder = path.replace('\\', '/').substringBeforeLast('/', "").split('/').filter { it.isNotEmpty() }
     return if (folder.isEmpty()) "" else "…/" + folder.takeLast(2).joinToString("/")
 }
 
@@ -203,7 +208,7 @@ private fun EditedFileRow(
     onWorkspaceFile: (String) -> Unit,
     onOpenDiff: (String) -> Unit,
 ) {
-    val fileName = path.substringAfterLast('/')
+    val fileName = fileNameOf(path)
     // One line per file: name, lines changed and the folder in muted text; the two buttons keep their size.
     Row(
         modifier = Modifier

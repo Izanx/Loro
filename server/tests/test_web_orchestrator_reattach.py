@@ -77,7 +77,7 @@ RECOVERY = "\n".join([
 
 def run_node(body: str) -> dict:
     script = HARNESS + PURE + "\n" + RECOVERY + "\n(async () => {\n" + body + "\n})().catch((e) => { console.error(e); process.exit(1); });"
-    out = subprocess.run([NODE or "node", "-e", script], capture_output=True, text=True, timeout=60,
+    out = subprocess.run([NODE or "node", "-e", script], capture_output=True, text=True, encoding="utf-8", timeout=60,
                          stdin=subprocess.DEVNULL, check=True).stdout
     return json.loads(out)
 

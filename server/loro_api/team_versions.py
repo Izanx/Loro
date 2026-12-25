@@ -14,8 +14,10 @@ goal and recommends one; the owner decides. The set waits in the meta of the ans
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
 import re
+import subprocess
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
@@ -74,7 +76,7 @@ def tools_for(workdir: str, base: Path, timeout: int) -> VersionTools:
     async def collect(tree: Any) -> bytes:
         try:
             return await asyncio.to_thread(worktrees.collect, tree)
-        except (worktrees.WorktreeError, OSError):
+        except (worktrees.WorktreeError, OSError, subprocess.SubprocessError):
             return b""
 
     async def remove(tree: Any) -> None:
@@ -279,13 +281,14 @@ async def run_versions(
         items: list[dict[str, Any]] = []
         for state in states:
             worker, failure, done = state["worker"], state["failure"], state["done"] or {}
-            patch = await tools.collect(state["tree"])
-            files, totals, summary = git_summary(patch)
             text = (i18n.t("The executor failed: {}", failure.get("message") or "error") if failure is not None
                     else str(done.get("response") or state["report"]))
             check = ""
             if verification and failure is None and tools.check is not None:
                 check = (await tools.check(verification, str(state["tree"].workdir)))[-CHECK_LIMIT:]
+            # After the check: whatever it touched is part of what the owner sees, and of what may be applied.
+            patch = await tools.collect(state["tree"])
+            files, totals, summary = git_summary(patch)
             status = report_status(text, verification=verification, failed=failure is not None)
             report_usage = usage_meta(done.get("usage"))
             model = state.get("ran_model") or worker.model
@@ -295,7 +298,8 @@ async def run_versions(
                     "summary": summary, "check": check, "usage": report_usage,
                     "report": clip_middle(text, REPORT_LIMIT, state["delegation_id"]),
                     "diff": patch.decode("utf-8", errors="replace")[:DIFF_LIMIT],
-                    "diff_clipped": len(patch) > DIFF_LIMIT, "copy": tree_data(state["tree"]), "patch": ""}
+                    "diff_clipped": len(patch) > DIFF_LIMIT, "copy": tree_data(state["tree"]), "patch": "",
+                    "digest": hashlib.sha256(patch).hexdigest()}
             items.append(item)
             note = i18n.t("Version {} of {}: kept in its copy until you choose.", state["n"], len(states))
             meta = {"status": status, "engine": worker.engine, "round": 1, "files": files, "executor_id": worker.id,
@@ -463,6 +467,9 @@ def resolve(versions: dict[str, Any], chosen: int, patches: Path, *, remove_copi
         tree = tree_of(item["copy"])
         if not tree.root.is_dir():
             raise VersionsError(i18n.t("The copy of this version is no longer there"))
+        # Only what was shown to choose: a copy that changed since (by hand, a tool) is not applied blind.
+        if item.get("digest") and hashlib.sha256(worktrees.collect(tree)).hexdigest() != item["digest"]:
+            raise VersionsError(i18n.t("This version changed after it was shown to you. Look at it again before applying it."))
         result = worktrees.merge(tree, (), (), apply=True)
         if not result.applied:
             raise VersionsError(i18n.t("This version does not apply to the folder as it is now: {}", result.message))
@@ -481,25 +488,31 @@ def resolve(versions: dict[str, Any], chosen: int, patches: Path, *, remove_copi
             message += " " + i18n.t("Files that clash, with their three versions, in {}.", folder)
         if result.commits_note:
             message += " " + i18n.t("Note: {}.", result.commits_note)
+    whole: list[str] = []
     for item in items:
         tree = tree_of(item["copy"])
         if item.get("n") != chosen and tree.root.is_dir():
             try:
                 patch = worktrees.collect(tree)
-            except (worktrees.WorktreeError, OSError):
-                patch = b""
+            except (worktrees.WorktreeError, OSError, subprocess.SubprocessError):
+                patch = b""  # not «no changes»: the whole copy is kept instead (review 0.9.0)
+                kept_copy = worktrees.set_aside(tree.root, tree.project_root, patches)
+                if kept_copy is not None:
+                    whole.append(str(kept_copy))
             if patch.strip():
                 patches.mkdir(parents=True, exist_ok=True)
                 kept = patches / f"{versions['id']}-v{item['n']}.patch"
                 kept.write_bytes(patch)
                 item["patch"] = str(kept)
-        if remove_copies:
+        if remove_copies and str(tree.root) not in whole:
             worktrees.remove(tree)
     kept_count = sum(1 for item in items if item.get("patch") and item.get("n") != chosen)
     if chosen and kept_count:
         message += " " + i18n.t("The other versions were kept as patches in {}.", patches)
     elif not chosen:
         message = (i18n.t("Discarded. The versions were kept as patches in {}.", patches) if kept_count
-                   else i18n.t("Discarded. None of the versions had changes to keep."))
+                   else i18n.t("Discarded. None of the versions had changes to keep.") if not whole else i18n.t("Discarded."))
+    if whole:
+        message += " " + i18n.t("These copies could not be read and are kept whole: {}.", ", ".join(whole))
     return {**versions, "items": items, "status": APPLIED if chosen else DISCARDED, "chosen": chosen,
             "message": message.strip()}

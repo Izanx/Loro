@@ -53,8 +53,10 @@ const LoroCheckpoints = (() => {
         ok: t('Go back'), danger: true,
       });
       if (!go) return;
+      // «Why?» (only with the learning switch on): closing it goes back anyway, without a reason.
+      const reason = (await LoroCorrections.ask(t('Why go back?'), t('Go back'))) || '';
       try {
-        const result = await call('/turns/restore', { conversation_id: activeConversationId, workdir: activeWorkdir, index: Number(button.dataset.restore) });
+        const result = await call('/turns/restore', { conversation_id: activeConversationId, workdir: activeWorkdir, index: Number(button.dataset.restore), reason });
         if (window.LoroToast) window.LoroToast.show({ message: t('{} files restored').replace('{}', result.restored), icon: 'history', duration: 6000 });
         if (typeof loadRightDiff === 'function' && rightPanelOpen) loadRightDiff(null, true);
         load();

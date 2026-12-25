@@ -4,6 +4,10 @@ window.LoroUpdates = (() => {
   const OS = { Darwin: 'macOS', Windows: 'Windows', Linux: 'Linux' };
   let data = null;
   let busy = false;
+  // The engine being updated, and how each update ended: shown in that engine's own row, so the panel neither
+  // jumps to the top nor looks frozen while the server installs it (21-dic).
+  let updating = null;
+  const engineResults = {};
   // «How to fix it» is open by default; the choice the user leaves is kept (loro_updates_help_open).
   const HELP_OPEN_KEY = 'loro_updates_help_open';
   function helpOpen() {
@@ -65,8 +69,30 @@ window.LoroUpdates = (() => {
     }
   }
 
+  /** One engine: its versions, and while it updates a spinner and what is happening instead of the button. */
+  function engineRow(e, ui) {
+    if (updating === e.id) {
+      return `<div class="flex items-center justify-between gap-3 py-1" role="status" aria-live="polite">
+        <span class="min-w-0"><span class="block font-body text-[13px] text-on-surface">${esc(e.name)}</span>
+          <span class="block font-body text-[12px] text-primary">${esc(LoroI18n.t('Updating to {}… It may take a few minutes.').replace('{}', e.latest || ''))}</span></span>
+        <span class="lo-spinner shrink-0" aria-hidden="true"></span></div>`;
+    }
+    const detail = !e.available ? LoroI18n.t('Not installed')
+      : `${LoroI18n.t('Installed')} ${e.installed || '?'}${e.latest ? ` ${LoroI18n.t('· latest {}').replace('{}', e.latest)}` : ''}${e.blocked ? ` ${LoroI18n.t('· blocked: Loro has not tested that major version yet')}` : e.update_available ? ` ${LoroI18n.t('· update available')}` : e.latest ? ` ${LoroI18n.t('· up to date')}` : ''}`;
+    const button = e.update_available && !e.blocked
+      ? `<button type="button" data-engine="${esc(e.id)}" class="${ui.primary}" ${busy ? 'disabled' : ''}><span class="material-symbols-outlined text-[16px]" aria-hidden="true">system_update_alt</span>${LoroI18n.t('Update')}</button>` : '';
+    const done = engineResults[e.id];
+    const result = !done ? '' : `<div class="flex flex-col gap-1 pb-2">
+        ${done.ok ? `<p class="flex items-center gap-1 font-body text-[12px] text-primary"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">check_circle</span>${esc(LoroI18n.t('Updated to {}.').replace('{}', e.installed || ''))}</p>`
+          : `<p class="${ui.note('error')}">${esc(LoroI18n.t('The update failed.'))}</p>`}
+        ${done.output ? `<details class="font-body text-[12px] text-on-surface-variant"${done.ok ? '' : ' open'}><summary class="cursor-pointer">${LoroI18n.t('Details')}</summary>
+          <pre class="mt-1 whitespace-pre-wrap break-words font-code text-[11px]">${esc(done.output)}</pre></details>` : ''}</div>`;
+    return row(e.name, detail, button) + result;
+  }
+
   function draw(view, message, isError) {
     const ui = LoroDialog.ui;
+    const scrolled = view.body.scrollTop;  // redrawing must not take the reader back to the top
     const server = data.server;
     const serverDetail = server.latest
       ? `${LoroI18n.t('Installed')} ${server.version} · ${LoroI18n.t('published')} ${server.latest}${server.update_available ? LoroI18n.t(' · a new version is available') : ` ${LoroI18n.t('· up to date')}`}`
@@ -75,7 +101,7 @@ window.LoroUpdates = (() => {
       ${message ? `<p class="${ui.note(isError ? 'error' : undefined)} whitespace-pre-wrap">${esc(message)}</p>` : ''}
       <section class="${ui.card} flex flex-col gap-2">
         <h2 class="font-title text-[14px] font-semibold text-on-surface">Loro</h2>
-        ${row(`Servidor (${OS[server.platform] || server.platform})`, serverDetail,
+        ${row(LoroI18n.t('Server ({})').replace('{}', OS[server.platform] || server.platform), serverDetail,
           server.update_available && server.can_self_update ? `<button type="button" data-server-update class="${ui.primary}" ${busy ? 'disabled' : ''}>${LoroI18n.t('Update now')}</button>` : '')}
         ${server.update_available && !server.can_self_update ? `<p class="${ui.note()}">${LoroI18n.t('This installation cannot update itself. To update, run the installer again: it keeps your data.')}</p>` : ''}
         ${server.can_self_update ? `<label class="flex items-center gap-2 py-1 font-body text-[13px] text-on-surface"><input type="checkbox" data-auto-update class="checkbox checkbox-sm" ${server.auto_update ? 'checked' : ''}>
@@ -91,14 +117,12 @@ window.LoroUpdates = (() => {
       </section>
       <section class="${ui.card} flex flex-col gap-2">
         <h2 class="font-title text-[14px] font-semibold text-on-surface">${LoroI18n.t('Engines')}</h2>
-        ${data.engines.map((e) => row(e.name,
-          !e.available ? LoroI18n.t('Not installed')
-            : `${LoroI18n.t('Installed')} ${e.installed || '?'}${e.latest ? ` ${LoroI18n.t('· latest {}').replace('{}', e.latest)}` : ''}${e.blocked ? LoroI18n.t(' · blocked: Loro has not tested that major version yet') : e.update_available ? ` ${LoroI18n.t('· update available')}` : e.latest ? ` ${LoroI18n.t('· up to date')}` : ''}`,
-          e.update_available && !e.blocked ? `<button type="button" data-engine="${esc(e.id)}" class="${ui.primary}" ${busy ? 'disabled' : ''}>${LoroI18n.t('Update')}</button>` : '')
+        ${data.engines.map((e) => engineRow(e, ui)
           + (e.help ? `<div class="flex flex-col gap-2 pb-2">${voxHelp(e.help)}</div>` : '')).join('')}
       </section>
       ${speechSection(ui)}
       <button type="button" data-refresh class="${ui.secondary} self-end" ${busy ? 'disabled' : ''}>${LoroI18n.t('Check again')}</button>`;
+    view.body.scrollTop = scrolled;
   }
 
   async function load(view, options) {
@@ -114,19 +138,22 @@ window.LoroUpdates = (() => {
   async function updateEngine(view, id) {
     const engine = data.engines.find((e) => e.id === id);
     const ok = await LoroDialog.confirm({ title: `${LoroI18n.t('Update')} ${engine.name}`,
-      message: LoroI18n.t(`Version ${engine.latest} will be installed on the server computer. You cannot start tasks meanwhile.`), ok: LoroI18n.t('Refresh') });
+      message: LoroI18n.t(`Version ${engine.latest} will be installed on the server computer. You cannot start tasks meanwhile.`), ok: LoroI18n.t('Update') });
     if (!ok) return;
     busy = true;
-    draw(view, `${LoroI18n.t('Updating')} ${engine.name}…`);
+    updating = id;
+    delete engineResults[id];
+    draw(view);
     try {
       const result = await request(`/updates/engines/${encodeURIComponent(id)}`, { method: 'POST' });
       data.engines = data.engines.map((e) => (e.id === id ? result.engine : e));
-      busy = false;
-      draw(view, `${result.ok ? LoroI18n.t('Update finished.') : LoroI18n.t('The update failed.')}\n${result.output}`, !result.ok);
+      engineResults[id] = { ok: result.ok, output: result.output || '' };
     } catch (err) {
-      busy = false;
-      draw(view, err.message, true);
+      engineResults[id] = { ok: false, output: err.message };
     }
+    busy = false;
+    updating = null;
+    draw(view);
   }
 
   async function updateServer(view) {

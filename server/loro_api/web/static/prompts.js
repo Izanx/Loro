@@ -105,7 +105,7 @@ window.LoroPrompts = (() => {
     const fields = await LoroDialog.form({
       title: existing ? LoroI18n.t('Edit prompt') : LoroI18n.t('New prompt'),
       fields: [
-        { name: 'title', label: LoroI18n.t('Title'), value: existing?.title || '', placeholder: 'Ej.: Revisar PR o lanzar tests' },
+        { name: 'title', label: LoroI18n.t('Title'), value: existing?.title || '', placeholder: LoroI18n.t('E.g.: Review a PR or run the tests') },
         { name: 'content', label: LoroI18n.t('Prompt text'), type: 'textarea', value: existing?.content || prefillText, placeholder: LoroI18n.t('Write the whole instruction here…') },
         { name: 'projectOnly', label: LoroI18n.t('Only for this project'), type: 'checkbox', checked: Boolean(existing?.project) },
       ],

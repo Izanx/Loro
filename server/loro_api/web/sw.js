@@ -1,5 +1,6 @@
-const CACHE_NAME = 'loro-shell-v8';
-const SHELL_URLS = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/static/api.js', '/static/ws.js'];
+const CACHE_NAME = 'loro-shell-v9';
+// Without «/»: the page alone, without its styles and scripts, is worse than the offline page.
+const SHELL_URLS = ['/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/static/api.js', '/static/ws.js'];
 
 // Sin red una página de la app no puede abrirse: sus estilos y scripts no están en la caché (y no deben estarlo).
 // Se muestra esta página propia, con sus estilos dentro y sin ningún dato del dueño.

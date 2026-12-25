@@ -44,12 +44,16 @@ def snapshot(root: str | Path, suffixes: frozenset[str] = DOCUMENT_SUFFIXES) -> 
     """`{path relative to root: modification time}` of the documents under `root`; None when the folder is too big
     or too slow to look at (then nothing is compared). Hidden folders and the usual build folders are skipped."""
     base = Path(root)
-    if not base.is_dir():
+    if not base.is_dir() or _is_home(base):
+        # The home folder is not a project, and on macOS walking it opens Music, Photos or Desktop: the system stops
+        # to ask for a permission nobody grants, and the turn would wait for it.
         return None
     started = time.monotonic()
     seen = 0
     found: dict[str, int] = {}
     for folder, dirnames, filenames in os.walk(base):
+        if time.monotonic() - started > MAX_SECONDS:  # folders with no documents count too, not only files
+            return None
         dirnames[:] = [d for d in dirnames if not d.startswith(".") and d not in SKIP_DIRS]
         for name in filenames:
             seen += 1
@@ -65,6 +69,13 @@ def snapshot(root: str | Path, suffixes: frozenset[str] = DOCUMENT_SUFFIXES) -> 
             if info.st_size <= MAX_FILE_BYTES:
                 found[os.path.relpath(path, base)] = info.st_mtime_ns
     return found
+
+
+def _is_home(folder: Path) -> bool:
+    try:
+        return folder.resolve() == Path.home().resolve()
+    except OSError:
+        return False
 
 
 def created(before: dict[str, int] | None, after: dict[str, int] | None, root: str | Path) -> list[str]:

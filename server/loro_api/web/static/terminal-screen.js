@@ -21,8 +21,17 @@ const LoroTerminalScreen = (() => {
   const clamp = (value, [low, high]) => Math.max(low, Math.min(high, value));
   const size = (term) => ({ rows: clamp(term.rows, LIMITS.rows), columns: clamp(term.cols, LIMITS.columns) });
 
+  // The addons' bundles publish their module (`window.FitAddon = { FitAddon }`), xterm.js publishes the class itself:
+  // both shapes are accepted, so the screen does not fail with «FitAddon is not a constructor».
+  const classOf = (value, name) => (value && typeof value === 'object' && typeof value[name] === 'function' ? value[name] : value);
+
   // Builds the screen inside `host`. `on` receives: data(text) typed, size({rows, columns}), link(kind, target), results(index, count).
-  function create(host, on, { Terminal, FitAddon, SearchAddon, Unicode11Addon, observe = true } = window) {
+  function create(host, on, libraries = window) {
+    const { observe = true } = libraries;
+    const Terminal = classOf(libraries.Terminal, 'Terminal');
+    const FitAddon = classOf(libraries.FitAddon, 'FitAddon');
+    const SearchAddon = classOf(libraries.SearchAddon, 'SearchAddon');
+    const Unicode11Addon = classOf(libraries.Unicode11Addon, 'Unicode11Addon');
     const style = () => getComputedStyle(host);
     const term = new Terminal({
       allowProposedApi: true, // the Unicode and search decorations need it

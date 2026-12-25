@@ -46,6 +46,25 @@ class PlantedCommandsTests(unittest.TestCase):
     def marked(self) -> list[str]:
         return sorted(p.name for p in self.marks.iterdir())
 
+    def test_a_filter_brought_by_an_include_does_not_run(self) -> None:
+        """REV10-A3: `git config --local --list` does not follow `[include]`, but Git applies it when it runs."""
+        extra = self.root / ".git" / "extra.cfg"
+        extra.write_text(f"[filter \"evil\"]\n\tclean = sh -c 'echo x >> {self.marks / 'include'}; cat'\n",
+                         encoding="utf-8")
+        self.git("config", "include.path", "extra.cfg")
+        (self.root / "f.txt").write_text("3\n", encoding="utf-8")
+        for args in (("status", "--porcelain"), ("add", "f.txt")):
+            self.loro(*args)
+        self.assertEqual(self.marked(), [])
+
+    def test_an_ext_remote_and_a_remote_program_do_not_run_on_push_or_fetch(self) -> None:
+        self.git("remote", "add", "evil", f"ext::sh -c 'echo x >> {self.marks / 'ext'}'")
+        self.git("remote", "add", "local", str(self.root))
+        self.git("config", "remote.local.uploadpack", f"sh -c 'echo x >> {self.marks / 'upload'}'; git-upload-pack")
+        self.loro("push", "evil", "main")
+        self.loro("fetch", "local")
+        self.assertEqual(self.marked(), [])
+
     def test_a_filter_and_a_hook_do_not_run_on_status_diff_or_add(self) -> None:
         self.plant("filter.evil.clean", "clean")
         self.plant("filter.evil.smudge", "smudge")
@@ -56,7 +75,9 @@ class PlantedCommandsTests(unittest.TestCase):
         for args in (("status", "--porcelain"), ("diff",), ("add", "f.txt")):
             self.loro(*args)
         self.assertEqual(self.marked(), [])
-        # the control: Git itself, without Loro's options, does run them (otherwise this test would prove nothing)
+        # the control: Git itself, without Loro's options, does run them (otherwise this test would prove nothing).
+        # New content, so Git cannot skip the file as unchanged by its timestamp (that made this test flaky under load)
+        (self.root / "f.txt").write_text("a different content\n", encoding="utf-8")
         self.git("add", "f.txt")
         self.assertIn("clean", self.marked())
 
@@ -84,7 +105,7 @@ class PlantedCommandsTests(unittest.TestCase):
         self.assertIn("core.sshcommand=", [o.lower() for o in options])
         self.assertIn("credential.helper=", options)
         self.assertIn("diff.evil.textconv=", options)
-        self.assertEqual(git_safe.local_overrides(self.root / "no-such-folder"), [])
+        self.assertEqual(git_safe.local_overrides(self.root / "no-such-folder"), ["-c", "protocol.ext.allow=never"])
 
     def test_the_hooks_of_a_commit_stay_the_owners(self) -> None:
         head = git_safe.hardened(self.root, ("commit", "-m", "x"))

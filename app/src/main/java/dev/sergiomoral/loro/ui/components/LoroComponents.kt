@@ -1,5 +1,15 @@
 package dev.sergiomoral.loro.ui.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import kotlinx.coroutines.delay
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.material3.PlainTooltip
@@ -130,6 +140,7 @@ fun LoroTextButton(
     enabled: Boolean = true,
     style: LoroButtonStyle = LoroButtonStyle.Tonal,
     contentPadding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+    autoIcon: Boolean = true,
     content: @Composable RowScope.() -> Unit,
 ) {
     val (container, contentColor) = when (style) {
@@ -151,11 +162,18 @@ fun LoroTextButton(
         border = BorderStroke(1.dp, if (style == LoroButtonStyle.Primary) GeminiBlue.copy(alpha = 0.5f) else GeminiOutlineVariant),
         contentPadding = contentPadding,
     ) {
-        ProvideTextStyle(MaterialTheme.typography.labelLarge, content = { content() })
+        // The label's icon comes by itself (ButtonIcons); buttons that draw their own pass autoIcon = false.
+        androidx.compose.runtime.CompositionLocalProvider(LocalButtonAutoIcon provides autoIcon) {
+            ProvideTextStyle(MaterialTheme.typography.labelLarge, content = { content() })
+        }
     }
 }
 
+/** The keyboard takes a moment to settle; then the focused field is scrolled into view. */
+private const val KEYBOARD_SETTLE_MS = 250L
+
 /** Text field with the Vox look. Same parameter order as Material's OutlinedTextField. */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun LoroTextField(
     value: String,
@@ -178,10 +196,20 @@ fun LoroTextField(
     minLines: Int = 1,
     shape: androidx.compose.ui.graphics.Shape = LoroFieldShape,
 ) {
+    // When the keyboard comes up over a focused field, scroll it into view: what you type is always visible.
+    val requester = remember { BringIntoViewRequester() }
+    var focused by remember { mutableStateOf(false) }
+    val keyboard = WindowInsets.isImeVisible
+    LaunchedEffect(focused, keyboard) {
+        if (focused && keyboard) {
+            delay(KEYBOARD_SETTLE_MS)
+            requester.bringIntoView()
+        }
+    }
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier,
+        modifier = modifier.bringIntoViewRequester(requester).onFocusChanged { focused = it.isFocused },
         enabled = enabled,
         readOnly = readOnly,
         textStyle = textStyle,
@@ -217,17 +245,23 @@ fun LoroAlertDialog(
     icon: @Composable (() -> Unit)? = null,
     title: @Composable (() -> Unit)? = null,
     text: @Composable (() -> Unit)? = null,
+    /** A swipe down or a tap outside does not close it (there is something written); «Back» still asks the caller. */
+    keepOpen: Boolean = false,
 ) {
-    val sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val held by androidx.compose.runtime.rememberUpdatedState(keepOpen)
+    val mayChange = remember { { value: androidx.compose.material3.SheetValue -> value != androidx.compose.material3.SheetValue.Hidden || !held } }
+    val sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = mayChange)
     androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
+        properties = androidx.compose.material3.ModalBottomSheetProperties(shouldDismissOnBackPress = !keepOpen),
         modifier = modifier,
         containerColor = GeminiSurfaceLow,
         contentColor = GeminiText,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
         SheetStatusBarIcons()
+        androidx.activity.compose.BackHandler(enabled = keepOpen, onBack = onDismissRequest)
         androidx.compose.foundation.layout.Column(
             modifier = Modifier
                 .fillMaxWidth()

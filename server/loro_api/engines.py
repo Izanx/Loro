@@ -29,8 +29,11 @@ from .engine_messages import _extract_user_attachments as _extract_user_attachme
 from .engine_processes import (
     agy_env,
     get_docker_containers,
+    kill_session_leftovers,
+    marked_environment,
     process_group_kwargs,
     read_run_lines,
+    snapshot_descendants,
     subprocess_kwargs,
     terminate_process_tree,
 )
@@ -48,6 +51,8 @@ __all__ = [
     "get_desktop_conversation_meta",
     "get_docker_containers",
     "get_session_changes",
+    "kill_session_leftovers",
+    "marked_environment",
     "list_desktop_conversations",
     "list_recent_conversations",
     "process_group_kwargs",
@@ -56,6 +61,7 @@ __all__ = [
     "revert_session_file_changes",
     "search_conversations_content",
     "strip_proposal_blocks",
+    "snapshot_descendants",
     "strip_title_blocks",
     "subprocess_kwargs",
     "terminate_process_tree",

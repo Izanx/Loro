@@ -111,6 +111,7 @@ internal fun MainScreenOverlays(
     editingImageState: MutableState<Uri?>,
     codeViewerTargetState: MutableState<Pair<java.io.File, String>?>,
     showSettingsScreenState: MutableState<Boolean>,
+    settingsStartSectionState: MutableState<dev.sergiomoral.loro.ui.components.SettingsSection>,
     showServerConnectionSheetState: MutableState<Boolean>,
     showModelAgentSheetState: MutableState<Boolean>,
     showChatActionsSheetState: MutableState<Boolean>,
@@ -147,8 +148,14 @@ internal fun MainScreenOverlays(
             onOpenPrompts = {
                 prefillPromptText = null
                 showPromptsSheet = true
-            }
+            },
+            onOpenContract = { viewModel.openContract() },
         )
+    }
+    // Only once the criteria are there: a sheet opened while loading keeps its small height and hides its buttons.
+    state.contractEditor?.takeIf { !it.loading }?.let { editor ->
+        dev.sergiomoral.loro.ui.components.ContractEditorDialog(editor, onDismiss = { viewModel.closeContract() },
+            onStart = { viewModel.startContract(it) })
     }
 
     template?.let { content ->
@@ -161,12 +168,19 @@ internal fun MainScreenOverlays(
         }
     }
 
-    NewsOnce(state.isConnected) { viewModel.maintenance() }
+    // Not over the welcome tour: it would hide behind the first thing a new user sees; it waits until the tour is closed.
+    NewsOnce(state.isConnected && !state.welcomeTourOpen) { viewModel.maintenance() }
+    // The Automation switches decide things in the chat too («Why?» when rejecting a change): read them once connected.
+    androidx.compose.runtime.LaunchedEffect(state.isConnected) { if (state.isConnected) viewModel.loadAutomation() }
     if (showSchedules) {
         ScheduledTasksScreen(
             remember { viewModel.maintenance() }, state.activeWorkdir,
             state.engines.filter { it.available }.map { it.id to it.name }, state.activeEngine,
-        ) { showSchedules = false }
+            onClose = { showSchedules = false }, onListen = { viewModel.speakMessage(it) },
+            onOpenConversation = { cid, engine ->  // from a bot's page: its run's conversation, in its engine
+                if (engine.isNotBlank() && engine != state.activeEngine) viewModel.selectEngine(engine, cid) else viewModel.selectConversation(cid)
+            },
+        )
     }
 
     editingQueued?.let { waitingItem ->
@@ -246,7 +260,13 @@ internal fun MainScreenOverlays(
         InboxSheet(
             items = state.inboxItems,
             loading = state.inboxLoading,
-            onOpen = viewModel::openInboxItem,
+            onOpen = { item ->
+                viewModel.openInboxItem(item)
+                if (item.target == "automation" && item.conversationId.isNullOrBlank()) {  // the engine check: its results are in Settings
+                    settingsStartSectionState.value = dev.sergiomoral.loro.ui.components.SettingsSection.Automation
+                    showSettingsScreen = true
+                }
+            },
             onDismissItem = viewModel::dismissInboxItem,
             onDecideAdjustment = viewModel::decideInboxAdjustment,
             onDeliver = viewModel::deliverInboxReport,
@@ -255,7 +275,7 @@ internal fun MainScreenOverlays(
             history = state.history,
             historyFailed = state.historyFailed,
             hasOlder = state.historyNext != null,
-            engineName = { id -> state.engines.firstOrNull { it.id == id }?.name ?: id },
+            engineName = { id -> state.engines.firstOrNull { it.id == id }?.name ?: dev.sergiomoral.loro.data.EngineNames.of(id) },
             onOpenEntry = viewModel::openActivityEntry,
             onLoadOlder = viewModel::loadOlderActivity,
         )
@@ -351,6 +371,22 @@ internal fun MainScreenOverlays(
             },
             dismissButton = {
                 LoroTextButton(onClick = { viewModel.answerStopOrchestration(stop = false) }) { Text("Cancel") }
+            },
+        )
+    }
+
+    if (state.confirmStopBackground) {
+        LoroAlertDialog(
+            onDismissRequest = { viewModel.answerStopBackground(stop = false) },
+            title = { Text("Stop the commands") },
+            text = { Text("The agent already answered. Stopping now ends its background commands.") },
+            confirmButton = {
+                LoroTextButton(style = LoroButtonStyle.Danger, onClick = { viewModel.answerStopBackground(stop = true) }) {
+                    Text("Stop the commands")
+                }
+            },
+            dismissButton = {
+                LoroTextButton(onClick = { viewModel.answerStopBackground(stop = false) }) { Text("Keep waiting") }
             },
         )
     }

@@ -11,8 +11,9 @@ from __future__ import annotations
 
 import json
 import os
+import socket
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -24,7 +25,7 @@ TOKEN = "demo-token-0123456789abcdef"
 
 
 def hours(n: float) -> str:
-    return (datetime.now(timezone.utc) + timedelta(hours=n)).isoformat()
+    return (datetime.now(UTC) + timedelta(hours=n)).isoformat()
 
 
 # Made-up limits: (group, window, % left, hours until reset, model scope).
@@ -74,6 +75,7 @@ def main() -> None:
     (data / "config.json").write_text(json.dumps(config), encoding="utf-8")
     os.environ["LORO_DATA_DIR"] = str(data)
     patch_limits()
+    socket.gethostname = lambda: "home-mac.local"  # it goes inside the pairing QR, where no mask of the page reaches
     from loro_api import cli
 
     sys.exit(cli.main(["--headless", "--host", "127.0.0.1", "--port", str(port)]))

@@ -122,6 +122,11 @@ class QueueStore:
                          (item["id"], position, json.dumps(item, ensure_ascii=False)))
         return True
 
+    def get(self, item_id: str) -> dict[str, Any] | None:
+        with self._connection() as conn:
+            row = conn.execute("SELECT item FROM queue WHERE id = ?", (item_id,)).fetchone()
+        return json.loads(row[0]) if row else None
+
     def delete(self, item_id: str) -> bool:
         with self._connection(write=True) as conn:
             return conn.execute("DELETE FROM queue WHERE id = ?", (item_id,)).rowcount > 0
@@ -211,7 +216,9 @@ class PromptQueue:
         shares: Callable[[str], bool] = lambda _folder: False,
         blocker_kind: Callable[[dict[str, Any]], str] = lambda _item: "",
         blocker_reason: Callable[[dict[str, Any]], str] = lambda _item: "",
+        release: Callable[[Any], None] = lambda _slot: None,
     ) -> None:
+        self._release = release  # gives back a slot `reserve` took for a message that is no longer there to send
         self._blocker_kind = blocker_kind  # "orchestration" when one keeps the item from starting
         self._blocker_reason = blocker_reason  # UX-12: what the turn in its way is (see `waiting_for`)
         self._shares = shares
@@ -229,6 +236,7 @@ class PromptQueue:
         self._chosen: set[str] = set()
         self._quota_watch: asyncio.Task[None] | None = None
         self._tasks: set[asyncio.Task[Any]] = set()
+        self._starting: set[str] = set()  # messages already taken to start: removing or editing them no longer works
 
     def initialize(self) -> None:
         self.store.initialize()
@@ -248,7 +256,7 @@ class PromptQueue:
     def waiting_for(self, items: list[dict[str, Any]]) -> list[str]:
         """UX-12: why each message waits, in queue order: a pause («stopped», «quota», «restart»), «held» (kept back
         on its own), «behind» (another message of the same folder goes first), or else what runs in its way
-        («own_turn», «orchestration», «other_conversation», «maintenance»). Empty when it is about to go out."""
+        («own_turn», «orchestration», «background_work», «other_conversation», «maintenance»). Empty when it is about to go out."""
         ahead: set[str] = set()
         reasons = []
         for item in items:
@@ -315,13 +323,19 @@ class PromptQueue:
         self.kick()
         return self.snapshot()
 
+    def _refuse_if_starting(self, item_id: str) -> None:
+        if item_id in self._starting:
+            raise HTTPException(status_code=409, detail="That message is already starting")
+
     def remove(self, item_id: str) -> dict[str, Any]:
+        self._refuse_if_starting(item_id)
         self.store.delete(item_id)
         self._changed()
         return self.snapshot()
 
     def change(self, item_id: str, change: QueueChange) -> dict[str, Any]:
         """Edit a waiting message or hold it back on its own; the ones behind it do not wait for it."""
+        self._refuse_if_starting(item_id)
         changes = change.model_dump(exclude_none=True)
         if not changes or not self.store.change(item_id, changes):
             raise HTTPException(status_code=404, detail="That message is no longer queued")
@@ -418,24 +432,40 @@ class PromptQueue:
                 if slot is None:
                     waiting.append(project)
                     continue
+                # Reserving may wait: the user may have removed, held or edited the message meanwhile. What goes
+                # out is the message as it is now, or nothing.
+                current = self.store.get(str(item["id"]))
+                if current is None or current.get("paused"):
+                    self._release(slot)
+                    continue
+                item = current
                 self._chosen = {p for p in self._chosen if not same_project(p, self._folder(item))}
+                # From here on the start may wait (an orchestration's turn does all its waiting inside it): the
+                # owner can no longer remove or edit it, or the engine would get it anyway (REV10-M2).
+                self._starting.add(str(item["id"]))
                 try:
                     run = await self._start(item, slot)
                 except NotYet:
                     # The turn in its way ended a moment ago, or a report took the principal first: not a failure,
                     # so no pause. Another end of turn dispatches again, and this retry covers a missed one.
+                    self._starting.discard(str(item["id"]))
                     waiting.append(project)
                     asyncio.get_running_loop().call_later(RETRY_SECONDS, self.kick)
                     continue
                 except Exception:
                     logger.exception("A queued message could not start: it goes back to the queue")
+                    self._starting.discard(str(item["id"]))
                     self.requeue(item)
                     waiting.append(project)
                     continue
+                except BaseException:  # stopped mid-start: nothing may stay marked as starting
+                    self._starting.discard(str(item["id"]))
+                    raise
                 # Removed only once it started: a stop between the two leaves it in the queue (and the restart
                 # pause asks the owner), never lost without a trace (ORC-13).
                 self.store.mark_started(str(item["id"]))
                 self.store.delete(item["id"])
+                self._starting.discard(str(item["id"]))
                 self._tell({"type": "queue_started", "item": item, "_run": run})
                 self._changed()
                 sent = True

@@ -23,7 +23,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import __version__, i18n
+from . import __version__, i18n, running_loro
 from .autostart import enable_autostart, is_autostart_enabled
 from .config import ConfigManager
 from .engine_paths import find_program
@@ -271,7 +271,7 @@ def install_git() -> tuple[bool, str]:
     """Install Git for Windows with winget and put it on this process's PATH, so the server started next finds it."""
     try:
         done = subprocess.run(["winget", "install", "-e", "--id", "Git.Git", "--silent", "--accept-package-agreements",
-                               "--accept-source-agreements"], capture_output=True, text=True, timeout=900)
+                               "--accept-source-agreements"], capture_output=True, text=True, encoding="oem", errors="replace", timeout=900)
     except (OSError, subprocess.SubprocessError) as exc:
         return False, str(exc)
     if done.returncode != 0:
@@ -426,8 +426,15 @@ def run(argv: list[str], term: Terminal | None = None) -> int:
         return 0
 
     url = ""
-    if loro_answers(port):
+    running = running_loro.refresh(port, cfg_mgr.config.api_token, cfg_mgr.data_dir) if loro_answers(port) else ""
+    if running == "current":
         term.write(f"  {term.green('✓')} {i18n.t('Loro was already running')}")
+    elif running == "restarted":
+        term.write(f"  {term.green('✓')} {i18n.t('Loro was restarted with the new version')}")
+    elif running == "busy":
+        term.write(f"  {term.yellow('!')} {i18n.t('An older Loro is running a task: restart Loro when it ends, to finish the update.')}")
+    elif running == "other":
+        term.write(f"  {term.yellow('!')} {i18n.t('Another Loro is already running: quit it from its icon and open Loro again to use this version.')}")
     else:
         term.write(f"  {term.dim('…')} {i18n.t('Starting Loro')}")
         process, log_path = start_server(cfg_mgr)

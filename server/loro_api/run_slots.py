@@ -56,6 +56,11 @@ class SessionView:
     def load(self) -> dict[str, Any]:
         return copy.deepcopy(self._view)
 
+    @property
+    def model(self) -> str:
+        """The model the turn runs with ("" for the engine's default), without copying the whole session."""
+        return str(self._view.get("model") or "")
+
     def save(self, state: dict[str, Any]) -> None:
         """Called with the state lock held, like the shared `save_state` it stands for."""
         shared = self._load()
@@ -88,6 +93,11 @@ class SessionView:
         return {**state, "workdir": self.shown_as.get(folder, state.get("workdir")), "recent_workdirs": recent}
 
 
+def is_working(runtime: dict[str, Any]) -> bool:
+    """A turn works from the moment it is launched, before its engine says so (`launching`, see RunService.launch)."""
+    return bool(runtime.get("running") or runtime.get("launching"))
+
+
 class RunSlot:
     def __init__(self, project: str, engine: str, conversation_id: str | None, runtime: dict[str, Any],
                  view: SessionView, direct: bool, read_only: bool = False) -> None:
@@ -101,6 +111,7 @@ class RunSlot:
         self.runtime = runtime
         self.view = view
         self.direct = direct  # a chat turn, whose events a client can follow again after a drop
+        self.unattended = False  # Loro started it (a post, a scheduled task, a comparison): never «my new chat»
         # Started beside another turn of a busy project, in the engine's plan mode: it only reads, so it blocks
         # nobody, and nobody blocks it but a turn of its own conversation (C-32).
         self.read_only = read_only
@@ -137,7 +148,9 @@ class RunSlots:
     def new_runtime(self) -> dict[str, Any]:
         return {"active_proc": None, "cancel_requested": False, "running": False, "conversation_id": None,
                 "prompt": "", "status": "", "pending_permission_id": None, "pending_permission_nonce": None,
-                "text": "", "steps": [], "unread_cids": self.unread,
+                "text": "", "steps": [], "waiting_background": 0, "background_labels": [], "loop_notice": None,
+                "task_state_resumed": False,
+                "unread_cids": self.unread,
                 "record_engine_process": self.record_engine_process}
 
     def all(self) -> list[RunSlot]:
@@ -198,10 +211,12 @@ class RunSlots:
             slot.conversation_id == conversation_id
             or (slot.engine == ORCHESTRATOR and slot.requested_conversation == conversation_id))), None)
 
-    def new_in(self, project: str) -> RunSlot | None:
-        """The newest turn starting a new conversation (not yet named) in that project, and nothing else."""
+    def new_in(self, project: str, engine: str = "") -> RunSlot | None:
+        """The newest turn starting a new conversation (not yet named) in that project, and nothing else.
+        With `engine`, only one of that engine: a new Codex chat adopted the Claude turn of a post (N-33)."""
         return next((slot for slot in reversed(self._slots)
-                     if not slot.requested_conversation and same_project(slot.origin, project)), None)
+                     if not slot.requested_conversation and not slot.unattended
+                     and (not engine or slot.engine == engine) and same_project(slot.origin, project)), None)
 
     def pick(self, conversation_id: str | None, project: str, direct: bool = False) -> RunSlot | None:
         """The turn a client means: that of its conversation; of a new one, the one working in its folder;

@@ -3,7 +3,7 @@
 // device sees them. Any other address (a deployed site, a LAN page) is opened by this device itself, never by the
 // server, so Loro is not a proxy to the internet.
 const LoroPreview = (() => {
-  const SIZES = [['Mobile', 390], ['Tablet', 820], ['Desktop', 0]];
+  const SIZES = [['Mobile', 390, 'smartphone'], ['Tablet', 820, 'tablet'], ['Desktop', 0, 'desktop_windows']];
   const LOCAL_HOSTS = ['localhost', '127.0.0.1', '0.0.0.0', '[::1]'];
   const esc = LoroSafe.esc;
 
@@ -93,7 +93,7 @@ const LoroPreview = (() => {
             aria-label="${esc(LoroI18n.t('Address'))}" placeholder="${esc(LoroI18n.t('Port, localhost:5173 or an address'))}">
         </form>
         <div class="flex items-center gap-1" role="group" aria-label="${esc(LoroI18n.t('Screen size'))}">
-          ${SIZES.map(([label, size]) => `<button type="button" class="btn btn-ghost btn-sm" data-width="${size}" aria-pressed="${!size}">${esc(LoroI18n.t(label))}</button>`).join('')}
+          ${SIZES.map(([label, size, icon]) => `<button type="button" class="btn btn-ghost btn-sm gap-1.5" data-width="${size}" aria-pressed="${!size}"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">${icon}</span>${esc(LoroI18n.t(label))}</button>`).join('')}
         </div>
         <button type="button" class="btn btn-ghost btn-sm btn-square" data-external title="${esc(LoroI18n.t('Open in the browser'))}" aria-label="${esc(LoroI18n.t('Open in the browser'))}"><span class="material-symbols-outlined" aria-hidden="true">open_in_new</span></button>
       </div>

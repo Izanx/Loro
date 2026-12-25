@@ -6,14 +6,16 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
+import psutil
 from posix_only import posix_only
 
-from loro_api import cli, i18n, launch, setup_wizard
+from loro_api import __version__, cli, i18n, launch, running_loro, setup_wizard
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -58,6 +60,28 @@ class InstallerFilesTests(unittest.TestCase):
             self.assertIn(option, helped.stdout)
         spanish = subprocess.run(["sh", script, "--help"], capture_output=True, text=True, env={"LORO_LANG": "es_ES", "HOME": str(Path.home())})
         self.assertIn("Opciones", spanish.stdout)
+
+    @posix_only("/bin/sh")
+    def test_purging_deletes_loros_folder_and_never_a_project(self) -> None:
+        """Review 0.9.0, I-1: `--uninstall --purge --yes` from a project with `.env` and `state.json` deleted it."""
+        for project in (True, False):
+            with self.subTest(project=project), tempfile.TemporaryDirectory() as folder:
+                home = Path(folder)
+                data = home / "data"
+                data.mkdir()
+                (data / "state.json").write_text("{}", encoding="utf-8")
+                if project:
+                    (data / ".git").mkdir()
+                (data / "knowledge.sqlite3").write_bytes(b"")
+                program = home / "loro" / "venv" / "bin"
+                program.mkdir(parents=True)
+                for name, said in (("python", f"echo '{data}'"), ("loro", "true")):
+                    (program / name).write_text(f"#!/bin/sh\n{said}\n", encoding="utf-8")
+                    (program / name).chmod(0o755)
+                done = subprocess.run(["sh", str(ROOT / "install.sh"), "--uninstall", "--purge", "--yes", "--home", str(home / "loro")],
+                                      capture_output=True, text=True, cwd=data,
+                                      env={"LORO_LANG": "en", "HOME": str(home), "PATH": "/usr/bin:/bin"})
+                self.assertEqual(data.exists(), project, done.stdout + done.stderr)
 
     @posix_only("/bin/sh")
     def test_the_shell_script_refuses_an_unknown_option_and_a_missing_source(self) -> None:
@@ -258,9 +282,81 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class AlreadyRunningTests(unittest.TestCase):
+    """Review 0.9.0, I-2: repeating the install command left the old server running and serving the new web files."""
+
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.data = Path(folder.name)
+
+    def refresh(self, status: dict, process: object) -> str:
+        with mock.patch.object(running_loro, "read_status", return_value=status), \
+                mock.patch.object(running_loro, "own_process", return_value=process), \
+                mock.patch.object(running_loro, "_supervisor_restart", return_value=[]):
+            return running_loro.refresh(1, "key", self.data)
+
+    def test_only_an_older_idle_server_of_this_installation_is_stopped(self) -> None:
+        old = {"server_version": "0.8.5", "runs": [], "busy": False}
+        for status, process, expected in (
+            ({"server_version": __version__}, mock.Mock(), "current"),
+            ({**old, "runs": [{}]}, mock.Mock(), "busy"),
+            (old, None, "other"),
+            ({}, mock.Mock(), "other"),  # another key: it is not this configuration's server
+            (old, mock.Mock(), "stopped"),
+        ):
+            with self.subTest(expected=expected, status=status):
+                self.assertEqual(self.refresh(status, process), expected)
+                if process is not None:
+                    self.assertEqual(process.terminate.called, expected == "stopped")
+
+    def test_the_process_is_the_one_of_the_lock_and_runs_loro(self) -> None:
+        self.assertIsNone(running_loro.own_process(self.data, 1))
+
+    def test_windows_does_not_let_read_the_lock_so_the_port_says_who_it_is(self) -> None:
+        # 25-dic, real Windows: the byte the server locks made the file unreadable, and the update left the old Loro running.
+        def link(port: int, pid: int, status: str = psutil.CONN_LISTEN) -> mock.Mock:
+            return mock.Mock(status=status, laddr=mock.Mock(port=port), pid=pid)
+        links = [link(9, 1), link(8765, 2, psutil.CONN_ESTABLISHED), link(8765, 42)]
+        with mock.patch.object(Path, "read_text", side_effect=PermissionError), \
+                mock.patch.object(running_loro.psutil, "net_connections", return_value=links):
+            self.assertEqual(running_loro._server_pid(self.data, 8765), 42)
+            self.assertIsNone(running_loro.own_process(self.data, 1))
+        for code, found in ((["-m", "loro_api"], True), (["notes.txt"], False)):
+            with self.subTest(code=code):
+                child = subprocess.Popen(["/bin/sh", "-c", "sleep 30; :", *code] if sys.platform != "win32"
+                                         else [sys.base_prefix + r"\python.exe", "-c", "import time; time.sleep(30)", *code])
+                self.addCleanup(child.wait)
+                self.addCleanup(child.kill)
+                (self.data / ".loro.lock").write_text(str(child.pid), encoding="utf-8")
+                self.assertEqual(running_loro.own_process(self.data, 1) is not None, found)
+
+    @posix_only("/bin/sh")
+    def test_uninstalling_stops_a_server_run_by_homebrews_python(self) -> None:
+        """I-3: it shows as `/opt/homebrew/…/Python -m loro_api`, without the path of the environment."""
+        home = self.data
+        data = home / "data"
+        data.mkdir()
+        server = subprocess.Popen(["/bin/sh", "-c", "sleep 30; :", "-m", "loro_api"])
+        threading.Thread(target=server.wait, daemon=True).start()
+        self.addCleanup(server.kill)
+        (data / ".loro.lock").write_text(str(server.pid), encoding="utf-8")
+        program = home / "loro" / "venv" / "bin"
+        program.mkdir(parents=True)
+        for name, said in (("python", f"echo '{data}'"), ("loro", "true")):
+            (program / name).write_text(f"#!/bin/sh\n{said}\n", encoding="utf-8")
+            (program / name).chmod(0o755)
+        done = subprocess.run(["sh", str(ROOT / "install.sh"), "--uninstall", "--yes", "--home", "loro"], cwd=home,  # relative, too
+                              capture_output=True, text=True, env={"LORO_LANG": "en", "HOME": str(home), "PATH": "/usr/bin:/bin"})
+        self.assertIn("Loro stopped", done.stdout, done.stderr)
+        self.assertFalse((home / "loro").exists())
+
+
 class NoTrayTests(unittest.TestCase):
     """A server without a screen (SSH, a container, a Linux server) must start without the tray icon, not crash."""
 
+    @unittest.skipIf(sys.platform == "win32" and not sys.flags.utf8_mode,
+                     "on Windows outside UTF-8 mode main() runs itself again in a child: it started a real server that never ended")
     def test_the_server_runs_headless_when_the_tray_cannot_load(self) -> None:
         with tempfile.TemporaryDirectory() as data, \
                 mock.patch.dict(sys.modules, {"loro_api.tray": None}), \

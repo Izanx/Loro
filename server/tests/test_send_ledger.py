@@ -20,6 +20,18 @@ class SendLedgerTests(unittest.TestCase):
         self.assertTrue(ledger.claim("1"), "the oldest id was forgotten, so it counts as new again")
         self.assertFalse(ledger.claim("3"))
 
+    def test_the_same_id_from_another_socket_while_it_is_being_reserved_is_a_repeat(self) -> None:
+        """REV10-M12: the phone reconnects and resends while the first send still creates its copy."""
+        ledger = SendLedger()
+        self.assertTrue(ledger.reserving("a1"))
+        self.assertTrue(ledger.seen("a1"))
+        self.assertFalse(ledger.reserving("a1"))
+        ledger.done_reserving("a1")  # refused or finished without being accepted: it can be sent again
+        self.assertTrue(ledger.reserving("a1"))
+        ledger.done_reserving("a1")
+        ledger.claim("a1")
+        self.assertFalse(ledger.reserving("a1"))
+
 
 if __name__ == "__main__":
     unittest.main()

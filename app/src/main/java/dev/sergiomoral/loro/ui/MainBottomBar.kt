@@ -110,7 +110,7 @@ internal fun MainBottomBar(
             message = state.messages.lastOrNull(),
             onApprove = { m, pr -> viewModel.respondPermission(m.id, pr.requestId, true) },
             onReject = { m, pr, note -> viewModel.respondPermission(m.id, pr.requestId, false, note) },
-            onAnswer = { viewModel.sendQuickPrompt(it) },
+            onAnswer = { ui.autoFollowState.value = true; viewModel.sendQuickPrompt(it) },
             onWriteAnswer = { id, question ->
                 viewModel.replyToQuestion(id, question)
                 runCatching { composerFocus.requestFocus() }

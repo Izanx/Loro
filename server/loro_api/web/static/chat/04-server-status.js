@@ -317,18 +317,21 @@
       }
     }
 
+    const LEVELS = new Set(['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'default']);
     function groupBaseModels(models) {
       const rx = /^(.*?)\s*\(([^)]+)\)$/;
       const map = new Map();
       for (const item of models || []) {
         const name = (item.name || item.id || '').trim();
-        const m = name.match(rx);
+        const found = name.match(rx);
+        // Only an effort splits a name: «Default (recommended)» and «Orchestrator (Neon)» are whole names.
+        const m = found && (LEVELS.has(found[2].trim().toLowerCase()) || /[@#]/.test(String(item.id))) ? found : null;
         const baseName = m ? m[1].trim() : name;
         const level = m ? m[2].trim() : 'Default';
         if (!map.has(baseName)) map.set(baseName, []);
         map.get(baseName).push({ level, levelLower: level.toLowerCase(), item });
       }
-      const order = { low: 0, medium: 1, high: 2, xhigh: 3, max: 4, default: 5 };
+      const order = { low: 0, medium: 1, high: 2, xhigh: 3, max: 4, ultra: 5, default: 6 };
       const groups = [];
       for (const [baseName, variants] of map.entries()) {
         variants.sort((a, b) => (order[a.levelLower] ?? 99) - (order[b.levelLower] ?? 99));
@@ -336,6 +339,8 @@
       }
       return groups;
     }
+
+    const holdsActive = (group) => group.variants.some(v => v.item.id === activeModel);
 
     function getActiveModelGroup(groups) {
       return groups.find(g => g.variants.some(v => v.item.id === activeModel)) || groups[0] || null;
@@ -361,7 +366,7 @@
       const groups = groupBaseModels(modelsList);
       const grp = getActiveModelGroup(groups);
       const activeVar = grp ? (grp.variants.find(v => v.item.id === activeModel) || grp.variants[0]) : null;
-      const baseLabel = grp ? grp.baseName : (activeModel || LoroI18n.t('Model'));
+      const baseLabel = grp && (holdsActive(grp) || !activeModel) ? grp.baseName : (LoroModels.name(activeModel) || LoroI18n.t('Model'));
       const effLabel = activeVar && activeVar.level !== 'Default'
         ? activeVar.level
         : (activeEngine === 'opencode' ? '' : activeEffort.charAt(0).toUpperCase() + activeEffort.slice(1));
@@ -466,7 +471,7 @@
     async function selectEngine(eid, { restoreChat = true, conversationId = null } = {}) {
       if (eid === activeEngine || isSwitchingEngine) return;
       leaveRunningChat();
-      if (eid === LoroOrch.ID) { await enterOrchestrator(); return; }
+      if (eid === LoroOrch.ID) { await enterOrchestrator(conversationId); return; }
       if (activeEngine === LoroOrch.ID) { LoroOrch.leave(); LoroOrch.stopFollowing(); }
       saveDraftForConversation(activeConversationId);
       isSwitchingEngine = true;
@@ -483,7 +488,7 @@
         const session = await updateSession(conversationId ? { engine: eid, conversation_id: conversationId } : { engine: eid });
         if (!session) {
           if (conversationId && lastSessionStatus === 404) {
-            LoroTabs.forget(conversationId);
+            LoroTabs.forget(conversationId, eid);
             throw new Error(LoroI18n.t('That conversation no longer exists.'));
           }
           throw new Error(LoroI18n.t('Could not switch engine. Check the server.'));
@@ -520,11 +525,12 @@
         renderSidebarLists();
         updateButtons();
         flushQueue();
+        syncActiveChat();  // N-32: the conversation brought back may still be working: its turn is followed again
       }
     }
 
     /** Switch the chat to the orchestrator: no server session change, its own conversations. */
-    async function enterOrchestrator() {
+    async function enterOrchestrator(conversationId = null) {
       saveDraftForConversation(activeConversationId);
       isSwitchingEngine = true;
       conversationsLoading = true;
@@ -534,7 +540,7 @@
       document.getElementById('sidebar-search').value = '';
       remoteSearchResults = null;
       conversationsList = [];
-      activeConversationId = LoroOrch.lastConversation();
+      activeConversationId = conversationId || LoroOrch.lastConversation();  // the one asked for, else the last one
       messages = [];
       renderEngineSwitcher();
       renderMessages();
@@ -544,7 +550,7 @@
         await LoroOrch.loadProfile();
         updateHeaderLabels();
         await loadConversations(true);
-        if (activeConversationId && !conversationsList.some(c => c.id === activeConversationId)) activeConversationId = null;
+        if (!conversationId && activeConversationId && !conversationsList.some(c => c.id === activeConversationId)) activeConversationId = null;
         restoreDraftForConversation(activeConversationId);
         conversationsLoading = false;
         if (activeConversationId) await openConversation(activeConversationId, false);

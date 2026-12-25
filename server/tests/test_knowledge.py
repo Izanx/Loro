@@ -1,9 +1,12 @@
 import tempfile
+import time
 import unittest
 from contextlib import closing
 from pathlib import Path
 
-from loro_api.engines import extract_send_files
+from posix_only import needs_symlinks
+
+from loro_api.engines import extract_send_files, strip_proposal_blocks
 from loro_api.knowledge_context import (
     CONTEXT_CLOSE,
     CONTEXT_OPEN,
@@ -164,6 +167,8 @@ class SkillProposalTests(unittest.TestCase):
         self.assertEqual([(s.name, s.description) for s in found], [("build-deploy", "Cómo compilar")])
         self.assertEqual(self.store.skill_proposals(str(self.repo)), [])
 
+    @needs_symlinks()
+
     def test_a_link_planted_by_the_agent_is_never_written_through(self) -> None:
         victim = self.root / "zshrc"
         victim.write_text("export SAFE=1\n", encoding="utf-8")
@@ -182,6 +187,8 @@ class SkillProposalTests(unittest.TestCase):
         with self.assertRaises(KnowledgeError):
             self.store.approve_skill_proposal(q["id"], self.root / "general")
         self.assertFalse((self.root / "does-not-exist").exists())
+
+    @needs_symlinks()
 
     def test_a_folder_that_is_a_link_out_of_the_project_is_refused(self) -> None:
         outside = self.root / "elsewhere"
@@ -217,6 +224,7 @@ class SkillProposalTests(unittest.TestCase):
 
 
 class SkillsTests(unittest.TestCase):
+    @needs_symlinks()
     def test_discovers_project_and_general_skills_once(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -339,6 +347,18 @@ class ContextTests(unittest.TestCase):
             stored_skills = svc.take_skill_proposals("agy", tmp, text, TURN)
             self.assertEqual(len(stored_skills), 1)
             self.assertEqual(store.skill_proposals(tmp)[0]["name"], "deploy-check")
+
+    def test_many_proposals_followed_by_text_are_read_at_once(self) -> None:
+        """Review 0.9.0: 16 blocks and some text took nine seconds and froze the whole server."""
+        block = "[[LORO:memory x=1]]\na\n[[/LORO]]\n"
+        started = time.monotonic()
+        text = block * 5000 + "fin"
+        self.assertEqual(strip_proposal_blocks(text), text)  # not at the end: it stays
+        self.assertEqual(strip_proposal_blocks("Hecho.\n" + block * 5000), "Hecho.")
+        self.assertLess(time.monotonic() - started, 2)
+        self.assertEqual(strip_proposal_blocks(block + "en medio\n" + block), block + "en medio")
+        title = "[[LORO:title t]]\nx\n[[/LORO]]"
+        self.assertEqual(strip_proposal_blocks(f"a\n{title}\n{block}"), f"a\n{title}")
 
     def test_proposal_blocks_are_hidden_from_what_the_user_sees(self) -> None:
         memory = f"[[LORO:memory turn={TURN} scope=general category=entorno]]\nregla\n[[/LORO]]"

@@ -21,7 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import dev.sergiomoral.loro.data.McpDetail
@@ -112,18 +111,18 @@ internal fun SkillDiscoveryTab(
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         LoroSegmented(listOf("skills" to "Skills", "mcp" to "MCP servers"), kind, { kind = it })
-        DiscoverNote("Search skills made by others. You read their card first; nothing is installed without your approval.", GeminiBlue)
+        PanelNote("Search skills made by others. You read their card first; nothing is installed without your approval.", GeminiBlue)
         LoroTextField(
             query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
             placeholder = { Text("Search skills…") },
         )
         LoroTextButton(onClick = ::search, style = LoroButtonStyle.Primary) { Text(if (busy) "Loading…" else "Search") }
-        error?.let { DiscoverNote(it, GeminiError) }
+        error?.let { PanelNote(it, GeminiError) }
         result?.let { found ->
             if (found.failed.isNotEmpty()) {
-                DiscoverNote(tr("These sources did not answer:") + " " + found.failed.joinToString(", ") { SOURCE_NAMES[it] ?: it }, GeminiWarning)
+                PanelNote(tr("These sources did not answer:") + " " + found.failed.joinToString(", ") { SOURCE_NAMES[it] ?: it }, GeminiWarning)
             }
-            if (found.items.isEmpty() && error == null) DiscoverNote("Nothing found.", GeminiBlue)
+            if (found.items.isEmpty() && error == null) PanelNote("Nothing found.", GeminiBlue)
             found.items.forEach { item ->
                 Panel {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -159,7 +158,7 @@ private fun SkillCard(
         Panel {
             androidx.compose.material3.Text(item.name, style = MaterialTheme.typography.titleMedium, color = GeminiText)
             androidx.compose.material3.Text(item.description, style = MaterialTheme.typography.bodySmall, color = GeminiTextMuted)
-            DiscoverNote("It is not yours: an agent will follow what it says. Read it before installing.", GeminiWarning)
+            PanelNote("It is not yours: an agent will follow what it says. Read it before installing.", GeminiWarning)
             val a = detail?.analysis
             Fact("Source", SOURCE_NAMES[item.source] ?: item.source)
             Fact("Author", item.author)
@@ -178,9 +177,9 @@ private fun SkillCard(
                 androidx.compose.material3.Text(tr("Repository health"), style = MaterialTheme.typography.titleSmall, color = GeminiText)
                 val warnings = detail.facts.warnings
                 when {
-                    warnings == null -> DiscoverNote("GitHub did not give the repository data. Read the analysis below.", GeminiBlue)
-                    warnings.isEmpty() -> DiscoverNote("No warnings in the repository data. This is not a guarantee.", GeminiSuccess)
-                    else -> warnings.forEach { DiscoverNote(HEALTH_WARNINGS[it] ?: it, GeminiWarning) }
+                    warnings == null -> PanelNote("GitHub did not give the repository data. Read the analysis below.", GeminiBlue)
+                    warnings.isEmpty() -> PanelNote("No warnings in the repository data. This is not a guarantee.", GeminiSuccess)
+                    else -> warnings.forEach { PanelNote(HEALTH_WARNINGS[it] ?: it, GeminiWarning) }
                 }
             }
         }
@@ -188,7 +187,7 @@ private fun SkillCard(
             androidx.compose.material3.Text(tr("Analysis of the text"), style = MaterialTheme.typography.titleSmall, color = GeminiText)
             when {
                 detail != null -> AnalysisLines(detail.analysis)
-                error != null -> DiscoverNote(error, GeminiError)
+                error != null -> PanelNote(error, GeminiError)
                 else -> Text("Loading…")
             }
         }
@@ -207,7 +206,7 @@ private fun SkillCard(
                     tr("It is saved as a proposal. You approve it in Proposals before any agent can use it."),
                     style = MaterialTheme.typography.bodySmall, color = GeminiTextMuted,
                 )
-                error?.let { DiscoverNote(it, GeminiError) }
+                error?.let { PanelNote(it, GeminiError) }
                 LoroTextButton(onClick = onInstall, style = LoroButtonStyle.Primary) { Text(if (busy) "Loading…" else "Propose installation") }
             }
         }
@@ -271,14 +270,4 @@ internal fun Pill(text: String, accent: Boolean = false) {
     Surface(shape = CircleShape, color = if (accent) GeminiBlue.copy(alpha = 0.18f) else GeminiSurfaceHigh) {
         androidx.compose.material3.Text(text, Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, color = GeminiText)
     }
-}
-
-@Composable
-internal fun DiscoverNote(text: String, accent: Color) {
-    androidx.compose.material3.Text(
-        tr(text),
-        Modifier.fillMaxWidth().background(accent.copy(alpha = 0.12f), RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
-        style = MaterialTheme.typography.bodySmall,
-        color = GeminiText,
-    )
 }

@@ -35,7 +35,7 @@ window.LoroActions = (() => {
     ['knowledge', 'psychology', 'Knowledge', '', 'More'],
     ['context', 'tune', 'What is sent to the agent', '', 'More'],
     ['context-defaults', 'tune', 'What is sent by default', '', 'More'],
-    ['schedules', 'schedule', 'Scheduled tasks', '', 'More'],
+    ['schedules', 'diversity_3', 'Bots', '', 'More'],
     ['news', 'new_releases', 'What is new', '', 'More'],
     ['prompts', 'bookmarks', 'Saved prompts', '', 'More'],
     ['settings', 'settings', 'Settings', 'Alt+,', 'More'],

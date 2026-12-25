@@ -174,7 +174,7 @@ def _generate_with_openssl(cert_path: Path, key_path: Path, dns_names: list[str]
         f"subjectAltName={san_ext}",
     ]
     _write_private(key_path, b"")  # openssl keeps the mode of a file that already exists
-    res = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
     if res.returncode != 0:
         logger.warning("openssl self-signed cert generation failed: %s", res.stderr.strip())
         return False

@@ -37,6 +37,11 @@ def _signature(stat: os.stat_result) -> tuple[int, int, int]:
     return (stat.st_ino, stat.st_mtime_ns, stat.st_size)
 
 
+def project_key(workdir: str) -> str:
+    """The same project whether its path was written with a trailing slash, through a symbolic link, or neither."""
+    return os.path.realpath(workdir) if workdir else ""
+
+
 def forget_conversation(state: dict[str, Any], cid: str) -> None:
     """Drops what the session keeps of a deleted conversation (title, approved and rejected changes, options, choices,
     folders, pin, archive), so `state.json` does not grow with conversations that no longer exist (REV-034)."""
@@ -47,6 +52,10 @@ def forget_conversation(state: dict[str, Any], cid: str) -> None:
         for per_engine in (state.get(key) or {}).values():
             if isinstance(per_engine, dict):
                 per_engine.pop(cid, None)
+    for per_engine in (state.get("project_conversations") or {}).values():
+        if isinstance(per_engine, dict):
+            for key in [k for k, v in per_engine.items() if isinstance(v, dict) and v.get("conversation_id") == cid]:
+                per_engine.pop(key)
     for key in ("pinned_conversations", "archived_conversations", "kept_conversations"):
         if isinstance(state.get(key), list):
             state[key] = [c for c in state[key] if c != cid]
@@ -121,6 +130,54 @@ class SessionStore:
                 key: state[key]
                 for key in ("conversation_id", "workdir", "turns", "total_tokens")
             }
+            # And per project: switching engine stays in the project and brings back that engine's last conversation
+            # there (it used to bring back its last one anywhere, moving the session to another project).
+            if state.get("workdir"):
+                state.setdefault("project_conversations", {}).setdefault(state["engine"], {})[
+                    project_key(state["workdir"])
+                ] = {key: state[key] for key in ("conversation_id", "turns", "total_tokens")}
+
+    @staticmethod
+    def note_started_conversation(state: dict[str, Any], engine: str, workdir: str, cid: str) -> bool:
+        """A turn working in a conversation: switching engine and coming back finds it, not the welcome screen.
+
+        A new conversation only enters the session when its turn ends, and not even then if the user moved to another
+        engine meanwhile, so while it works nothing remembered it. Not when the user already sits in another
+        conversation of that engine: the session itself remembers that one."""
+        if not (cid and workdir):
+            return False
+        if state.get("engine") == engine and state.get("conversation_id") not in (None, "", cid):
+            return False
+        per_project = state.setdefault("project_conversations", {}).setdefault(engine, {})
+        key = project_key(workdir)
+        known = per_project.get(key)
+        if isinstance(known, dict) and known.get("conversation_id") == cid:
+            return False
+        per_project[key] = {"conversation_id": cid, "turns": 0, "total_tokens": 0}
+        return True
+
+    @staticmethod
+    def remembered_in_project(state: dict[str, Any], engine: str, workdir: str) -> dict[str, Any] | None:
+        """The conversation `engine` last had open in this project, or None."""
+        found = ((state.get("project_conversations") or {}).get(engine) or {}).get(project_key(workdir))
+        if isinstance(found, dict) and found.get("conversation_id"):
+            return found
+        # Sessions saved before the per-project memory: the engine's last conversation, if it was in this project.
+        last = (state.get("engine_conversations") or {}).get(engine)
+        if isinstance(last, dict) and last.get("conversation_id") and project_key(str(last.get("workdir") or "")) == project_key(workdir):
+            return {key: last.get(key) for key in ("conversation_id", "turns", "total_tokens")}
+        return None
+
+    @staticmethod
+    def forget_remembered(state: dict[str, Any], engine: str, cid: str) -> None:
+        """Drops `cid` from what `engine` brings back on a switch (it is not that engine's, or it was deleted)."""
+        last = (state.get("engine_conversations") or {}).get(engine)
+        if isinstance(last, dict) and last.get("conversation_id") == cid:
+            state["engine_conversations"].pop(engine)
+        per_project = (state.get("project_conversations") or {}).get(engine)
+        if isinstance(per_project, dict):
+            for key in [k for k, v in per_project.items() if isinstance(v, dict) and v.get("conversation_id") == cid]:
+                per_project.pop(key)
 
     @staticmethod
     def remember_conversation_choice(state: dict[str, Any], engine: str, cid: str, model: str, effort: str) -> None:

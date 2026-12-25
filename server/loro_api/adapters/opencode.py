@@ -19,18 +19,20 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from .. import i18n, project_secrets, subagents
+from .. import i18n, local_models, project_secrets, subagents, system_limits
 from ..config import ServerConfig, env_value, get_default_data_dir
 from ..engine_paths import find_program
 from ..engine_processes import cmd_script_unsafe, option_value
 from ..engines import (
     extract_send_files,
+    marked_environment,
     process_group_kwargs,
     read_run_lines,
     strip_title_blocks,
     terminate_process_tree,
 )
 from .base import AgentCapabilities, AgentRunContext, strip_wrapper
+from .stoppable import unless_stopped
 
 logger = logging.getLogger("loro-api")
 DEFAULT_MODEL = "default"
@@ -89,7 +91,7 @@ def run_flags(binary: str) -> frozenset[str]:
         key = binary
     if key not in _RUN_FLAGS:
         try:
-            out = subprocess.run([binary, "run", "--help"], capture_output=True, text=True, timeout=15).stdout
+            out = subprocess.run([binary, "run", "--help"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15).stdout
             found = frozenset(re.findall(r"--[a-z][a-z-]*", out))
         except (OSError, subprocess.SubprocessError):
             found = frozenset()
@@ -213,29 +215,52 @@ def _session_items(payload: Any) -> list[dict[str, Any]]:
     return []
 
 
-def _model_items(output: str) -> list[dict[str, str]]:
-    models = []
+def _model_items(output: str, details: dict[str, dict[str, Any]] | None = None) -> list[dict[str, str]]:
+    """The models of `opencode models`, with the name OpenCode gives each one and one entry per variant.
+
+    `details` (by id) is what version 2 says apart; version 1 prints it under each id with `--verbose`.
+    """
+    models: list[dict[str, str]] = []
     decoder = json.JSONDecoder()
     output = _ANSI_RE.sub("", output).replace("\r\n", "\n")
     for match in _MODEL_LINE.finditer(output):
         model_id = match.group()
-        models.append({"id": model_id, "name": model_id})
+        metadata: Any = (details or {}).get(model_id) or {}
         start = match.end()
         while start < len(output) and output[start].isspace():
             start += 1
-        if output[start:start + 1] != "{":
-            continue
-        try:
-            metadata, _ = decoder.raw_decode(output, start)
-        except ValueError:
-            continue
-        for variant in _as_dict(_as_dict(metadata).get("variants")):
-            if _VARIANT_ID.fullmatch(variant):
-                models.append({
-                    "id": f"{model_id}#{variant}",
-                    "name": f"{model_id} ({variant.capitalize()})",
-                })
+        if output[start:start + 1] == "{":
+            try:
+                metadata, _ = decoder.raw_decode(output, start)
+            except ValueError:
+                pass
+        metadata = _as_dict(metadata)
+        name = str(metadata.get("name") or model_id)
+        models.append({"id": model_id, "name": name})
+        found = metadata.get("variants")  # by name in version 1, a list in version 2
+        variants = list(found) if isinstance(found, dict) else [str(_as_dict(v).get("id") or "") for v in _as_list(found)]
+        models.extend({"id": f"{model_id}#{variant}", "name": f"{name} ({variant.capitalize()})"}
+                      for variant in variants if _VARIANT_ID.fullmatch(variant))
+    # Two providers may give their model the same name: then each says whose it is.
+    owners: dict[str, set[str]] = {}
+    for item in models:
+        owners.setdefault(item["name"], set()).add(item["id"].split("#")[0])
+    shared = {base for bases in owners.values() if len(bases) > 1 for base in bases}
+    for item in models:
+        base = item["id"].split("#")[0]
+        if base in shared:
+            item["name"] = f"{base.split('/')[0]} · {item['name']}"
     return models
+
+
+def _api_models(output: str) -> dict[str, dict[str, Any]]:
+    """`opencode api GET /api/model` (or `/default`, a single one) by the id `opencode models` prints."""
+    try:
+        data = _as_dict(json.loads(output)).get("data")
+    except ValueError:
+        return {}
+    rows = [_as_dict(row) for row in (data if isinstance(data, list) else [data])]
+    return {f"{row['providerID']}/{row['id']}": row for row in rows if row.get("providerID") and row.get("id")}
 
 
 def _session_to_conversation(session: dict[str, Any]) -> dict[str, str]:
@@ -626,24 +651,39 @@ class OpenCodeAdapter:
         }
         return self.search_conversations(query, conversations, limit, snippets=snippets)
 
-    async def list_models(self, cfg: ServerConfig) -> list[dict[str, str]]:
+    async def _api_models(self, binary: str, folder: str, path: str) -> dict[str, dict[str, Any]]:
+        try:
+            code, out, _ = await _run_capture(binary, ["api", "GET", path], cwd=folder, timeout=10)
+        except (OSError, TimeoutError):
+            return {}  # without them the ids are shown
+        return _api_models(out) if code == 0 else {}
+
+    async def list_models(self, cfg: ServerConfig, workdir: str = "") -> list[dict[str, str]]:
+        """The models OpenCode offers in that project (its own `opencode.json` may add providers), else the default one."""
         models = [{"id": DEFAULT_MODEL, "name": i18n.t("OpenCode default")}]
         binary = resolve_opencode_bin(cfg)
         if not binary:
             return models
+        folder = workdir if workdir and Path(workdir).expanduser().is_dir() else cfg.default_workdir
         try:
             code, out, _ = await _run_capture(
-                binary, ["models", "--verbose"], cwd=cfg.default_workdir, timeout=30
+                binary, ["models", "--verbose"], cwd=folder, timeout=30
             )
-            if code:
-                code, out, _ = await _run_capture(
-                    binary, ["models"], cwd=cfg.default_workdir, timeout=30
+            details: dict[str, dict[str, Any]] = {}
+            if code:  # version 2: only ids there, the names come from its API
+                (code, out, _), details, chosen = await asyncio.gather(
+                    _run_capture(binary, ["models"], cwd=folder, timeout=30),
+                    self._api_models(binary, folder, "/api/model"),
+                    self._api_models(binary, folder, "/api/model/default"),
                 )
+                for row in chosen.values():
+                    models[0]["name"] += f" · {row.get('name') or row['id']}"
         except (OSError, TimeoutError):
             return models
         if code != 0:
             return models
-        return models + _model_items(out)
+        # Block 12: the models that run on this computer (Ollama, LM Studio…) say so, and no quota is expected of them.
+        return models + local_models.mark(_model_items(out, details), local_models.local_providers(folder))
 
     async def get_usage(self, cfg: ServerConfig) -> list[dict[str, Any]]:
         key = _read_openrouter_key()
@@ -702,9 +742,12 @@ class OpenCodeAdapter:
                     started = time.monotonic()
                     yield {"type": "init", "conversation_id": cid, "model": model or "", "workdir": workdir or ""}
                     try:
-                        await self.compact_conversation(ctx.cfg, str(cid))
+                        finished = await unless_stopped(ctx.runtime, self.compact_conversation(ctx.cfg, str(cid)))
                     except (OSError, RuntimeError):
                         yield {"type": "error", "message": i18n.t("OpenCode could not compact the conversation.")}
+                        return
+                    if not finished:
+                        yield {"type": "cancelled", "message": i18n.t("Run cancelled")}
                         return
                     text = i18n.t("Conversation compacted.")
                     yield {"type": "delta", "text": text}
@@ -843,6 +886,7 @@ class OpenCodeAdapter:
         error = ""
         last_message_id = ""
         malformed_events = 0
+        announced = False
         tool_step_indexes: dict[str, int] = {}
         subagent_steps: dict[str, dict[str, Any]] = {}
         logger.info("Starting OpenCode turn (resume=%s, attachments=%d)", bool(cid), len(attachments))
@@ -857,8 +901,13 @@ class OpenCodeAdapter:
                 env = project_secrets.environment(project)
                 if mcp is not None:
                     env["OPENCODE_CONFIG"] = str(mcp.opencode_config_path)
+                env, mark = marked_environment(env)
+                launch, env = system_limits.wrap(cmd, project, self.engine_id, env, grant=ctx.extra.get("mcp"))
+                if runtime.get("cancel_requested"):  # Stop came in while the options were being read
+                    yield {"type": "cancelled", "message": i18n.t("Run cancelled")}
+                    return
                 proc = await asyncio.create_subprocess_exec(
-                    *cmd,
+                    *launch,
                     cwd=project,
                     stdin=stdin,
                     stdout=asyncio.subprocess.PIPE,
@@ -867,7 +916,7 @@ class OpenCodeAdapter:
                     limit=16 * 1024 * 1024,
                     **process_group_kwargs(),
                 )
-                ctx.set_active_process(proc, self.engine_id)
+                ctx.set_active_process(proc, self.engine_id, sweep=mark)
                 try:
                     assert proc.stdout is not None
                     async for line in read_run_lines(proc.stdout, timeout):
@@ -877,8 +926,11 @@ class OpenCodeAdapter:
                                 malformed_events += 1
                             continue
                         sid = event.get("sessionID")
-                        if isinstance(sid, str) and sid and not cid:
-                            cid = sid
+                        # The first word of the engine says the turn started, also when it resumes a conversation:
+                        # without it a failure later looked like a message the engine never got (REV10-A7).
+                        if isinstance(sid, str) and sid and not announced:
+                            announced = True
+                            cid = cid or sid
                             runtime["conversation_id"] = cid
                             yield {
                                 "type": "init",

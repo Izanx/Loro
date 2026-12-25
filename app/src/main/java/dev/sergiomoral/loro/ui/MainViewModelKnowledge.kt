@@ -120,6 +120,18 @@ fun MainViewModel.saveContextOptions(choice: ContextChoice) {
     }
 }
 
+/** Reloads the engines menu: after adding or removing an ACP agent (block 12). */
+fun MainViewModel.refreshEngines() {
+    val s = _uiState.value.settings
+    viewModelScope.launch {
+        catchingNonCancellation { api.fetchEngines(activeBaseUrl(s), s.apiToken) }
+            .onSuccess { engines ->
+                dev.sergiomoral.loro.data.EngineNames.learn(engines.engines)
+                _uiState.update { it.copy(engines = engines.engines) }
+            }
+    }
+}
+
 fun MainViewModel.maintenance(): LoroApiClient.Maintenance {
     val s = _uiState.value.settings
     return api.Maintenance(activeBaseUrl(s), s.apiToken)
@@ -208,7 +220,20 @@ fun MainViewModel.stopTaskAndApplyChange() {
 fun MainViewModel.followBackgroundRun() {
     val run = _uiState.value.backgroundRun ?: return
     val cid = run.conversationId ?: return
-    openConversation(cid, activate = true)
+    // The server leaves the engine out for an orchestration; the activity board names it.
+    val engine = run.engine ?: _uiState.value.activity.firstOrNull { it.conversationId == cid }?.engine
+    selectConversation(cid, engine.orEmpty())
+}
+
+/** «Stop» in the bar of a turn elsewhere: that turn, never the one of the chat on screen. */
+fun MainViewModel.stopBackgroundRun() {
+    val state = _uiState.value
+    val cid = state.backgroundRun?.conversationId ?: return
+    viewModelScope.launch {
+        catchingNonCancellation { api.cancelRun(activeBaseUrl(state.settings), state.settings.apiToken, cid, workdir = "") }
+            .onSuccess { _uiState.update { if (it.backgroundRun?.conversationId == cid) it.copy(backgroundRun = null) else it } }
+            .onFailure { e -> _uiState.update { it.copy(bannerMessage = "Error: ${e.localizedMessage}") } }
+    }
 }
 
 /** Stops the turn of the chat on screen, then does what was asked. */
@@ -232,7 +257,24 @@ fun MainViewModel.stopRunningTask(then: (() -> Unit)? = null) {
     }
 }
 
+/** The composer's Stop. While the turn only waits for background commands, it asks first: stopping ends them. */
 fun MainViewModel.cancelActiveChat() {
+    val state = _uiState.value
+    if (!isOrchestrating() && waitsForBackgroundWork(state.isStreaming, state.messages.lastOrNull()?.steps.orEmpty())) {
+        _uiState.update { it.copy(confirmStopBackground = true) }
+        return
+    }
+    cancelActiveChatNow()
+}
+
+fun MainViewModel.answerStopBackground(stop: Boolean) {
+    val queued = _uiState.value.stopBackgroundFor
+    _uiState.update { it.copy(confirmStopBackground = false, stopBackgroundFor = null) }
+    if (!stop) return
+    if (queued != null) interruptAndSendQueued(queued, confirmed = true) else cancelActiveChatNow()
+}
+
+private fun MainViewModel.cancelActiveChatNow() {
     if (isOrchestrating()) {
         val s = _uiState.value.settings
         val cid = _uiState.value.activeConversationId

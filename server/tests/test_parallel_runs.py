@@ -47,6 +47,27 @@ class SlotRuleTests(unittest.TestCase):
             self.assertIs(slots.new_in(f"{tmp}/b/sub"), fresh)
             self.assertIsNone(slots.new_in(f"{tmp}/c"))  # never the newest one elsewhere
 
+    def test_a_new_chat_never_adopts_the_turn_of_another_engine_or_of_a_post(self) -> None:  # N-33
+        with tempfile.TemporaryDirectory() as tmp:
+            slots = RunSlots()
+            fresh = slots.reserve(f"{tmp}/a", "claude", None, view())
+            assert fresh is not None
+            self.assertIsNone(slots.new_in(f"{tmp}/a", "codex"))
+            self.assertIs(slots.new_in(f"{tmp}/a", "claude"), fresh)
+            fresh.unattended = True  # a post started it: «Stop» in a new chat of that folder must not reach it either
+            self.assertIsNone(slots.new_in(f"{tmp}/a"))
+
+    def test_a_client_asking_for_its_conversation_gets_its_turn_and_not_the_newest(self) -> None:
+        # 21-dic: a Claude turn and, later, a Codex one in another conversation. The phone asked `/status` without
+        # saying which conversation, got the Codex turn and showed its own running Claude turn as finished.
+        with tempfile.TemporaryDirectory() as tmp:
+            slots = RunSlots()
+            mine = slots.reserve(f"{tmp}/a", "claude", "mine", view())
+            other = slots.reserve(f"{tmp}/b", "codex", "other", view())
+            self.assertIs(slots.pick("mine", f"{tmp}/b"), mine)
+            self.assertIs(slots.pick("other", f"{tmp}/a"), other)
+            self.assertIs(slots.pick("gone", f"{tmp}/c"), other)  # unknown: the newest, so «working elsewhere» shows
+
     def test_the_home_folder_does_not_hold_every_project(self) -> None:
         home = str(Path.home())
         self.assertTrue(same_project(home, home))
@@ -102,7 +123,7 @@ class Working:
 
 class ParallelOverTheServerTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
-        folder = tempfile.TemporaryDirectory()
+        folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name).resolve()
         for name in ("a", "b"):
@@ -200,3 +221,33 @@ class CancelRouteTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StatusRouteTests(unittest.TestCase):
+    """21-dic: `/status` describes the turn the client asks about, never the shared session's chat by default."""
+
+    def test_a_new_chat_asks_by_its_folder_and_gets_only_the_new_turn_there(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            made: list[RunSlots] = []
+
+            def capture(*args: Any, **kwargs: Any) -> RunSlots:
+                made.append(RunSlots(*args, **kwargs))
+                return made[-1]
+
+            cfg = ConfigManager(data_dir=Path(tmp) / "data")
+            with mock.patch("loro_api.server.RunSlots", side_effect=capture):
+                app = create_app(cfg_mgr=cfg)
+            slots = made[0]
+            a, b = f"{tmp}/a", f"{tmp}/b"
+            slots.reserve(a, "claude", None, view())  # this client's new chat, still without an id
+            slots.reserve(b, "codex", "theirs", view())  # another client's chat, newer
+
+            def shown(query: str) -> Any:
+                status, body, _ = request(app, "GET", f"/status{query}", token=cfg.config.api_token)
+                self.assertEqual(status, 200, body)
+                return body["active_run"]["conversation_id"]
+
+            self.assertEqual(shown("?conversation_id=theirs"), "theirs")
+            self.assertIsNone(shown(f"?workdir={a}"))  # the new chat's own turn (no id yet), not «theirs»
+            self.assertEqual(request(app, "GET", f"/status?workdir={tmp}/c", token=cfg.config.api_token)[1]
+                             ["active_run"]["running"], False)  # nothing new there: nothing, not the newest elsewhere

@@ -165,3 +165,5 @@ html[data-font] .font-code, html[data-font] .font-mono, html[data-font] kbd, htm
 /* The brand in the headers: the colour head next to «Loro» in Geologica. Only that name uses this face. */
 .lo-wordmark { font-family: 'lo-geologica', system-ui, sans-serif; font-weight: 600; letter-spacing: -0.01em; line-height: 1; }
 .lo-logo { display: block; flex-shrink: 0; }
+/* The parrot's head is white: on a light page a thin edge keeps its shape. */
+html.light .lo-logo { filter: drop-shadow(0 0 .6px rgb(var(--lo-on-surface))) drop-shadow(0 0 .6px rgb(var(--lo-on-surface) / .6)); }

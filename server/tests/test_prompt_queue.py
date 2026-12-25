@@ -116,6 +116,74 @@ class QueueRulesTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(seen, [1])
         self.assertEqual(self.queue.snapshot()["items"], [])
 
+    async def blocked_reserve(self) -> tuple[asyncio.Event, list[str]]:
+        """The reservation waits on a gate, as the real one may (a turn letting go of its folder)."""
+        gate, released = asyncio.Event(), []
+        reserve = self.server._reserve
+
+        async def slow(item: dict[str, Any]) -> str | None:
+            await gate.wait()
+            return await reserve(item)
+
+        self.queue._reserve = slow
+        self.queue._release = lambda slot: (released.append(slot), self.server.working.discard(slot))
+        return gate, released
+
+    async def test_a_message_removed_while_its_turn_is_reserved_never_starts(self) -> None:
+        gate, released = await self.blocked_reserve()
+        self.queue.add(QueueRequest(prompt="Hola", engine="agy", conversation_id="c1", id="m1"))
+        await asyncio.sleep(0.05)
+        self.queue.remove("m1")
+        gate.set()
+        await self.server.settle()
+        self.assertEqual(self.server.sent, [])
+        self.assertEqual(released, [self.server.folder_key()], "the folder it took is given back")
+        self.assertFalse(self.server.busy)
+
+    async def test_a_message_edited_while_its_turn_is_reserved_goes_out_as_edited(self) -> None:
+        gate, _released = await self.blocked_reserve()
+        self.queue.add(QueueRequest(prompt="Hola", engine="agy", conversation_id="c1", id="m1"))
+        await asyncio.sleep(0.05)
+        self.queue.change("m1", prompt_queue.QueueChange(prompt="Adiós"))
+        gate.set()
+        await self.server.settle()
+        self.assertEqual(self.server.sent, ["Adiós"])
+
+    async def test_a_message_that_is_already_starting_can_no_longer_be_removed_or_edited(self) -> None:
+        """REV10-M2: an orchestration waits inside its start, so the answer was 200 and the principal got it anyway."""
+        from fastapi import HTTPException
+
+        gate = asyncio.Event()
+
+        async def slow_start(item: dict[str, Any], _slot: str) -> None:
+            await gate.wait()
+            self.server.sent.append(item["prompt"])
+
+        self.queue._start = slow_start
+        self.queue.add(QueueRequest(prompt="Hola", engine="agy", conversation_id="c1", id="m1"))
+        await asyncio.sleep(0.05)
+        for refused in (lambda: self.queue.remove("m1"),
+                        lambda: self.queue.change("m1", prompt_queue.QueueChange(prompt="Adiós"))):
+            with self.assertRaises(HTTPException) as caught:
+                refused()
+            self.assertEqual(caught.exception.status_code, 409)
+        gate.set()
+        await self.server.settle()
+        self.assertEqual(self.server.sent, ["Hola"])
+        self.queue.add(QueueRequest(prompt="Otro", engine="agy", conversation_id="c1", id="m2"))
+        self.queue.remove("m2")  # what started is no longer marked: the next one is free to remove
+
+    async def test_a_message_held_while_its_turn_is_reserved_waits(self) -> None:
+        gate, released = await self.blocked_reserve()
+        self.queue.add(QueueRequest(prompt="Hola", engine="agy", conversation_id="c1", id="m1"))
+        await asyncio.sleep(0.05)
+        self.queue.change("m1", prompt_queue.QueueChange(paused=True))
+        gate.set()
+        await self.server.settle()
+        self.assertEqual(self.server.sent, [])
+        self.assertEqual(len(self.queue.snapshot()["items"]), 1)
+        self.assertEqual(len(released), 1)
+
     async def test_a_turn_that_is_still_closing_does_not_pause_the_queue_and_is_tried_again(self) -> None:
         tries: list[int] = []
 

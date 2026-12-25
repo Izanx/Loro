@@ -25,7 +25,7 @@ window.LoroArtifacts = (() => {
         return `<article class="${ui.card} flex flex-col gap-1.5 ${row.exists ? '' : 'opacity-60'}">
           <div class="flex items-baseline gap-2"><span class="font-code text-[13px] truncate" title="${esc(row.path)}">${esc(row.name)}</span>
             <span class="conv-age ml-auto" title="${esc(LoroRecency.fullDate(row.updated_at))}">${LoroRecency.age(row.updated_at)}</span></div>
-          <p class="text-[12px] text-on-surface-variant">${row.exists ? esc(size(row.size)) : esc(t('The file no longer exists'))}${origin ? ` · <button type="button" data-conv="${esc(row.conversation_id)}" class="btn btn-ghost btn-sm">${esc(origin)}</button>` : ''}</p>
+          <p class="text-[12px] text-on-surface-variant">${row.exists ? esc(size(row.size)) : esc(t('The file no longer exists'))}${origin ? ` · <button type="button" data-conv="${esc(row.conversation_id)}" data-engine="${esc(row.engine || '')}" class="btn btn-ghost btn-sm">${esc(origin)}</button>` : ''}</p>
           <div class="flex flex-wrap gap-1">
             ${row.exists ? `<button type="button" data-open="${esc(row.id)}" class="${ui.secondary}">${esc(t('Open'))}</button>` : ''}
             <button type="button" data-remove="${esc(row.id)}" class="${ui.danger}">${esc(t('Remove from the list'))}</button>
@@ -85,7 +85,7 @@ window.LoroArtifacts = (() => {
         const conv = event.target.closest('[data-conv]');
         if (open) { const row = rows.find((r) => r.id === open.dataset.open); if (row) openArtifactModal(row.path); }
         else if (remove_) remove(remove_.dataset.remove);
-        else if (conv) openConversation(conv.dataset.conv);
+        else if (conv) openSearchResult(conv.dataset.conv, conv.dataset.engine || '');
       });
     }
     return load();

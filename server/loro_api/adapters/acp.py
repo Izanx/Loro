@@ -13,21 +13,27 @@ import asyncio
 import json
 import time
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from .. import __version__, i18n, project_secrets
+from .. import __version__, i18n, project_secrets, system_limits
 from ..config import ServerConfig
-from ..engines import process_group_kwargs, terminate_process_tree
+from ..engines import marked_environment, process_group_kwargs, terminate_process_tree
+from ..stream_lines import LIMIT, read_line
+from .acp_models import Offer, offer_of
 from .acp_sessions import SessionStore, recap
+from .approvals import Approvals, Reply
 from .base import AgentCapabilities, AgentRunContext
 from .cli import CliAgentAdapter, EngineManifest
 
 __all__ = ["AcpAgentAdapter", "EngineManifest"]
 
 PROTOCOL_VERSION = 1
+LIST_SECONDS = 10  # an agent that takes longer to start gives its models with the first message
+KEEP_SECONDS = 600
+KEEP_FAILURE_SECONDS = 90
 _TOOL_NAMES = {"read": "view_file", "edit": "replace_file_content", "execute": "run_command",
                "search": "grep_search", "fetch": "read_url_content"}
 _STATES = {"completed": "DONE", "failed": "FAILED"}
@@ -37,38 +43,78 @@ def _line(message: dict[str, Any]) -> bytes:
     return (json.dumps({"jsonrpc": "2.0", **message}, ensure_ascii=False) + "\n").encode("utf-8")
 
 
-class _Permissions:
-    """What the server writes a decision into (`active_stdin`), translated to the agent's protocol."""
-
-    def __init__(self, stdin: asyncio.StreamWriter) -> None:
-        self._stdin = stdin
-        self.waiting: dict[str, tuple[Any, list[dict[str, Any]]]] = {}
-
-    def answer(self, request_id: str, approved: bool) -> None:
-        if request_id not in self.waiting:
-            return
-        rpc_id, options = self.waiting.pop(request_id)
+def _permission_reply(rpc_id: Any, options: list[dict[str, Any]]) -> Reply:
+    """The owner's yes or no in the agent's protocol, for that request."""
+    def reply(approved: bool, _explanation: str) -> bytes:
         # A single yes or no from the owner: "once" first, so nothing is granted for good by accident.
         wanted = ("allow_once", "allow_always") if approved else ("reject_once", "reject_always")
         chosen = next((o for kind in wanted for o in options if o.get("kind") == kind), None)
         outcome = {"outcome": "selected", "optionId": chosen.get("optionId")} if chosen else {"outcome": "cancelled"}
-        self._stdin.write(_line({"id": rpc_id, "result": {"outcome": outcome}}))
-
-    def write(self, data: bytes) -> None:
-        message = json.loads(data)
-        self.answer(str(message.get("request_id") or ""), bool(message.get("approved")))
-
-    async def drain(self) -> None:
-        await self._stdin.drain()
+        return _line({"id": rpc_id, "result": {"outcome": outcome}})
+    return reply
 
 
 class AcpAgentAdapter(CliAgentAdapter):
-    capabilities = AgentCapabilities(supports_models=False, keeps_workdir=True, supports_interactive_permissions=True)
+    capabilities = AgentCapabilities(supports_models=True, keeps_workdir=True, supports_interactive_permissions=True)
 
     def store(self) -> SessionStore:
         if self.data_dir is None:
             raise RuntimeError(i18n.t("The connector was not loaded from the data folder."))
         return SessionStore(self.data_dir / "acp_sessions" / self.engine_id)
+
+    _offer: tuple[float, Offer] | None = None  # when the agent last said its models, and which
+    _failed_at: float | None = None  # when it last could not say them: it is not asked again at each page load
+    _asking: asyncio.Lock | None = None
+
+    async def list_models(self, cfg: ServerConfig) -> list[dict[str, str]]:
+        """The models the agent says it has, with its own names; none when it says nothing."""
+        self._asking = self._asking or asyncio.Lock()
+        async with self._asking:  # one question at a time: who waited takes the answer of the one before
+            now = time.monotonic()
+            old = self._offer is None or now - self._offer[0] > KEEP_SECONDS
+            if old and (self._failed_at is None or now - self._failed_at > KEEP_FAILURE_SECONDS):
+                binary = self.binary(cfg)
+                if not binary:
+                    return []
+                try:
+                    async with asyncio.timeout(LIST_SECONDS):
+                        self._offer = (time.monotonic(), await self._ask_models(cfg, binary))
+                    self._failed_at = None
+                except (OSError, TimeoutError, ValueError):
+                    self._failed_at = time.monotonic()  # the last list known, if any
+        return self._offer[1].listed() if self._offer else []
+
+    async def _ask_models(self, cfg: ServerConfig, binary: str) -> Offer:
+        """Start a session only to read its models: nothing is sent to it, so no model answers."""
+        folder = str(Path(cfg.default_workdir).expanduser().resolve())
+        launch, environment = system_limits.wrap(
+            self.command(binary, "", "", "plan"), folder, self.engine_id,
+            {**project_secrets.environment(folder), **self.extra_environment(True)}, read_only=True)
+        proc = await asyncio.create_subprocess_exec(
+            *launch, cwd=folder, env=environment, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.DEVNULL, limit=4 * 1024 * 1024, **process_group_kwargs())
+        try:
+            assert proc.stdin is not None and proc.stdout is not None
+            proc.stdin.write(_line({"id": 0, "method": "initialize", "params": {
+                "protocolVersion": PROTOCOL_VERSION, "clientCapabilities": {},
+                "clientInfo": {"name": "loro", "version": __version__}}}))
+            while raw := await read_line(proc.stdout):
+                try:
+                    message = json.loads(raw)
+                except ValueError:
+                    continue
+                if not isinstance(message, dict) or message.get("method"):
+                    continue
+                if "error" in message:
+                    raise ValueError("the agent did not open a session")
+                if message.get("id") == 0:
+                    proc.stdin.write(_line({"id": 1, "method": "session/new", "params": {"cwd": folder, "mcpServers": []}}))
+                elif message.get("id") == 1:
+                    return offer_of(message.get("result"))
+            raise ValueError("the agent closed before opening a session")
+        finally:
+            if proc.returncode is None:
+                await terminate_process_tree(proc)
 
     def extra_environment(self, ask: bool) -> dict[str, str]:
         """For an agent with its own permission settings: make it ask when `ask` is true. Loro can only
@@ -138,6 +184,9 @@ class AcpAgentAdapter(CliAgentAdapter):
             chosen_mode = mode or state.get("mode") or "auto"
             settings = ctx.cfg.engines.get(self.engine_id)
             ask = bool(state.get("safe_mode")) or (settings.permission if settings else "ask") != "auto"
+            if ctx.runtime.get("cancel_requested"):  # Stop came in while the turn was being prepared (REV10-A6)
+                yield {"type": "cancelled", "message": i18n.t("Run cancelled")}
+                return
             runtime = ctx.runtime
             runtime.update(active_proc=None, active_stdin=None, pending_permission_id=None,
                            pending_permission_nonce=None, cancel_requested=False, running=True, conversation_id=cid,
@@ -145,12 +194,20 @@ class AcpAgentAdapter(CliAgentAdapter):
                            subagents=[], artifacts=[])
             started = time.monotonic()
             proc: asyncio.subprocess.Process | None = None
+            incoming: AsyncGenerator[tuple[str, Any]] | None = None
             response = ""
             steps: dict[str, tuple[int, dict[str, Any]]] = {}
             # Until the message is sent, any update is the agent replaying the past: it is not shown again.
             prompting = False
             abilities: dict[str, Any] = {}
             resuming = False
+            named = model is not None  # chosen for this message; otherwise the session's, then the engine's own setting
+            inherited = str((state.get("engine_models") or {}).get(self.engine_id) or
+                            (state.get("model") if state.get("engine") == self.engine_id else "") or
+                            (settings.default_model if settings else "") or "")
+            chosen_model = (model if named else inherited) or "default"
+            wanted_model = "" if chosen_model == "default" else str(chosen_model)
+            waiting_prompt: tuple[str, str] | None = None  # (session, history) while the agent changes its model
             previous = list(record["messages"])
 
             def new_session() -> bytes:
@@ -162,11 +219,15 @@ class AcpAgentAdapter(CliAgentAdapter):
                 return _line({"id": 2, "method": "session/prompt", "params": {
                     "sessionId": session, "prompt": [{"type": "text", "text": text}]}})
 
+            remembered = False
+
             async def remember() -> None:
                 """Keep the exchange and leave this conversation as the open one."""
+                nonlocal remembered
+                remembered = True
                 now = datetime.now(UTC).isoformat(timespec="seconds")
-                record["messages"] = [*previous, {"role": "user", "text": prompt, "created_at": now},
-                                      {"role": "assistant", "text": response.strip(), "created_at": now}]
+                answer = [{"role": "assistant", "text": response.strip(), "created_at": now}] if response.strip() else []
+                record["messages"] = [*previous, {"role": "user", "text": prompt, "created_at": now}, *answer]
                 store.save(record)
                 if ctx.extra.get("detached"):
                     return
@@ -176,25 +237,34 @@ class AcpAgentAdapter(CliAgentAdapter):
                     current["turns"] = int(current.get("turns", 0)) + 1
                     ctx.save_state(current)
 
-            yield {"type": "init", "conversation_id": cid, "model": "", "workdir": folder}
+            yield {"type": "init", "conversation_id": cid, "model": wanted_model, "workdir": folder}
             try:
+                if runtime.get("cancel_requested"):  # Stop came in while the conversation was being recorded
+                    yield {"type": "cancelled", "message": i18n.t("Run cancelled")}
+                    return
+                marked, mark = marked_environment(
+                    {**project_secrets.environment(folder), **self.extra_environment(ask or chosen_mode == "plan")})
+                launch, environment = system_limits.wrap(
+                    self.command(binary, "", wanted_model, chosen_mode), folder, self.engine_id, marked)
                 proc = await asyncio.create_subprocess_exec(
-                    *self.command(binary, "", model or "", chosen_mode), cwd=folder,
-                    env={**project_secrets.environment(folder),
-                         **self.extra_environment(ask or chosen_mode == "plan")},
+                    *launch, cwd=folder, env=environment,
                     stdin=asyncio.subprocess.PIPE,
                     stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
-                    limit=4 * 1024 * 1024, **process_group_kwargs(),
+                    limit=LIMIT, **process_group_kwargs(),
                 )
                 assert proc.stdin is not None and proc.stdout is not None
-                permissions = _Permissions(proc.stdin)
-                ctx.set_active_process(proc, self.engine_id)
-                runtime["active_stdin"] = permissions
+                approvals = Approvals(runtime)
+                ctx.set_active_process(proc, self.engine_id, sweep=mark)
+                runtime["active_stdin"] = proc.stdin
                 proc.stdin.write(_line({"id": 0, "method": "initialize", "params": {
                     "protocolVersion": PROTOCOL_VERSION, "clientCapabilities": {},
                     "clientInfo": {"name": "loro", "version": __version__}}}))
                 silence = settings.timeout_seconds if settings else 900  # per message, not for the whole turn
-                while raw := await asyncio.wait_for(proc.stdout.readline(), silence):
+                incoming = approvals.lines(proc.stdout, silence)
+                async for what, raw in incoming:
+                    if what == "ask":  # an answer that arrived, or the next request that was waiting for it
+                        yield raw
+                        continue
                     try:
                         message = json.loads(raw)
                     except ValueError:
@@ -226,22 +296,26 @@ class AcpAgentAdapter(CliAgentAdapter):
                         call = params.get("toolCall") or {}
                         known = steps.get(str(call.get("toolCallId") or ""), (0, {}))[1]
                         title = str(call.get("title") or known.get("detail") or i18n.t("an action"))
-                        permissions.waiting[request_id] = (message["id"], list(params.get("options") or []))
+                        reply = _permission_reply(message["id"], list(params.get("options") or []))
                         if chosen_mode == "plan" or not ask:
-                            permissions.answer(request_id, chosen_mode != "plan")
+                            proc.stdin.write(reply(chosen_mode != "plan", ""))
                         else:
-                            nonce = uuid.uuid4().hex
-                            runtime.update(status=i18n.t("Waiting for approval…"), pending_permission_id=request_id,
-                                           pending_permission_nonce=nonce)
-                            yield {"type": "permission_request", "request_id": request_id, "request_nonce": nonce,
-                                   "tool_name": _TOOL_NAMES.get(str(call.get("kind") or ""), "tool"),
-                                   "detail": title[:300], "title": i18n.t("Allow: {}", title[:80])}
+                            shown = approvals.ask(request_id, _TOOL_NAMES.get(str(call.get("kind") or ""), "tool"),
+                                                  title, i18n.t("Allow: {}", title[:80]), reply)
+                            if shown is not None:
+                                yield shown
                     elif method and "id" in message:
                         proc.stdin.write(_line({"id": message["id"],
                                                 "error": {"code": -32601, "message": "Method not found"}}))
                     elif "error" in message and message.get("id") == 1 and resuming:
                         resuming = False  # the agent no longer has that session: start one and tell it the past
                         proc.stdin.write(new_session())
+                    elif "error" in message and message.get("id") == 3:
+                        yield {"type": "error", "message": i18n.t("{} could not use the model {}. Choose another one.",
+                                                                  self.display_name, wanted_model)}
+                        return
+                    elif runtime.get("cancel_requested") and (message.get("id") == 2 or "error" in message):
+                        break  # the agent's own way of ending after Stop: it is told below as cancelled
                     elif "error" in message:
                         detail = str((message.get("error") or {}).get("message") or i18n.t("unknown error"))
                         yield {"type": "error", "message": f"{self.display_name}: {detail[:200]}"}
@@ -261,12 +335,29 @@ class AcpAgentAdapter(CliAgentAdapter):
                         else:
                             proc.stdin.write(new_session())
                     elif message.get("id") == 1:
-                        prompting = True
-                        if resuming:
-                            proc.stdin.write(send_prompt(str(record["session"]), ""))
+                        offer = offer_of(message.get("result"))
+                        if wanted_model and not named and not offer.has(wanted_model):
+                            wanted_model = ""  # not chosen for this message: the agent's own model does
+                        # Back to the agent's own model: a resumed session keeps the one it was given before.
+                        own = str(record.get("own_model") or (self._offer[1].current if self._offer else ""))
+                        target = wanted_model or (own if resuming else "")
+                        if offer.models and not resuming:
+                            self._offer = (time.monotonic(), offer)
+                            record["own_model"] = offer.current
+                        if wanted_model and offer.models and not offer.has(wanted_model):
+                            yield {"type": "error", "message": i18n.t("{} could not use the model {}. Choose another one.",
+                                                                      self.display_name, wanted_model)}
+                            return
+                        waiting_prompt = ((str(record["session"]), "") if resuming else
+                                          (str((message.get("result") or {}).get("sessionId") or ""), recap(previous)))
+                        if target and target != offer.current and offer.has(target):
+                            proc.stdin.write(_line({"id": 3, **offer.request(waiting_prompt[0], target)}))
                         else:
-                            session = str((message.get("result") or {}).get("sessionId") or "")
-                            proc.stdin.write(send_prompt(session, recap(previous)))
+                            prompting = True
+                            proc.stdin.write(send_prompt(*waiting_prompt))
+                    elif message.get("id") == 3 and waiting_prompt:
+                        prompting = True
+                        proc.stdin.write(send_prompt(*waiting_prompt))
                     elif message.get("id") == 2:
                         if not response.strip():  # e.g. it stopped after a refused permission
                             response = i18n.t("The agent finished without writing an answer.")
@@ -288,6 +379,10 @@ class AcpAgentAdapter(CliAgentAdapter):
             except (OSError, ValueError):
                 yield {"type": "error", "message": i18n.t("Could not talk to {}.", self.display_name)}
             finally:
+                if incoming is not None:
+                    await incoming.aclose()
+                if prompting and not remembered:  # it failed half way: what was asked and answered stays in the conversation
+                    await remember()
                 if proc is not None and proc.returncode is None:
                     await terminate_process_tree(proc)
                 runtime.update(running=False, active_proc=None, active_stdin=None, status="",

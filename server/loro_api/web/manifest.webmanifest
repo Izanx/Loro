@@ -1,7 +1,7 @@
 {
   "name": "Loro",
   "short_name": "Loro",
-  "description": "Asistente de desarrollo por voz y chat para Antigravity y Codex",
+  "description": "Your coding agents, by voice and chat, from any device",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

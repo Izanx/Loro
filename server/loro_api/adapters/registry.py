@@ -32,6 +32,11 @@ class AdapterRegistry:
     def register_adapter(self, adapter: AgentAdapter) -> None:
         self._adapters[adapter.engine_id] = adapter
 
+    def unregister_adapter(self, engine_id: str) -> None:
+        """Only for engines added at run time (ACP from the catalogue): the built-in ones always stay."""
+        if engine_id not in ("agy", "codex", "claude", "opencode"):
+            self._adapters.pop(engine_id, None)
+
     def get_adapter(self, engine_id: str | None = None) -> AgentAdapter:
         key = (engine_id or "agy").strip().lower()
         return self._adapters.get(key) or self._adapters["agy"]

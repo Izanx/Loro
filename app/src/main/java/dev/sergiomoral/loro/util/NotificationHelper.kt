@@ -27,6 +27,8 @@ object NotificationHelper {
 
     /** Intent extra: the conversation a tap should open. */
     const val EXTRA_OPEN_CONVERSATION = "open_conversation_id"
+    /** The ongoing notice with several tasks opens «Activity», where the owner picks which one to open or stop. */
+    const val EXTRA_OPEN_ACTIVITY = "open_activity"
 
     // One notice per kind: a new permission replaces the previous one instead of piling up (AVI-03).
     private const val TASK_NOTICE_ID = 3002
@@ -128,9 +130,16 @@ object NotificationHelper {
 
         runCatching {
             NotificationManagerCompat.from(context)
-                .notify(if (decision) DECISION_NOTICE_ID else TASK_NOTICE_ID, notification)
+                .notify(noticeTag(decision, conversationId), if (decision) DECISION_NOTICE_ID else TASK_NOTICE_ID, notification)
         }
     }
+
+    /**
+     * Two turns that end while the app is away are two notices, each opening its conversation; a new notice about the
+     * same conversation replaces its previous one. A decision stays one at a time: the newest replaces it (AVI-03).
+     */
+    fun noticeTag(decision: Boolean, conversationId: String?): String? =
+        if (decision || conversationId.isNullOrBlank()) null else "conversation:$conversationId"
 
     private fun permissionAction(
         context: Context,

@@ -6,11 +6,15 @@ import asyncio
 import base64
 import json
 import subprocess
+import sys
 import time
 import urllib.request
 from pathlib import Path
 
 import websockets
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import chrome_proc  # noqa: E402  (stops the whole Chrome tree when the script ends)
 
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 PORT = 9229
@@ -19,10 +23,9 @@ TOKEN = "demo-token-0123456789abcdef"
 
 
 def start_chrome(profile: str = "/tmp/lo-demo/chrome") -> subprocess.Popen:
-    process = subprocess.Popen(
+    process = chrome_proc.start(
         [CHROME, "--headless=new", f"--remote-debugging-port={PORT}", f"--user-data-dir={profile}", "--disable-gpu",
-         "--hide-scrollbars", "--force-device-scale-factor=2", "--lang=en-US", "--accept-lang=en-US", "--no-first-run", "about:blank"],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+         "--hide-scrollbars", "--force-device-scale-factor=2", "--lang=en-US", "--accept-lang=en-US", "--no-first-run", "about:blank"])
     for _ in range(40):
         try:
             urllib.request.urlopen(f"http://127.0.0.1:{PORT}/json/version", timeout=1)

@@ -1,5 +1,27 @@
 package dev.sergiomoral.loro.ui
 
+import dev.sergiomoral.loro.network.approveMemory
+import dev.sergiomoral.loro.network.approveSkill
+import dev.sergiomoral.loro.network.confirmMemory
+import dev.sergiomoral.loro.network.createMemory
+import dev.sergiomoral.loro.network.discardMemory
+import dev.sergiomoral.loro.network.discardSkillProposal
+import dev.sergiomoral.loro.network.discoverDetail
+import dev.sergiomoral.loro.network.discoverMcp
+import dev.sergiomoral.loro.network.discoverMcpDetail
+import dev.sergiomoral.loro.network.discoverSkills
+import dev.sergiomoral.loro.network.exportKnowledge
+import dev.sergiomoral.loro.network.importKnowledge
+import dev.sergiomoral.loro.network.installDiscovered
+import dev.sergiomoral.loro.network.knowledge
+import dev.sergiomoral.loro.network.mcpEnable
+import dev.sergiomoral.loro.network.mcpInstall
+import dev.sergiomoral.loro.network.mcpInstalled
+import dev.sergiomoral.loro.network.mcpRemove
+import dev.sergiomoral.loro.network.proposeSkill
+import dev.sergiomoral.loro.network.readSkill
+import dev.sergiomoral.loro.network.setSkillEnabled
+import dev.sergiomoral.loro.network.updateMemory
 import androidx.lifecycle.viewModelScope
 import dev.sergiomoral.loro.data.KnowledgeOverview
 import dev.sergiomoral.loro.data.MemoryEntry
@@ -86,8 +108,8 @@ internal class KnowledgeController(private val vm: MainViewModel) {
         knowledgeProjectFor(it.activeEngine, it.activeConversationId, it.activeWorkdir, it.openOrchestrationWorkdir)
     }
 
-    fun openKnowledge(tab: KnowledgeTab = KnowledgeTab.Memories) {
-        state.update { it.copy(knowledge = KnowledgeState(tab = tab), proposalHint = emptyList(), skillProposalHint = null) }
+    fun openKnowledge(tab: KnowledgeTab = KnowledgeTab.Memories, reviewOnly: Boolean = false) {
+        state.update { it.copy(knowledge = KnowledgeState(tab = tab, reviewOnly = reviewOnly), proposalHint = emptyList(), skillProposalHint = null) }
         reloadKnowledge()
     }
 
@@ -194,6 +216,9 @@ internal class KnowledgeController(private val vm: MainViewModel) {
     }
 
     fun approveProposal(id: String) = knowledgeAction { base, token -> api.approveMemory(base, token, id) }
+
+    /** «Still valid»: the memory is compared with the project as it is now from here on. */
+    fun confirmMemory(id: String) = knowledgeAction { base, token -> api.confirmMemory(base, token, id) }
 
     fun discardMemory(id: String) = knowledgeAction { base, token -> api.discardMemory(base, token, id) }
 

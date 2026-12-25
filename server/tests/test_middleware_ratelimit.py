@@ -67,6 +67,16 @@ class RemainingSec09Tests(unittest.TestCase):
         self.assertEqual(statuses, {401})
         self.assertEqual(call(mw, "/auth/session", peer=peer, headers={"host": "mac.local:8765"}, method="POST"), 200)
 
+    def test_a_good_key_goes_in_while_others_behind_the_same_address_fail(self) -> None:
+        mw = make(200)
+        peer, host = "192.168.1.30", "mac.local:8765"
+        for _ in range(40):
+            last = call(mw, "/status", peer=peer, headers={"host": host, "authorization": "Bearer nope"})
+        self.assertEqual(last, 429)
+        self.assertEqual(call(mw, "/status", peer=peer, headers={"host": host, "authorization": f"Bearer {TOKEN}"}), 200)
+        mw.cfg_mgr.config.api_token = "1234"  # one the owner made up could be guessed: it waits
+        self.assertEqual(call(mw, "/status", peer=peer, headers={"host": host, "authorization": "Bearer 1234"}), 429)
+
     def test_a_wrong_key_still_counts_as_a_guess(self) -> None:
         mw = make(200)
         wrong = {"host": "mac.local:8765", "authorization": "Bearer nope"}

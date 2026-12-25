@@ -660,15 +660,15 @@ data class LoroFontTheme(
 
 val LoroFontThemes: List<LoroFontTheme> = listOf(
     LoroFontTheme("loro", "Loro", "Alata + Instrument", LoroDisplay, DefaultSans, DefaultMono),
-    LoroFontTheme("inter", "Inter", "Limpia y moderna", InterFamily, InterFamily, DefaultMono, sizeScale = 0.94f),
-    LoroFontTheme("jetbrains", "JetBrains Mono", "IDE monoespaciada", JetBrainsFamily, JetBrainsFamily, JetBrainsFamily, sizeScale = 0.85f),
+    LoroFontTheme("inter", "Inter", "Clean and modern", InterFamily, InterFamily, DefaultMono, sizeScale = 0.94f),
+    LoroFontTheme("jetbrains", "JetBrains Mono", "Monospaced, for code", JetBrainsFamily, JetBrainsFamily, JetBrainsFamily, sizeScale = 0.85f),
     LoroFontTheme("fira", "Fira Code", "Code ligatures", FiraCodeFamily, FiraCodeFamily, FiraCodeFamily, sizeScale = 0.86f),
     LoroFontTheme("ibm_plex", "IBM Plex", "Technical engineering", IbmPlexSansFamily, IbmPlexSansFamily, IbmPlexMonoFamily),
     LoroFontTheme("space", "Space Grotesk", "Modern geometric", SpaceGroteskFamily, SpaceGroteskFamily, JetBrainsFamily, sizeScale = 0.97f),
     LoroFontTheme("retro_crt", "Retro CRT", "Terminal 1984", Vt323Family, IbmPlexMonoFamily, Vt323Family, sizeScale = 0.86f),
     LoroFontTheme("ubuntu", "Ubuntu", "Linux classic", UbuntuFamily, UbuntuFamily, IbmPlexMonoFamily),
-    LoroFontTheme("jakarta", "Plus Jakarta", "Suave y legible", JakartaFamily, JakartaFamily, RobotoMonoFamily, sizeScale = 0.96f),
-    LoroFontTheme("literata", "Literata", "Estilo editorial", LiterataFamily, LiterataFamily, DefaultMono, sizeScale = 0.97f),
+    LoroFontTheme("jakarta", "Plus Jakarta", "Soft and readable", JakartaFamily, JakartaFamily, RobotoMonoFamily, sizeScale = 0.96f),
+    LoroFontTheme("literata", "Literata", "Editorial style", LiterataFamily, LiterataFamily, DefaultMono, sizeScale = 0.97f),
 )
 
 data class LoroStylePreset(
@@ -681,12 +681,12 @@ data class LoroStylePreset(
 )
 
 val LoroStylePresets: List<LoroStylePreset> = listOf(
-    LoroStylePreset("loro", "Loro", "Original · Oscuro", "loro", "loro", "dark"),
+    LoroStylePreset("loro", "Loro", "Original · Dark", "loro", "loro", "dark"),
     LoroStylePreset("retro_crt", "Terminal 1984", "Green CRT phosphor", "retro", "retro_crt", "dark"),
     LoroStylePreset("tokyo_ide", "Tokyo IDE", "Neon + JetBrains", "tokyo", "jetbrains", "dark"),
     LoroStylePreset("dracula_fira", "Dracula Dev", "Purple + Fira Code", "dracula", "fira", "dark"),
     LoroStylePreset("gruvbox_plex", "Gruvbox Lab", "Amber + IBM Plex", "gruvbox", "ibm_plex", "dark"),
-    LoroStylePreset("paper_docs", "Paper Docs", "Claro + Literata", "catppuccin", "literata", "light"),
+    LoroStylePreset("paper_docs", "Paper Docs", "Light + Literata", "catppuccin", "literata", "light"),
 )
 
 fun voxFontThemeFor(fontId: String): LoroFontTheme =

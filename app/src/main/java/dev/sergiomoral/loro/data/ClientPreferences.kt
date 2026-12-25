@@ -98,8 +98,6 @@ data class ClientPreferences(
     val notifyQuota: Boolean = true,
     /** The notice of a running task asks to be a Live Update (the pill with the clock on the status bar / island). */
     val livePill: Boolean = true,
-    /** Chips under the last answer with what to ask next (run the tests, review, summarize). */
-    val suggestedReplies: Boolean = true,
     /** The running task shows on the lock screen (with only «Working» and the clock). */
     val lockScreenNotice: Boolean = true,
     val pillDetail: PillDetail = PillDetail.Step,

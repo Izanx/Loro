@@ -70,6 +70,7 @@ class McpGrant:
     task_id: str | None = None
     previous: tuple[str, str] | None = None  # (engine, conversation_id) a relay continues from
     conversation_id: str | None = None
+    model: str = ""  # the model the turn runs with: a saved task state remembers it to notice a change of model
     proposals: list[dict[str, Any]] = field(default_factory=list)
     skill_proposals: list[dict[str, Any]] = field(default_factory=list)
     notices: list[dict[str, Any]] = field(default_factory=list)  # owner_notices.owner_notice, shown with the done (C-54)

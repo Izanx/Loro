@@ -29,6 +29,17 @@ class TranscriptTests(unittest.TestCase):
             path.write_text("\n".join(json.dumps(e) for e in entries) + raw, encoding="utf-8")
             return _read_transcript(path)
 
+    def test_an_error_of_the_api_is_not_shown_as_an_answer(self) -> None:
+        """REV10-B13: «You've hit your limit» came back as Claude's reply when the conversation was reopened."""
+        session = self.read([
+            user("haz algo"),
+            assistant([text("You've hit your limit · resets 5pm")], "e1", isApiErrorMessage=True, error="rate_limit"),
+            user("sigue"),
+            assistant([text("Hecho.")], "r2"),
+        ])
+        self.assertEqual([(m["role"], m["text"]) for m in session["messages"]],
+                         [("user", "haz algo"), ("user", "sigue"), ("assistant", "Hecho.")])
+
     def test_turn_tokens_add_up_every_response_once(self) -> None:
         first = {"input_tokens": 2, "cache_creation_input_tokens": 100, "output_tokens": 50, "cache_read_input_tokens": 1000}
         second = {"input_tokens": 3, "output_tokens": 7, "cache_read_input_tokens": 2000}
@@ -100,6 +111,18 @@ class TranscriptTests(unittest.TestCase):
             items = _session_file_changes(path)
         self.assertEqual([(i["id"], i["changes"][0]["kind"]["type"]) for i in items], [("t1", "add"), ("t2", "update")])
         self.assertEqual(items[1]["changes"][0]["diff"], "@@ -1,1 +1,1 @@\n-a\n+b")
+
+
+class ApiErrorCodeTest(unittest.TestCase):
+    def test_the_error_code_joins_a_text_that_does_not_say_it(self) -> None:
+        from loro_api.adapters.claude import _with_error_code
+        from loro_api.quota_errors import classify_error
+
+        text = _with_error_code("Server is temporarily limiting requests", "rate_limit")
+        self.assertEqual(classify_error(text), "quota")
+        self.assertEqual(_with_error_code("You've hit your limit", "rate_limit"), "You've hit your limit (rate limit)")
+        self.assertEqual(_with_error_code("", "rate_limit"), "rate limit")
+        self.assertEqual(_with_error_code("Plain", None), "Plain")
 
 
 if __name__ == "__main__":

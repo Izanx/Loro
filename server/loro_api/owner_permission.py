@@ -47,6 +47,8 @@ async def ask_owner(grant: McpGrant, tool: str, title: str, detail: str) -> tupl
         runtime.get(_KEY, {}).pop(request_id, None)
         if runtime.get("pending_permission_id") == request_id:
             runtime.update(pending_permission_id=None, pending_permission_nonce=None)
+            if released := runtime.get("permission_answered"):
+                released()  # the engine's own requests that waited behind this card go on screen now
     await live.push({"type": "permission_resolved", "request_id": request_id, "approved": approved,
                      **({"code": code} if code else {}), "turn_id": grant.turn_id})
     return approved, why

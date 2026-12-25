@@ -2,7 +2,7 @@
 
 *Spanish version: [architecture.es.md](architecture.es.md).*
 
-Complete architecture of Loro: server, engines, orchestrator, shared knowledge, web client, and Android app. Written by reading the actual code (December 2026). Where something could not be confirmed, the chapter notes it under "Pending verification" or "Gotchas".
+Complete architecture of Loro: server, engines, orchestrator, shared knowledge, web client, and Android app. It describes version 0.9 (December 2026). The "Gotchas" sections list the behaviours that are easy to get wrong.
 
 ## Contents
 
@@ -12,17 +12,16 @@ Complete architecture of Loro: server, engines, orchestrator, shared knowledge, 
 4. [Shared knowledge, MCP server, projects, and automation](#4-shared-knowledge-mcp-server-projects-and-automation)
 5. [Web client](#5-web-client-pages-scripts-styles-local-state-and-tests)
 6. [Android app](#6-android-app-compose-data-networking-voice-and-tests)
+7. [Bots, trust, and new engines (0.9)](#7-bots-trust-and-new-engines-09)
 
-Each chapter has its own table of contents. HTTP routes are described in chapters 1 to 4; the clients (5 and 6) cite them exactly as they call them.
-
+Each chapter has its own table of contents. HTTP routes are described in chapters 1 to 4 (the 0.9 ones in chapter 7); the clients (5 and 6) cite them exactly as they call them.
 
 
 ---
 
 # 1. Server: core, startup, security, and persistence
 
-> Technical chapter on the Loro server (`server/loro_api`). Written by reading the actual code; when something is
-> not completely clear, it is stated explicitly in the "Gotchas" or "Pending verification" section.
+> Technical chapter on the Loro server (`server/loro_api`). The known traps are in the "Gotchas" section.
 > Routes are cited as registered by FastAPI. Routes with two decorators (e.g., `/config` and
 > `/api/setup/config`) are aliases: they return the same response.
 
@@ -43,8 +42,7 @@ Each chapter has its own table of contents. HTTP routes are described in chapter
 13. [Persistence](#13-persistence): inventory, atomic writes, defensive reads, SQLite, encrypted backups, caches
 14. [Maintenance and startup](#14-maintenance-and-startup): `cli.py`, tray, autostart, updates, logging, metrics, quotas, language
 15. [Repository structure, tests, and workflow](#15-repository-structure-tests-and-workflow)
-16. [Checks performed in this review](#16-checks-performed-in-this-review)
-17. [Open items and risks in this chapter](#17-pending-items-and-chapter-risks)
+16. [Risks worth watching](#16-risks-worth-watching)
 
 ---
 
@@ -204,7 +202,7 @@ this chapter live in `routes/auth.py` (§7), `routes/setup.py` (token, §7.6; se
 which port and host to use, the owner's access token, per-engine settings, and logging settings. It also
 contains file utilities (atomic writes, data folder locking, temporary file cleanup).
 
-**Files.** `config.py` (649 lines). Used by virtually every module via `cfg_mgr`.
+**Files.** `config.py` (877 lines). Used by virtually every module via `cfg_mgr`.
 
 #### 3.1 Key functions and classes
 
@@ -214,7 +212,7 @@ contains file utilities (atomic writes, data folder locking, temporary file clea
 | `acquire_data_dir_lock(data_dir)` | Non-blocking exclusive lock (`fcntl.flock` on macOS/Linux, `msvcrt.locking` on Windows) on `.loro.lock` **and** `.voxnode.lock`. Writes the PID to the file. Raises `RuntimeError("Another Loro server is already using …")` |
 | `env_value(name)` | Reads `LORO_X`; if missing, `VOXNODE_X` (compatibility) |
 | `current_tool_name(name)` | Translates legacy `voxnode_x` names to `loro_x` |
-| `get_default_data_dir()` | Data folder: `LORO_DATA_DIR`, or the current directory if it has `.env` and `state.json`, or the standard OS path |
+| `get_default_data_dir()` | Data folder: `LORO_DATA_DIR`, or the current directory if it is an old server's folder (`.env`, `state.json` and `knowledge.sqlite3`, no `.git`), or the standard OS path |
 | `migrate_default_data_dir()` / `migrate_legacy_data_dir(...)` | Moves the data folder from the old name (`VoxNode`) to the new one (`Loro`) and leaves a symlink under the old name. Returns `none`, `linked`, `moved`, `both`, or `busy` |
 | `detect_agy_bin()` | Searches for the `agy` binary in typical Windows, macOS, and Linux locations |
 | `default_projects_dirs()` | Default project folders (`~/proyectos`, `~/Projects`, `~/Developer`…) that exist, or the home directory |
@@ -309,7 +307,7 @@ A non-numeric value in `config.json` causes loading to fail.
 whether an HTTP or WebSocket request may pass. It also applies security headers, upload size limits,
 failed-attempt rate limiting, and forced reconnection of sockets and streams when a device is revoked.
 
-**Files.** `middleware.py` (614 lines). Dependencies: `audit`, `i18n`, `config`, `devices`, `secret_compare`.
+**Files.** `middleware.py` (686 lines). Dependencies: `audit`, `i18n`, `config`, `devices`, `secret_compare`.
 
 #### 4.1 Components
 
@@ -870,7 +868,7 @@ specific to this case.
 **Purpose.** The service layer used by chat routes, the queue, relays, and the orchestrator.
 It does not execute the agent itself: it launches it through `TurnPipeline` and wraps it in a `LiveRun`.
 
-**File.** `run_service.py` (551 lines). Constructor `RunService(...)` takes the dependencies.
+**File.** `run_service.py` (669 lines). Constructor `RunService(...)` takes the dependencies.
 
 ##### Reserve (`reserve_slot`)
 
@@ -1020,7 +1018,7 @@ of which conversation is on screen. The queue lives on the server, so mobile and
 After a Stop or an error, items waiting for that project wait for the user; after a quota cut, they resume automatically
 when quota returns (MOT-04).
 
-**Files.** `prompt_queue.py` (501 lines). Parts: `QueueStore` (SQLite), `PromptQueue` (decisions),
+**Files.** `prompt_queue.py` (558 lines). Parts: `QueueStore` (SQLite), `PromptQueue` (decisions),
 `queue_router` (`/queue` routes). Wiring into the server is in `server.py` (see §2.4 and §2.3).
 
 #### 11.1 Storage: `queue.sqlite3`
@@ -1176,7 +1174,7 @@ if the turn fails **before** the engine accepts the message (no `init` event), t
 #### 12.5 Gotchas
 
 - An `attach` with an `after_seq` greater than the last `seq` returns nothing until a new event arrives.
-- Loro does not set a size limit for WebSocket messages; whether Starlette does by default has not been checked.
+- Loro does not set a size limit for WebSocket messages; uvicorn's own applies, 16 MiB per message.
   The limits in §4.5 protect HTTP uploads only.
 - If a client never responds to `permission_request` and is not connected, the turn is cancelled after 180 s.
 - A dropped SSE stream does not stop the turn. To stop it, callers must send `cancel` (WebSocket) or hit the stop
@@ -1307,8 +1305,6 @@ remains in the name. The file must be renamed before using it as the database.
 
 **Gotcha — top-level folder only.** `glob("*.sqlite3")` does not look inside `db_backups/` or subfolders.
 
-**Pending verification:** no real backup was restored during this review; the flow described is from the code and its
-tests.
 
 #### 13.6 In-memory caches
 
@@ -1596,8 +1592,7 @@ Four pieces, so the visuals and logic are written only once:
   `server/requirements.txt`. The installer uses the wheel itself (`pip wheel` produces `loro_server-<version>`).
 
 **Tested:** real macOS (install, repeat, uninstall, `--purge`, Spanish and English, at 104 and 80 columns, with keyboard
-in a pseudoterminal) and `test_installer.py`. **Not yet run on real hardware:** Windows (`install.ps1`, `pythonw.exe`
-for autostart, `msvcrt`) and Linux (user systemd, the Linux branch of the script).
+in a pseudoterminal) and `test_installer.py`. It has also been installed on Windows 11 and Ubuntu.
 
 ---
 
@@ -1614,8 +1609,7 @@ for autostart, `msvcrt`) and Linux (user systemd, the Linux branch of the script
 | `server/` | Python server (see §15.2) |
 | `scripts/` | Check and screenshot utilities (see §15.3) |
 | `tools/` | Web build tools: `tailwind-build` and `editor-bundle` (see §15.3) |
-| `docs/` | Documentation, sprints, screenshots, and analysis |
-| `interno/sprints/` | One directory per sprint (see §15.5). Only on the owner's machine: not pushed to GitHub (in `.gitignore`) |
+| `docs/` | Documentation and screenshots |
 | `.agents/skills/` | `loro-para-agentes`: guide to what an agent can do inside Loro (published and bundled in the server) |
 | `branding/` | Logos and brand icons |
 
@@ -1670,10 +1664,7 @@ for autostart, `msvcrt`) and Linux (user systemd, the Linux branch of the script
 cd server && ~/.cache/loro-server-venv/bin/python -m unittest discover -s tests -q
 ```
 
-The virtual environment is `~/.cache/loro-server-venv` (on this machine it is a symlink to the environment created under
-the previous name, `voxnode-server-venv`).
-
-**Verified result in this review** (see §16): `Ran 1838 tests`, `OK (skipped=4)`, time 155 s.
+The virtual environment is `~/.cache/loro-server-venv`.
 
 Test helpers:
 
@@ -1686,56 +1677,10 @@ Test helpers:
 - Pillow `DeprecationWarning` messages in `test_tray_icon.py` are not failures: they appear in output and do not affect
   the result.
 - `create_app()` opens databases and prunes files; tests must use temporary data directories.
-- In this review, the first background run of the suite finished without writing output (cause not investigated); the
-  foreground run with a timeout did produce the result in §16.
-
-#### 15.5 Branch and sprint workflow
-
-Sources: `AGENTS.md` and `CONTRIBUTING.md`. The owner's way of working (sprints, branches, journal) lives in local files
-that are not published.
-
-- Each sprint works on its `sprint/NN-name` branch. Never commit to `main`.
-- Before starting a sprint: `git merge --ff-only main` on its branch.
-- **One commit per task.** Before each commit, check the branch (`git branch --show-current`).
-- When closing a sprint, review `docs/loro-readme.html` and merge changes into `main` with the owner's approval.
-- Sprints run in order (`interno/sprints/README.md`). All nine are listed there, from 01 (secure foundation) to 09
-  (release).
-- Sprint documents live in `interno/sprints/NN-name/`. Those for `final`, `base`, `optimizacion`, and `post-optimizacion`
-  are earlier and closed.
-
-#### 15.6 Workflow gotchas
-
-- Sprint documentation paths carry earlier branch names (`sprint/07-publicacion`, `sprint/08-post-lanzamiento`) that
-  were renamed; the README notes this.
-- An agent working on a detached `HEAD` (a task working copy) cannot commit if the sprint branch is checked out in
-  another folder; it leaves changes uncommitted.
 
 ---
 
-### 16. Checks Performed in This Review
-
-| Check | Result |
-|---|---|
-| Server suite: `cd server && ~/.cache/loro-server-venv/bin/python -m unittest discover -s tests -q` | `Ran 1838 tests in 155.013s`, `OK (skipped=4)`, exit code 0 |
-| Code reading | Core, sessions, queue, sockets, persistence, and maintenance modules read where they define behavior. For some (`tray.py`, `updates.py`, `logging_setup.py`, `autostart.py`, `usage_service.py`, `metrics.py`), the main functions were read, not every line |
-| Endpoint verification | List extracted from `@app.*` decorators in `routes/` and `server.py` |
-
-**Not verified in this review:** real restoration of an encrypted backup; deployment of the bundled executable; macOS
-tray behavior (code read only); web build. None of these were executed.
-
----
-
-### 17. Pending Items and Chapter Risks
-
-**Pending verification or documentation in another chapter:**
-
-- `scheduler.py` (schedules), `orchestrator/` (except what the core needs), `adapters/`, and `turn_pipeline.py` have
-  their own chapters.
-- The exact behavior of `knowledge_store.py` and `prompt_store.py` (migrations) was not read in detail; only their
-  schema version and file were noted.
-- Whether WebSocket messages have a size limit enforced by Starlette has not been checked (Loro does not set one).
-
-**Risks worth watching:**
+### 16. Risks worth watching
 
 1. `project_secrets.json` and `external_mcp_secrets.json` in plaintext (§13.1).
 2. `backup.key` with no copy stored elsewhere: without it, scheduled backups cannot be read (§13.5).
@@ -1749,9 +1694,7 @@ tray behavior (code read only); web build. None of these were executed.
 ---
 # 2. Engines and turns
 
-> Chapter of the Loro technical documentation. Describes the code of `server/loro_api` as it stands on
-> `the sprint branch`. Where something could not be confirmed by reading the code, it is explicitly stated
-> ("not verified").
+> Chapter of the Loro technical documentation. Describes the code of `server/loro_api` of version 0.9.
 
 ### Table of contents
 
@@ -1778,7 +1721,6 @@ tray behavior (code read only); web build. None of these were executed.
 18. [HTTP routes for chat, conversations, context, engines, versions, and tools](#18-http-routes)
 19. [How a conversation is saved and resumed](#19-how-a-conversation-is-saved-and-resumed)
 20. [Known pitfalls](#20-known-pitfalls)
-21. [What could not be confirmed](#21-what-could-not-be-confirmed)
 
 ---
 
@@ -1875,7 +1817,7 @@ Table of types (according to the actual code; frequencies refer to how many time
 | `delta` | All streaming adapters | `text` (only the new text) | Visible text appended to the response. |
 | `status` | Claude, Codex, ACP, OpenCode, Antigravity | `state` (`thinking` / `tool`), `tool_name`, `detail`, `step_state` (`RUNNING`/`DONE`/`FAILED`), `step_index`, `command`, `output`, `exit_code`, `paths`, `started_at` | An activity step (thinking or tool). |
 | `checklist` | Claude (`TodoWrite`), Codex (`todo_list`), ACP (`plan`) | `steps: [{title, status}]` | Agent's plan. |
-| `subagent` | Claude (`Task` subagents), Codex (`collab_tool_call`) | Subagent cards with activity and result | Turn's subagent team (see §5). |
+| `subagent` | Claude (`Task` subagents), Codex (`collab_tool_call`, `sub_agent_activity`), Antigravity (its transcript), OpenCode (`task`) | Subagent cards with activity and result | Turn's subagent team (see §5). |
 | `retrying` | Claude | `active`, `reason`, `attempt`, `max_retries`, `retry_delay_ms`, `error_status` | The engine is retrying an API request. |
 | `permission_request` | Claude, Codex (`app-server`), ACP, Approvals | `request_id`, `request_nonce`, `tool_name`, `detail`, `title`, `full`, `reason`, `paths`, `can_explain` | Asks the user for permission before acting (safe mode). |
 | `question` | Antigravity (`ask_question`) | `questions`: questions with options and `allow_free_text` | The agent asks the user a question; the user's next message is the answer. |
@@ -2024,7 +1966,7 @@ Loro even if it was started in the terminal.
 
 **Files.**
 
-- `adapters/claude.py` (1174 lines): `ClaudeAdapter` and all translation functions.
+- `adapters/claude.py` (1351 lines): `ClaudeAdapter` and all translation functions.
 - `adapters/claude_notices.py`: `<task-notification>` blocks (subagent completion notices).
 - `adapters/claude_subagents.py`: reading subagent files and activity.
 - `subagents.py` (top level): `SubagentTracker`, subagent cards shared across engines.
@@ -2159,8 +2101,10 @@ On successful completion, the adapter:
 
 #### 5.7 Models
 
-`list_models` returns `default` and, for each alias (`opus`, `sonnet`, `haiku`, `fable`), the alias and its variants
-`alias@level` for `low`, `medium`, `high`, `xhigh`, `max`. `@level` is split in `_run` and turned into `--effort`.
+`list_models` asks Claude Code for its own list (`claude_models.py`: the `initialize` control request, with no message
+sent and no quota spent; kept for ten minutes). The id is the exact model (`claude-opus-5-6`), the name is the engine's
+(«Opus 5.6») and `alias` is the short name that points at it today (`opus`), to recognise what was saved before. Each
+effort the model supports is an `id@level` variant. If the engine does not answer, only its aliases, as they are. `@level` is split in `_run` and turned into `--effort`.
 
 #### 5.8 Subagents
 
@@ -2211,10 +2155,10 @@ denied with instructions to ask in the response.
 
 **Files.**
 
-- `adapters/codex.py` (998 lines): `CodexAdapter` and helper functions.
-- `adapters/codex_app.py` (123 lines): translates app-server notifications into the same events as `exec --json`
+- `adapters/codex.py` (1055 lines): `CodexAdapter` and helper functions.
+- `adapters/codex_app.py` (136 lines): translates app-server notifications into the same events as `exec --json`
   and resolves approvals.
-- `adapters/codex_changes.py` (243 lines): review and revert of file patches (see §6.6).
+- `adapters/codex_changes.py` (248 lines): review and revert of file patches (see §6.6).
 - `mcp_grants.py` (top level): MCP tool grants for turns (`McpGrants`).
 
 #### 6.1 Locating the binary
@@ -2248,7 +2192,7 @@ which searches PATH, `/opt/homebrew/bin`, `/usr/local/bin`, and `~/.local/bin`).
 |---|---|
 | `thread.started` | Saves `conversation_id` (UUID) and emits `init`. |
 | `item.completed` with `agent_message` | Emits `delta` with the message (separated by a blank line from the previous one). |
-| `item.started` / `item.updated` / `item.completed` | Plan (`todo_list`) → `checklist`. Reasoning (`reasoning`) → `status` with `state: "thinking"` (accumulates the summary). Command, file change, MCP tool, web search, subagent (`collab_tool_call`) → `status` with `state: "tool"`, `step_state` `RUNNING`/`DONE`/`FAILED`, and `output`/`exit_code` for commands. |
+| `item.started` / `item.updated` / `item.completed` | Plan (`todo_list`) → `checklist`. Reasoning (`reasoning`) → `status` with `state: "thinking"` (accumulates the summary). Command, file change, MCP tool, web search, subagent (`collab_tool_call`) → `status` with `state: "tool"`, `step_state` `RUNNING`/`DONE`/`FAILED`, and `output`/`exit_code` for commands. `collab_tool_call` and `sub_agent_activity` also give `subagent` events keyed by the thread id (`codex_subagents.py`): started by `spawn_agent`, ended by the state `wait` reports (`completed`, or `errored`/`shutdown`… as failed) with its message as report. |
 | `turn.completed` | Saves `usage`. |
 | `error` / `turn.failed` | Saves the error message. |
 
@@ -2312,7 +2256,7 @@ file (`~/.codex/sessions/*/*/*/rollout-*<id>.jsonl`), reading only the last 200 
 **Purpose.** Run `opencode run --format json` and read its JSON events; list and read sessions with the `opencode` CLI
 (`session list`, `export`, `db`, `api`).
 
-**Files.** `adapters/opencode.py` (1088 lines): `OpenCodeAdapter` and helper functions, plus the OpenRouter quota query
+**Files.** `adapters/opencode.py` (1152 lines): `OpenCodeAdapter` and helper functions, plus the OpenRouter quota query
 (`_read_openrouter_key`, `_fetch_openrouter_usage`).
 
 #### 7.1 Binary and versions
@@ -2372,7 +2316,8 @@ If there is malformed JSON → `error` "incomplete response". If there is no tex
   searches the title.
 - `delete_conversation`: `session delete <id>` **deletes the session in OpenCode**, unlike Claude and Codex.
 - `conversation_workdir`: the session's `directory`.
-- `list_models`: `models --verbose`, falling back to `models`.
+- `list_models`: `models --verbose` (version 1); in version 2, `models` plus the names, variants and default model of
+  `api GET /api/model`. Two providers with a model of the same name are told apart by the provider in front.
 
 #### 7.5 Quota
 
@@ -2394,10 +2339,11 @@ conversations from the Antigravity CLI and desktop app folders.
 
 **Files.**
 
-- `adapters/agy.py` (1057 lines): `AgyAdapter`, usage decoding (protobuf), subagents, and turn loop.
+- `adapters/agy.py` (976 lines): `AgyAdapter`, usage decoding (protobuf), subagents, and turn loop.
 - `agy_conversations.py`: desktop and CLI conversation listings, working folder, titles.
 - `agy_transcripts.py`: transcript reading and search; `agy_question_items` converts questions.
 - `agy_session_changes.py`: turn file changes reconstructed from `transcript_full.jsonl`, and revert.
+- `adapters/agy_ask.py`: `AskingAgy`, the turn that asks before it acts (`agy acp`), told in the same lines as `agy -p` (§8.5).
 - `engine_processes.agy_env()`: environment for `agy` (without PyInstaller variables).
 
 #### 8.1 Data paths (not owned by Loro)
@@ -2415,9 +2361,10 @@ conversations from the Antigravity CLI and desktop app folders.
 ```
 agy -p "<instructions + context + prompt + attachments>" --output-format stream-json --model <model>
     --print-timeout <7 days>s
-    [--input-format stream-json]            (safe mode)
     [--dangerously-skip-permissions]        (if not safe mode and permission is not "ask")
     [--mode auto|plan|accept-edits] [--effort <level>] [--sandbox] [--conversation <id>]
+
+agy acp [--sandbox]                         (safe mode with someone to ask, §8.5)
 ```
 
 - `--print-timeout` is intentionally set very far out: the real limit is **inactivity** (`timeout_seconds + 15`).
@@ -2438,14 +2385,13 @@ JSON lines with an `event` field:
 |---|---|
 | `init` | `init` with `conversation_id` (and model and folder). |
 | `permission_request` | Marks the pending permission and emits `permission_request` with nonce. |
-| `step_update` | By `step_type`: `agent_response` with `text_delta` → `delta`. Other steps → `status` (with `step_state`, `tool_name`, `detail`, `output` up to 8000 characters, `command`, `paths`, `exit_code`). Also: `update_steps` → `checklist`; `ask_question` → `question`; `invoke_subagent` → `subagent` (id `step:<index>`); `write_file` of an `.md` inside `.gemini` → `artifact`. The types `user_input`, `system_message`, `ephemeral_message`, `checkpoint`, `planner_response` are not shown. |
+| `step_update` | By `step_type`: `agent_response` with `text_delta` → `delta`. Other steps → `status` (with `step_state`, `tool_name`, `detail`, `output` up to 8000 characters, `command`, `paths`, `exit_code`). Also: `update_steps` → `checklist`; `ask_question` → `question`; subagents come from the parent's transcript, not from these steps (`agy_subagents.py`: one id `agy:<planner step>:<call>` from launch to end, ended by the child's notice — its report — or the system's failure notice, with the child's last action meanwhile); `write_file` of an `.md` inside `.gemini` → `artifact`. The types `user_input`, `system_message`, `ephemeral_message`, `checkpoint`, `planner_response` are not shown. |
 | `result` | End of turn: saves model, mode, effort, and folder (unless `detached`), the conversation, the proposed title (`custom_titles`, falling back to the first prompt), usage (difference of the database before and after, `_decode_…`), and emits `done` with updated subagents. If the result is `ERROR` with no text, or with text but its error is a plan limit or an expired login (`classify_error`) → `error`. |
 
 If the process ends without `result`: non-zero exit code → `error` with stderr; zero exit code → `done` with accumulated
 text. If inactivity exceeds the limit → the process tree is terminated and `error` "Timed out (N s)".
 
-While the turn runs, every 1.4 s subagents are polled in `conversation_summaries.db` (`_read_agy_subagents`,
-`_sync_subagents`); if they change, `subagent` and a `status` with `state: "subagents"` are emitted, and that counts as
+While the turn runs, every 1.4 s subagents are polled in `conversation_summaries.db`; if they change, `subagent` and a `status` with `state: "subagents"` are emitted, and that counts as
 activity (no idle timeout).
 
 #### 8.4 Usage, context, and quota
@@ -2460,9 +2406,15 @@ activity (no idle timeout).
 
 #### 8.5 Questions, permissions, and approvals
 
-- Safe mode (or `permission == "ask"`): `--input-format stream-json` and stdin open; approvals go through
-  the phone (`permission_request`). `pending_permission_id` **pauses the inactivity clock**: the user may
-  take time to respond.
+- Safe mode (or `permission == "ask"`): `agy -p` cannot ask (what it is not allowed to do, it refuses without a word), so
+  the turn goes through `agy acp`, which speaks ACP and shares the conversation ids. `AskingAgy` opens or resumes the
+  session, sets mode, model and effort **before** sending the message, and translates its updates into the lines of §8.3;
+  the rest of the adapter sees no difference. Loro's `auto` mode is sent as `default`, because `agy`'s own `auto` decides
+  by itself.
+- Approvals go through the web or the phone (`permission_request`, with the whole command in `full`).
+  `pending_permission_id` **pauses the inactivity clock**: the user may take time to respond. Two requests at once are
+  shown one after the other.
+- Safe mode with no one to ask (a `detached` turn without `asks_owner`): `plan` mode, read-only.
 - Without safe mode: `--dangerously-skip-permissions`. Execution does not prompt for anything.
 - `ask_question`: the question is shown as a card; the user's answer is their next message (CAP-10).
 
@@ -2551,7 +2503,11 @@ classes are in `docs/conectores/` (`acp_antigravity.py`, `acp_opencode.py`, `eje
 
 **Folder.** The conversation stays in the folder where it started (`keeps_workdir=True`).
 
-**Capabilities.** `supports_models=False`, `keeps_workdir=True`, `supports_interactive_permissions=True`. Access to
+**Models.** The agent tells them when a session opens (`acp_models.py`): the configuration option of category `model` or
+the older `models` field. To list them a session is opened and nothing is sent; the chosen one is set before the message
+with `session/set_config_option` (or `session/set_model`). A model it no longer offers is an error, never a silent change.
+
+**Capabilities.** `supports_models=True`, `keeps_workdir=True`, `supports_interactive_permissions=True`. Access to
 Loro's files, terminal, or MCP servers is not offered (`mcpServers: []`).
 
 **Pitfalls.**
@@ -2567,7 +2523,7 @@ See §15.
 
 ### 10. Approvals and permissions
 
-**File.** `adapters/approvals.py` (84 lines): class `Approvals`, used by Claude, Codex (app-server), Antigravity
+**File.** `adapters/approvals.py` (88 lines): class `Approvals`, used by Claude, Codex (app-server), Antigravity
 (in safe mode), and ACP when applicable.
 
 **Core rule: one request on screen at a time.** An agent may ask for several permissions in a row; `Approvals`
@@ -2729,7 +2685,7 @@ See §13.
 
 ### 13. Engine texts: titles, file sending, and cleanup
 
-**File.** `engine_messages.py` (234 lines). Used when reading transcripts and at the end of each turn.
+**File.** `engine_messages.py` (260 lines). Used when reading transcripts and at the end of each turn.
 
 | Function | What it does |
 |---|---|
@@ -2746,7 +2702,7 @@ requested on its own line and not inside a code block; nothing is sent from a me
 
 ### 14. Capability probe
 
-**File.** `capability_probe.py` (175 lines). Rule **C-55**: a capability no one has confirmed is tested **before**
+**File.** `capability_probe.py` (169 lines). Rule **C-55**: a capability no one has confirmed is tested **before**
 the first task that needs it, instead of blocking it.
 
 - Only a "No" blocks. If the capability is neither "Yes" nor "No", Loro asks the executor for a **minimal probe**: in an
@@ -2790,7 +2746,7 @@ the first task that needs it, instead of blocking it.
 
 ### 16. Commands
 
-**File.** `commands.py` (239 lines). There are three families of "slashes" (`/`):
+**File.** `commands.py` (249 lines). There are three families of "slashes" (`/`):
 
 1. **Engine commands** (`ENGINE_SLASH_COMMANDS`): the ones provided by each CLI and sent as a message.
 
@@ -3016,7 +2972,7 @@ the setup equivalents.
 | GET | `/conversations/search` | `routes/conversations.py` | Search inside content. |
 | GET | `/conversations/desktop` | `routes/conversations.py` | Conversations from the Antigravity desktop app. |
 | POST | `/conversations/import` | `routes/conversations.py` | Import an Antigravity desktop conversation: takes its last 8 messages as context and requires the active engine to be `agy` (409 if not). |
-| GET | `/conversations/{id}/messages` | `routes/conversations.py` | History messages (with attachments and steps). |
+| GET | `/conversations/{id}/messages` | `routes/conversations.py` | History messages (with attachments and steps). Sent compressed with gzip (`compressed.py`) if the client accepts it: a long conversation weighs several megabytes. |
 | PATCH | `/conversations/{id}` | `routes/conversations.py` | Change title. |
 | POST | `/conversations/{id}/seen` | `routes/conversations.py` | Mark as read (`unread_cids`). |
 | DELETE | `/conversations/{id}` | `routes/conversations.py` | Delete (Claude and Codex only hide; OpenCode deletes; 409 if a turn is running). |
@@ -3123,7 +3079,7 @@ executor) does not change the user's active conversation.
 13. **An error with `willRetry` in Codex** is not a failure; a Claude `api_retry` must not go unemitted.
 14. **Permissions with a single request on screen.** If a client does not answer, the turn stays waiting; abandonment
     cancels it after 180 s.
-15. **Copies on detached HEAD.** In orchestrator jobs, you cannot commit to the sprint branch if that branch is
+15. **Copies on detached HEAD.** In orchestrator jobs, you cannot commit to a branch that is
     open in another folder.
 16. **Quota per family.** A quota block for one model does not imply other models on the same engine are blocked
     (Antigravity). And the block lasts 30 minutes even if the window resets sooner.
@@ -3132,30 +3088,10 @@ executor) does not change the user's active conversation.
 18. **Connectors.** Loaded only if no one else can write them; a connector with wrong permissions is silently ignored
     (with a warning in the log).
 
-### 21. What could not be confirmed
-
-- **Exact quota failures per engine.** The regexes in `quota_errors.py` were learned from real failures
-  cited in the code; every text has not been verified against the current versions of each CLI.
-- **30-minute and 15-minute quota or session block windows** (`usage_service.describe_failure`): read from the
-  code; their effect in the UI has not been verified.
-- **Exact order of Antigravity subagent events** relative to `done`: the code syncs subagents
-  before `done`, but it has not been tested with a real turn whose subagents finish late.
-- **60-turn limit per conversation** in `turn_changes` (`MAX_TURNS`): that is what the code says; what happens to the
-  copies of those turns when they are deleted has not been checked.
-- **`copy_changes = "branch"`**: the Git branch flow has not been walked end to end in this chapter.
-- **Orchestrator** (`orchestrator/`, `routes/orchestrator*.py`, `background.py`, `orchestration_live.py`): mentioned
-  only at the boundary (the `orchestrator` engine is not an adapter; its turns reuse `RunSlot` and `TurnPipeline`).
-  Its detail belongs to another chapter.
-- **Relays** (`routes/relays.py`, `handoff.py` in real use): their construction is described, not their full flow.
-- **`git_*`, `project_actions.py`, `project_secrets.py`, `output_guard.py`** are used here only for their turn-facing
-  functions; they have not been described in depth.
-
-
-
 ---
 # 3. The Orchestrator
 
-> Technical chapter of Loro. Describes the `server/loro_api/orchestrator/` package and the modules around it (`team_*`, `worktrees*`, `orchestration_*`, `aptitude`, `executor_permissions`, `task_*`, `conversation_team`) and their routes. Written by reading the actual code; where something could not be confirmed, it is noted in section 41.
+> Technical chapter of Loro. Describes the `server/loro_api/orchestrator/` package and the modules around it (`team_*`, `worktrees*`, `orchestration_*`, `aptitude`, `executor_permissions`, `task_*`, `conversation_team`) and their routes.
 
 ### Table of Contents
 
@@ -3199,10 +3135,8 @@ executor) does not change the user's active conversation.
 - [38. Lifecycle of a task](#38-lifecycle-of-a-task)
 - [39. User view](#39-user-view-of-an-orchestration)
 - [40. Consolidated pitfalls](#40-consolidated-pitfalls)
-- [41. What I could not fully verify](#41-what-i-could-not-fully-verify)
 - [42. Glossary](#42-glossary)
 - [43. Cited codes](#43-index-of-cited-tasks-and-decisions)
-- [44. Status of this document](#44-status-of-this-document)
 
 ### 1. Overview
 
@@ -3706,8 +3640,6 @@ The owner chooses a **role** (`simple`, `all`, or `complex`) for each executor a
 - Skills deduced from mode: an executor in `plan` mode is set to "no" for building, installing, or publishing (`READ_ONLY_CANNOT`). Everything else remains "unknown".
 - `PARALLEL_WHEN_ON = 2`: the "Work in parallel" toggle sets `max_parallel = 2`.
 
-These numbers are provisional: each one is marked "(to be decided)" and the sprint lists them as pending owner review.
-
 `simple_setup.py` adds:
 
 - **Templates** (`templates`): "Fast and cheap" (`fast_cheap`), "Claude only" (`only_claude`, only if Claude is installed), "Mixed engines" (`mixed`), "Maximum quality" (`max_quality`, with final review), and "Free" (`free`, no skills or permissions: the principal chooses). Templates are built from installed engines.
@@ -3929,7 +3861,7 @@ Each parallel task runs in a Git **worktree** (`git worktree`), created from the
 #### 30.4 Pitfalls
 
 - The patch of a **partially** merged task can leave another task without its changes: that is why the report states which files went in and which files depend on the missing ones.
-- A detached-HEAD worktree cannot commit to the sprint branch if that branch is open in another folder. The executor leaves the changes uncommitted.
+- A detached-HEAD worktree cannot commit to a branch that is open in another folder. The executor leaves the changes uncommitted.
 
 ### 31. What a worktree needs to build (`worktree_include.py`, task 63)
 
@@ -4135,7 +4067,7 @@ What the owner sees on web and Android, in order:
 6. **Two tasks with the same `id`** reject the entire turn (`dependency_error`).
 7. **`after` pointing to an id without a task** rejects the entire turn.
 8. **An `after` cycle** rejects all tasks in the turn, not just those in the cycle.
-9. **An executor's worktree cannot commit** to a sprint branch open in another folder.
+9. **An executor's worktree cannot commit** to a branch open in another folder.
 10. **A merge conflict does not resolve itself.** It is left in `conflicts_dir` and the report says so.
 11. **The check is not executed as text.** Only `test`, `lint`, or `build`, using the command detected by Loro.
 12. **A failing reviewer does not block** the final response.
@@ -4145,16 +4077,6 @@ What the owner sees on web and Android, in order:
 16. **Unanswered decisions** do not count as resolved until the principal closes them.
 17. **A quota or session failure** swaps executors only with `quota_policy = auto`. With `offer`, the owner decides.
 18. **A per-task quota cap** stops the engine process and does not trigger a relay: the principal receives the failure with its cause.
-
-### 41. What I could not fully verify
-
-- **`_measure` and protected files** (`worktree_include.py`): I read the signature and docstring, not the full body of the protected check. This document says "protected" without listing the exact items.
-- **Constants in `routes/orchestrator.py` (`stops`, `ctx.copies`, `foreground_board`)**: the names are there, but I did not read how they are populated in the foreground.
-- **Capability check modules** (`capability_probe.py`, `OWNER_ONLY`): I only read how the orchestrator uses them (probe before a task), not their test suite.
-- **Android clients in detail**: I confirmed the endpoints and the "re-read on notification" pattern in `LoroApiClient.kt`, not every screen.
-- **`orchestration_export.py` and `orchestration_live.py`** (large size): I read docstrings, constants, and public function shapes, not the body of every report section.
-- **`prompts.principal_instructions`**: I read the team and chain texts, not the full function (which builds the context block according to the profile).
-- **`context_options.py`, `knowledge_context.py`, `engines.py`** (on which `principal_context`, `strip_title_blocks`, and internal Loro blocks depend): only names and usage from the orchestrator.
 
 ### 42. Glossary
 
@@ -4215,16 +4137,11 @@ Codes appearing in the code and in this document, with the topic they cover. Use
 | SUB-1 | Chat subagents | §28 |
 | 70, 72, 73, 74 | Team history, permissions, plan, and chaining | §34, §22, §15, §9 |
 
-### 44. Status of this document
-
-Document written by reading the orchestrator code. Most statements come from docstrings and function bodies; what could not be confirmed, or was only partially read, is listed in section 41. No tests were run: this is a reading document.
-
-
 
 ---
 # 4. Shared knowledge, MCP server, projects, and automation
 
-Technical chapter on Loro (formerly VoxNode). Describes the code as it exists in `server/loro_api` as of the writing date (2026-12-14). Each section cites the real files; when something could not be verified in the code, it is explicitly stated.
+Technical chapter on Loro (formerly VoxNode). Describes the code of `server/loro_api`; each section cites its files.
 
 Conventions: file paths are relative to `server/loro_api/` unless stated otherwise. `data_dir` is Loro's data folder (`~/Library/Application Support/Loro` on macOS).
 
@@ -4250,7 +4167,6 @@ Conventions: file paths are relative to `server/loro_api/` unless stated otherwi
 18. [Voice](#18-voice)
 19. [Initial setup and diagnostics](#19-initial-setup-and-diagnostics)
 20. [Subagents, copies, and modules without their own chapter](#20-subagents-copies-and-modules-without-their-own-chapter)
-21. [What remained unclear](#21-what-remained-unclear)
 
 ---
 
@@ -4428,7 +4344,7 @@ flowchart TD
 
 #### 2.4 Related tests
 
-Memory and context tests live in `server/tests/` (they were not read in this chapter; the exact list has not been verified).
+Memory and context tests live in `server/tests/`.
 
 ---
 
@@ -4525,7 +4441,7 @@ sequenceDiagram
 
 #### 4.2 `builtin_skills/loro-para-agentes/SKILL.md`
 
-A single 94-line file (about 16 KB). Explains to an agent how Loro is used: `loro_*` tools, delegation, scopes, memories and skills, text markers without MCP, permissions, and known pitfalls. Its full content was not read in this chapter: this summary is based on its name and the description used to list it.
+A single 94-line file (about 16 KB). Explains to an agent how Loro is used: `loro_*` tools, delegation, scopes, memories and skills, text markers without MCP, permissions, and known pitfalls.
 
 ---
 
@@ -4550,7 +4466,7 @@ A single 94-line file (about 16 KB). Explains to an agent how Loro is used: `lor
 
 ### 6. Memory, skills, and prompts routes
 
-File: `routes/knowledge.py` (445 lines). Registered with `register(app, ctx)`.
+File: `routes/knowledge.py` (474 lines). Registered with `register(app, ctx)`.
 
 **Internal helpers worth knowing**
 
@@ -4612,7 +4528,7 @@ File: `routes/knowledge.py` (445 lines). Registered with `register(app, ctx)`.
 
 **Design:** dependency-free, newline-delimited JSON-RPC 2.0 over stdin/stdout. **It stores no data and writes nothing**: each call is forwarded to `POST /mcp/call` on the server with the turn token. Nothing other than JSON-RPC may be written to stdout.
 
-**Constants:** `PROTOCOL_VERSION = "2025-06-18"`. `TOOLS`: list of 24 definitions.
+**Constants:** `PROTOCOL_VERSION = "2025-06-18"`. `TOOLS`: list of 25 definitions.
 
 **Key functions**
 
@@ -4630,7 +4546,7 @@ File: `routes/knowledge.py` (445 lines). Registered with `register(app, ctx)`.
 
 ### 8. `loro_*` tools: full catalog
 
-There are **24 tools**. Their definitions (name, description, and parameters) are in `mcp_server.TOOLS`; their execution in `mcp_tools.run_tool`; their titles in `mcp_config.TOOL_TITLES` (Spanish, and English in `TOOL_TITLES_EN`).
+There are **25 tools**. Their definitions (name, description, and parameters) are in `mcp_server.TOOLS`; their execution in `mcp_tools.run_tool`; their titles in `mcp_config.TOOL_TITLES` (Spanish, and English in `TOOL_TITLES_EN`).
 
 "Who" indicates who sees them. Tools hidden by the grant (`PRINCIPAL_ONLY_TOOLS`, `EXECUTOR_ONLY_TOOLS`, `NOT_FOR_EXECUTORS`) **do not appear** in `tools/list`, and the server also rejects them if called anyway.
 
@@ -4679,11 +4595,12 @@ Team tools go through `_team_tool`, which takes **who is speaking and for which 
 | `loro_search_conversations` | `query` (req.), `limit` (1–10) | Searches conversations **in the same project** by keyword. | Never from another project. |
 | `loro_server_status` | — | Available engines and remaining quota for those that have quotas. | Read-only. |
 | `loro_report_progress` | `message` (req., ≤180), `level` (`milestone` or `warning`) | Sends a plain-language milestone to be read aloud in live mode. Milestones are rate-limited to **one every 10 s**; warnings are not. | Only visible in live mode; no paths or code. |
+| `loro_save_state` | `goal`, `next` (req.), `done_when`, `done`, `failed` (lists, ≤8), `notes` (≤600) | Saves where a long task stands so it can go on after a cut (`task_state.py`, §7.5). | Replaces the previous state of the conversation. |
 
 #### 8.5 Notes on the catalog
 
-- The 24 tools match across `mcp_server.TOOLS`, `mcp_config.TOOL_TITLES`, and `mcp_config.TOOL_TITLES_EN`. If a tool is added, all three must be updated (the titles are what the tools screen displays).
-- Team and orchestration tools enforce their limits with description text; the exact numeric limits are enforced in `team_talk.py` and `orchestrator/`, which were not read in this chapter.
+- The 25 tools match across `mcp_server.TOOLS`, `mcp_config.TOOL_TITLES`, and `mcp_config.TOOL_TITLES_EN`. If a tool is added, all three must be updated (the titles are what the tools screen displays).
+- Team and orchestration tools enforce their limits with description text; the exact numeric limits are enforced in `team_talk.py` and `orchestrator/`.
 - `loro_propose_skill` exposes `memory_ids` and `update_existing` to the client; internally they are mapped to `source_memory_ids` and `overwrite`.
 
 ---
@@ -4715,7 +4632,7 @@ Team tools go through `_team_tool`, which takes **who is speaking and for which 
 
 **Class `McpGrants(directory, external)`**
 
-- `open(...)`: creates the grant and writes **three 0600 files** in `data_dir/mcp/`: `run-<turn12>.json` (grant), `run-<turn12>-claude.json` (config for Claude Code), and `run-<turn12>-opencode.json` (config for OpenCode). The folder is kept at 0700. First expires grants older than 6 h.
+- `open(...)`: creates the grant and writes **three 0600 files** in `data_dir/mcp/`: `run-<turn12>.json` (grant), `run-<turn12>-claude.json` (config for Claude Code), and `run-<turn12>-opencode.json` (config for OpenCode). The folder is kept at 0700. First expires grants older than 6 h. An engine held by the system may read only its own turn's three files (`system_limits.wrap(..., grant=)`), never the folder.
   - Third-party servers are added **only if the turn is not read-only** (`external`).
   - `deadline` = now + `turn_seconds` − 60 s.
 - `_write_grant(grant)`: writes the `disabled` list = disabled in config + hidden by role + language.
@@ -4779,7 +4696,7 @@ Team tools go through `_team_tool`, which takes **who is speaking and for which 
 
 ### 11. Tools and updates routes
 
-File: `routes/tools.py` (288 lines). Registered with `register(app, ctx)`. Brings together per-turn context preferences, MCP tool configuration, engine version checks, and the **internal** endpoint called by the MCP process.
+File: `routes/tools.py` (376 lines). Registered with `register(app, ctx)`. Brings together per-turn context preferences, MCP tool configuration, engine version checks, and the **internal** endpoint called by the MCP process.
 
 #### 11.1 Endpoints
 
@@ -4907,7 +4824,7 @@ flowchart TD
 
 **Pitfalls**
 
-- Upload size limits depend on the file type (`max_upload_bytes_for` in `server_shared.py`, not read in this chapter).
+- Upload size limits depend on the file type (`max_upload_bytes_for` in `server_shared.py`).
 - `workspace_path` always resolves the path (`resolve()`) and checks that it stays inside the root, with or without `write`. A symlink pointing outside is rejected; `list_entries` also hides it.
 - Deleting on systems without a trash **is permanent**, and only works for files or empty folders. Callers must check the `trashed` field.
 
@@ -5051,7 +4968,7 @@ flowchart TD
 
 **Pitfalls in these routes**
 
-- `/fs/browse` is the only route in this file that checks for a read-only device (`loro_auth.scope == "readonly"`). The `/workspace/*` routes rely on `workspace_root` (in `routes/context.py`, not read in this chapter) for that check.
+- `/fs/browse` is the only route in this file that checks for a read-only device (`loro_auth.scope == "readonly"`). The `/workspace/*` routes rely on `workspace_root` (in `routes/context.py`) for that check.
 - A project named by the client is validated with `ensure_registered_project` in `/workspace/search`; in the other routes the root comes from `workspace_root(project)`.
 - `/fs/artifact` and `/fs/image` accept **absolute** paths outside the project folder if they fall inside an allowed directory. A file inside another project's `copies/` can be read.
 ### 14. Git
@@ -5284,9 +5201,10 @@ flowchart TD
 | GET | `/schedules` | Lists all tasks. |
 | POST | `/schedules` | Creates a task. Requires a project with Git (400) and a known engine. Records the device that created it. |
 | PUT | `/schedules/{task_id}` | Edits what it asks and when. Keeps history and whether it is paused. 404 if it does not exist. |
-| PATCH | `/schedules/{task_id}` | Pauses (`enabled: false`) or resumes. 400 if the date has passed. |
-| DELETE | `/schedules/{task_id}` | Deletes the task. |
+| PATCH | `/schedules/{task_id}` | Pauses (`enabled: false`) or resumes. Pausing also stops what it is doing. 400 if the date has passed. |
+| DELETE | `/schedules/{task_id}` | Deletes the task. If it was working, it is stopped. |
 | POST | `/schedules/resume` | Continues a conversation **one minute after the engine's quota resets** (`reset_at`). Creates a `once` task with `resume=true`. Only accepts dates between 1 day ago and 30 days from now. |
+| POST | `/schedules/{task_id}/stop` | Stops the run that is going on and leaves the task as it is. Returns `stopped`. |
 | POST | `/schedules/{task_id}/run` | Runs now, without checking the fingerprint. 409 if no slot is available. |
 
 **Pitfalls**
@@ -5396,7 +5314,7 @@ flowchart LR
 **Pitfalls**
 
 - Steps are matched by **hash of the text**: if the engine changes a single character of the reply when reopening it, the steps are not shown.
-- `server.py:211-212` opens **the same file** `turn-activity.sqlite3` for `ActivityStore` and for `TaskStore`. Each has its own tables, but they share the file: any schema change in one affects the other. It was not verified in this chapter that `TaskStore` uses separate tables (see `task_store.py`, outside the list).
+- `server.py:211-212` opens **the same file** `turn-activity.sqlite3` for `ActivityStore` and for `TaskStore`. Each has its own tables, but they share the file: any schema change in one affects the other. `TaskStore` creates `tasks`, `task_conversations`, `task_events` and `relay_requests`.
 
 #### 17.2 `activity_board.py`: state of each conversation
 
@@ -5737,7 +5655,7 @@ The middleware enforces the general access rules. Some routes in `routes/setup.p
 
 #### 20.4 `routes/sandbox.py`: apply or discard copies
 
-48-line file, **2 endpoints**. "Copies" (or "drafts") are the working copies where a turn changes files before the owner approves them. This file only **applies** or **discards** them; copy management (`CopyStore`) is in `conversation_copies.py`, which was not read in this chapter.
+48-line file, **2 endpoints**. "Copies" (or "drafts") are the working copies where a turn changes files before the owner approves them. This file only **applies** or **discards** them; copy management (`CopyStore`) is in `conversation_copies.py`.
 
 | Method | Path | What it does |
 |---|---|---|
@@ -5765,42 +5683,12 @@ Both check first (`idle_copy`) that the copy exists (404) and that neither the p
 
 #### 20.6 Working copies and encrypted backups
 
-There is no "encrypted backups" module on the server: searching for `cifr` and `encrypt` in `server/loro_api` finds none. Working copies do exist (`conversation_copies.py`, `turn_copies.py`, and the `data_dir/copies` folder used by `/fs/image`, `/fs/artifact`, and the Git routes to recognize managed copies). Their logic was not read in this chapter. What is confirmed in the files read: copy isolation is decided in `scheduler` (`reserve_slot` with `isolate`) and apply or discard in `routes/sandbox.py`.
-
-### 21. What remained unclear
-
-This chapter was written by reading the code. These are the parts that were **not** checked or fall outside the assignment, so whoever reviews it knows where to look.
-
-1. **Modules outside the list** that appear in this chapter's code and were not read: `team_talk.py` and `orchestrator/` (exact team message limits, e.g., "5 per task"), `conversation_copies.py` and `turn_copies.py` (working copies), `task_store.py` (tables it shares with `ActivityStore`, see 17.1), `engines.py` (`discover_projects`, `process_group_kwargs`), `context.py` (`workspace_root`, `ensure_registered_project`), `project_access.py` (except `workspace_call`), `server_shared.py` (`max_upload_bytes_for`, `ALLOWED_UPLOAD_EXTS`), `commands.py`, `one_shot.py`, `diff_limit.py`, `diffstat.py`, `turn_changes.py`, `executor_permissions.py`, `abandoned_runs.py`, `run_journal.py`, and `prompt_queue.py`.
-2. **`middleware.py`** was only read on the lines that set permissions for setup, logs, terminal, and preview. Full authentication was not reviewed.
-3. **`builtin_skills/loro-para-agentes/SKILL.md`** (94 lines) was not read in full; its description in this chapter is based on its name and the code that installs it.
-4. **Tests** (`server/tests/`) were neither read nor run. This chapter is documentation: no code was changed.
-5. **`routes/sprint`** does not exist in the repository; there is nothing to document.
-6. **Timeout of `POST /git/generate-commit`:** the chapter does not verify how long the engine takes to answer; `one_shot.ask_without_tools` is treated as a black box.
-7. **Scheduled task watcher service:** the 30 s frequency is taken from `server.py:340`; it was not verified that the loop stops cleanly on server shutdown beyond task cancellation.
-8. **Untranslated strings** found in `setup_help.py` (section 19.2). They were not fixed: the assignment is to document, not change code.
-9. **Phrases from `spoken.py`**: the Spanish form of the phrases (section 18.2) was not verified phrase by phrase against `server_es.txt`.
-
-**Findings for the team to review** (not fixed, because the assignment was to document):
-
-- `POST /git/commit` returns 200 even if the `push` fails (section 14.7).
-- `POST /git/revert` deletes an untracked file without going through the trash (section 14.7).
-- `POST /git/stash` does not validate `action` against a fixed list (section 14.7).
-- `server.py:211-212` opens the same `turn-activity.sqlite3` for `ActivityStore` and `TaskStore` (section 17.1).
-- `POST /terminal/exec` runs any shell command when the remote terminal is enabled (section 20.2).
-- `/maintenance/clean` applies the owner check only to `logs`; the other categories remain open to any device with full control, from outside the computer (section 20.5).
-- Strings in `setup_help.py` without `i18n.t` (section 19.2).
-
-This list collects what showed up while reading; it is not a full security review, which the assignment did not ask for.
-
-
+Encrypted database backups are in `db_backup.py` (chapter 1, §13.5). Working copies are separate (`conversation_copies.py`, `turn_copies.py`, and the `data_dir/copies` folder used by `/fs/image`, `/fs/artifact`, and the Git routes to recognize managed copies). Copy isolation is decided in `scheduler` (`reserve_slot` with `isolate`) and apply or discard in `routes/sandbox.py`.
 
 ---
 # 5. Web client: pages, scripts, styles, local state, and tests
 
-> Technical chapter on the Loro web client (`server/loro_api/web`). It is written by reading the actual code as of the
-> writing date (2026-12-14). Wherever something could not be verified, it is stated explicitly under “Pending verification”
-> or “Pitfalls”. The server is not described here: routes are cited as the client calls them; their implementation is in
+> Technical chapter on the Loro web client (`server/loro_api/web`). The server is not described here: routes are cited as the client calls them; their implementation is in
 > chapters 01 to 04.
 
 ### Table of contents
@@ -5826,8 +5714,7 @@ This list collects what showed up while reading; it is not a full security revie
 19. [Web client tests](#19-web-client-tests)
 20. [Checking syntax and running without Node](#20-checking-syntax-and-running-without-node)
 21. [Known pitfalls](#21-known-pitfalls)
-22. [Pending verification and risks](#22-pending-verification-and-risks)
-23. [Checks performed in this review](#23-checks-performed-in-this-review)
+22. [Risks](#22-risks)
 
 ---
 
@@ -6115,8 +6002,6 @@ The `setup-*.js` files are fragments of the Settings page: they do not use `wind
 scope of `setup.html`. Their header states they are “classic scripts sharing globals with the other `setup-*.js`,
 loaded in order from `setup.html`”.
 
-Pending verification in detail: the contents of `setup-overview.js`, `setup-security.js`, and `setup-state.js`
-were only reviewed by their header and API calls (§7.1 and §15); each function was not read line by line.
 
 ---
 
@@ -6200,7 +6085,6 @@ data from the server when the socket announces a change, not on short timers. Th
 | Task stopwatch (`tick`) | `orchestrator.js` | 1 s |
 | Live mode waiting phrases | `live.js` | every few seconds while there is no response |
 
-Pending verification: the exact period of `FALLBACK_REFRESH_MS` (its value was not looked up).
 
 ### 8. The chat: `chat/01` to `chat/12`
 
@@ -6294,7 +6178,7 @@ The globals written by this part (`activeSafeMode`, `voxEngineNames`, `voxNewsCh
 
 - **Connection:** `setConnectionStatus(text, tone)` renders the status. `BRIEF_DISCONNECT_MS = 3000`: a brief drop
   shows nothing; after that the icon turns amber and a notice with “Retry” appears
-  (`watchConnection`, `retryConnection`, `showConnectionHelp`). The threshold is still to be decided with the owner (code comment).
+  (`watchConnection`, `retryConnection`, `showConnectionHelp`).
 - **Server card:** `paintServerStatus`, `updateServerCard`, `openServerAppearanceDialog` (server name and icon,
   `loro_server_name`, `loro_server_icon`).
 - **Badges:** `refreshInboxBadge` and `updatePendingProposalsBadge` (pending badges; the server supplies the counts).
@@ -6329,7 +6213,6 @@ The globals written by this part (`activeSafeMode`, `voxEngineNames`, `voxNewsCh
 - **Agent questions:** `pendingQuestions`, `pickQuestionOption`, `sendQuestionAnswers`, `replyToQuestion`,
   `renderReplyTo`, `sendQuickReply`. Answers are sent as normal text.
 - **Retries:** `retryPromptFrom`, `retryAssistantMsg`, `retryAssistantWithModel`, `errorCardHtml`, `copyErrorDetail`.
-- **Suggested replies:** `suggestedReplies`, `useSuggestedReply` (`suggested_replies`).
 - **Turn changes:** `loadTurnChanges`, `diffOfFile`, `toggleTurnDiff`: list of files touched in the response with their diff.
 - **Steps:** `toggleSteps`, `stepBlock`, `stepMark`, `showFullStep`, `eventLinesHtml`, `taskStatusChip`. An in-progress step
   shows a spinning circle, a finished one a green check, and a failed one a red mark (project rule).
@@ -6514,8 +6397,6 @@ when something is waiting for the owner (`setBadge`, `loadBadge`, `watchSuggesti
 When `orchestration_live` arrives over the socket, `LoroOrchLive.onSocket(ev)` updates only the task that changed.
 Team questions are answered with `/orchestrations/{id}/team/questions/{q}/answer`.
 
-Pending verification: not every function in `orchestrator-live.js` was read; endpoint names were taken from
-the call strings.
 
 #### 9.5 Plans, versions, and permissions
 
@@ -6577,7 +6458,6 @@ Memory categories: `entorno`, `trampa`, `preferencia`, `decision`, `ubicacion` (
 the stored value is the original, see §18). There is a budget notice (`budgetNotice`) when memory
 approaches the limit.
 
-Pending verification: the logic of each tab (`healthView`, `installedView`, `skillEditor`) was not read line by line.
 
 #### 11.2 Saved prompts and templates: `prompts.js`, `templates.js`
 
@@ -6757,7 +6637,6 @@ Live mode: talk without touching anything.
 
 Live shares the variables `isLiveOpen`, `isLiveListening`, `recognition`, `isStreaming`, and `messages` with `chat.html`.
 
-Pending verification: the exact timings for the countdown and spoken progress were not read.
 
 ### 15. Settings (`setup.html`) and welcome (`welcome.html`)
 
@@ -6806,8 +6685,6 @@ First run. Steps: engines (`engines-ui.js`), macOS permissions, pairing a device
 its state with `/api/setup/state` and `/api/setup/config`. It does not load `chat/*.js`, `presentation.css`, or
 daisyUI CSS: it uses `theme.css` and `vendor/tailwind.css`.
 
-Pending verification: the exact order of steps in `welcome.html` and its copy were not fully reviewed; the
-content of its inline `<script>` (line 67 onward) was not read.
 
 ### 16. Shared components
 
@@ -6838,9 +6715,6 @@ style `<dialog>` in individual module CSS. `test_web_prompts.py` checks that onl
 - `LoroToast` (in `dialog.js`): toast notifications stacked at the top right.
 - `LoroOwner` (in `dialog.js`): log of owner notices (`show`, `record`, `clear`), per its `return`.
 
-Pending verification: the exact relationship between `LoroOwner` and server notices (`owner_notice`, §8.3) was not
-traced to the end. The notification bell mentioned in the project rules (`openNotificationsCenter`) **does not
-exist in the current web code**; no reference was found.
 
 #### 16.4 `context-menu.js` (`LoroMenu`): single menu
 
@@ -6884,7 +6758,7 @@ columns can be dragged; `chat-split.js` uses it for the second conversation.
 #### 16.10 Remembered state
 
 Folds, widths, and tabs remember what the user left in `localStorage`, across refreshes as well
-(`test_web_remembered_state.py`, sprint 7). Examples: `loro_queue_folded`, `loro_repo_collapsed`, `loro_updates_help_open`,
+(`test_web_remembered_state.py`). Examples: `loro_queue_folded`, `loro_repo_collapsed`, `loro_updates_help_open`,
 `collapsed_groups`, `rp_width` per project.
 
 ### 17. Preferences and local storage
@@ -6894,7 +6768,7 @@ chat preferences). What follows is the inventory of what I found in the code. Wh
 
 | Key | Written by | Purpose |
 |---|---|---|
-| `loro_theme`, `loro_palette`, `loro_font`, `loro_brand`, `loro_chat_size`, `loro_chat_density`, `loro_chat_width`, `loro_activity_display`, `loro_show_tokens`, `loro_show_quota`, `loro_review_images`, `loro_compact_notice`, `loro_suggested_replies`, `loro_queue_start_folded`, `loro_stats_days` | `presentation.js` (`loro_<key>`) | Appearance and behavior (§5.3). |
+| `loro_theme`, `loro_palette`, `loro_font`, `loro_brand`, `loro_chat_size`, `loro_chat_density`, `loro_chat_width`, `loro_activity_display`, `loro_show_tokens`, `loro_show_quota`, `loro_review_images`, `loro_compact_notice`, `loro_queue_start_folded`, `loro_stats_days` | `presentation.js` (`loro_<key>`) | Appearance and behavior (§5.3). |
 | `loro_lang` | `i18n.js` | Language (`es`, `en`, or `auto`). Copied to a `loro_lang` cookie for the server. |
 | `loro_lang_server` | `i18n.js` | Last language the server had, as seen by this browser. If the server changes language, the browser adopts it, unless the owner picked another on this device. |
 | `loro_queue`, `loro_queue_folded` | `chat/02`, `chat/07` | Browser message queue and its folded state. |
@@ -6961,7 +6835,7 @@ Grouped by what they check:
 
 **Security, copy, and styles**
 
-- `test_web_escape.py`: escaping of data in inline handlers (`jsArg`, "optimization" sprint, A1).
+- `test_web_escape.py`: escaping of data in inline handlers (`jsArg`).
 - `test_web12_no_google_fonts.py`: WEB-12, no page loads styles or fonts from Google.
 - `test_web_i18n.py`: T21, every translated static text has its English version.
 - `test_web_prompts.py`: the prompt library only uses dialog pieces and styles that exist.
@@ -6978,7 +6852,7 @@ Grouped by what they check:
 - `test_web_task_status.py`: 68, how each executor report ends (fixed server code).
 - `test_web_chat_split.py`: pure logic of the second column (which event belongs to it, swap, remembered state).
 - `test_web_chat_tabs_order.py`: CAP-19, reordering tabs without losing any.
-- `test_web_remembered_state.py`: sprint 7, five controls remember what the user left.
+- `test_web_remembered_state.py`: five controls remember what the user left.
 - `test_web_wheel_latch.py`: the wheel stays on the element where it started.
 - `test_web_terminal_screen.py`: Loro's layer around xterm.js.
 
@@ -6995,11 +6869,9 @@ Grouped by what they check:
 - `test_web_subagents.py`: SUB-WEB, chip, card, Team tab, and parallel tools.
 - `test_web_knowledge_project.py`: C-79, with the orchestrator open, Knowledge requests the orchestration's project.
 
-What these tests **do not** cover: actual visual appearance (that belongs in screenshots and manual tests in
-`interno/sprints/`), page loading in Chrome (`scripts/verify_web_cdp.py`, with an isolated server),
+What these tests **do not** cover: actual visual appearance (that belongs in screenshots and manual tests), page loading in Chrome (`scripts/verify_web_cdp.py`, with an isolated server),
 and `static/` files without their own test (most of `setup-*.js` and `chat/0x`).
 
-Pending verification: it was not checked how many functions in `static/` are covered by tests, only what each header states.
 
 ### 20. Checking syntax and running without Node
 
@@ -7048,22 +6920,7 @@ Pending verification: it was not checked how many functions in `static/` are cov
 16. **Theme variable names.** Project documentation mentions `--vn-*`; the code uses `--lo-*` (§5.2).
     Searching for `--vn-` will find nothing.
 
-### 22. Pending verification and risks
-
-**Pending verification** (the code was not read in the required detail, or could not be confirmed):
-
-- `orchestrator.js` (2,281 lines) and `orchestrator-live.js` (1,361): documented by their functions and endpoints, not
-  function by function. The HTTP methods of some calls were not checked (only the paths are cited).
-- `knowledge.js` (734 lines), `repository.js` (558), `workspace.js` (863), `chat/08` (974), `chat/12` (894), and
-  `i18n.js` (2,582 lines, mostly the dictionary): only by header, functions, and calls.
-- `setup-overview.js`, `setup-security.js`, and `setup-state.js`: by header and API calls.
-- `welcome.html`: its inline `<script>` was not read.
-- Value of `FALLBACK_REFRESH_MS` and the Live mode countdown timers.
-- Whether the double write to the globals in §3 is intentional.
-- `presentation.js` and `chat.html` may apply theme classes at different times; the exact startup sequence was not checked.
-- Whether `test_c72f_parrot_icon.py` exists and covers the parrot drawing (cited in project documentation).
-
-**Risks:**
+### 22. Risks
 
 - **No compiler or reference checking:** a misspelled global only fails at runtime, in the
   browser. Tests cover certain pieces, not the whole client.
@@ -7074,27 +6931,11 @@ Pending verification: it was not checked how many functions in `static/` are cov
 - **Very large files** (`i18n.js`, `orchestrator.js`, `chat.html` with its `<style>`): hard to review in a single pass.
 - **No tests for `setup-*.js` and `chat/0x`:** most of their behavior is only checked manually.
 
-### 23. Checks performed in this review
-
-Code reading and read-only checks. No code was modified.
-
-- **Syntax of all 76 scripts** (`static/*.js` and `static/chat/*.js`, excluding `vendor/`) with `/opt/homebrew/bin/node --check`: 76 passed, 0 errors (Node v25.4.0).
-- **Inventory coverage:** each of the 76 files is named in the chapter (searched by filename; none missing).
-- **Web tests:** 27 files `server/tests/test_web*.py` (counted with `ls`). Their headers were read; **they were not run** (the chapter does not change code).
-- **Theme variables:** `--lo-` appears in `theme.css`, `chat.html`, and `themes.js`; `--vn-` does not appear in any web file.
-- **Endpoints:** taken from the call strings in each script; HTTP methods are only cited where the code or file header indicates them.
-- **Node in PATH:** `which node` returns nothing; the binary exists at `/opt/homebrew/bin/node`.
-
-
-
-
 ---
 # 6. Android App: Compose, Data, Networking, Voice, and Tests
 
-> Technical chapter on the Loro Android app (`app/`). It is written by reading the actual code in
-> `app/src/main/java/dev/sergiomoral/loro/` (≈54,000 lines in `main`), the resources, the manifest, the flavors,
-> `detekt.yml`, `app/build.gradle.kts`, the tests in `app/src/test`, and the CI workflow. When something is not
-> completely clear, it is stated explicitly in "To Verify" or in "Pitfalls". HTTP routes are cited as
+> Technical chapter on the Loro Android app (`app/`). It covers `app/src/main/java/dev/sergiomoral/loro/` (≈54,000 lines in `main`), the resources, the manifest, the flavors,
+> `detekt.yml`, `app/build.gradle.kts`, the tests in `app/src/test`, and the CI workflow. HTTP routes are cited as
 > used by `LoroApiClient`; the endpoints are described in chapters 01 to 04.
 
 ### Table of Contents
@@ -7117,8 +6958,7 @@ Code reading and read-only checks. No code was modified.
 16. [Unit tests](#16-unit-tests)
 17. [Signing and distribution](#17-signing-and-distribution)
 18. [Known pitfalls](#18-known-gotchas)
-19. [To verify and risks](#19-to-verify-and-risks)
-20. [Checks performed in this write-up](#20-checks-performed-while-writing-this-chapter)
+19. [Risks](#19-risks)
 
 ---
 
@@ -7138,7 +6978,6 @@ has a local message queue that survives app restarts. It shares the code editor 
 - "Controller" = an `internal` class that receives the ViewModel in its constructor (`ConnectionController`,
   `OrchestratorController`, etc.). Each owns a slice of state; visible state lives in a single
   `StateFlow<MainUiState>`.
-- Anything that could not be confirmed by reading the code is marked as **To verify**.
 
 **What it does not cover**: the server (chapters 01 to 04), the web client (`server/loro_api/web`), and branding in
 `branding/`. Endpoints are named here only from the client side.
@@ -7286,7 +7125,7 @@ Source: `app/src/main/AndroidManifest.xml`, `app/src/foss/AndroidManifest.xml`, 
 | `POST_NOTIFICATIONS` | notifications for finished tasks and pending decisions |
 | `POST_PROMOTED_NOTIFICATIONS` | Android 16: the ongoing notification of a task can be promoted to a "Live Update" (status bar chip) |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` | `TaskMonitorService` while a task runs with the app in the background |
-| `REQUEST_INSTALL_PACKAGES` | install a downloaded update (related to `UpdatesScreen`; exact flow is to be verified) |
+| `REQUEST_INSTALL_PACKAGES` | install a downloaded update (`UpdatesScreen`) |
 
 `<queries>` declares the speech recognition (`android.speech.RecognitionService`) and speech synthesis
 (`TTS_SERVICE`) services, required since Android 11 to discover them.
@@ -7422,7 +7261,7 @@ Each controller receives the ViewModel (or its `scope` and `state`) and does not
 | `ConnectionController` | `ui/ConnectionController.kt` | reconnection with backoff, brief and long disconnect notices, socket probing on resume |
 | `KnowledgeController` | `ui/KnowledgeController.kt` | memory, skills, proposals, and the project they belong to |
 | `ProjectFilesController` | `ui/ProjectFilesController.kt` | open diffs and re-reading them while a turn is working (throttled) |
-| `OrchestratorController` | `ui/OrchestratorController.kt` (684 lines) | follow an orchestration: events, messages, plans, principal profiles, handoffs |
+| `OrchestratorController` | `ui/OrchestratorController.kt` (710 lines) | follow an orchestration: events, messages, plans, principal profiles, handoffs |
 | `OrchestratorConfigController` | `ui/OrchestratorConfigController.kt` | orchestrator settings: profiles, context, aptitude suggestions |
 | `OrchestrationVersionsController` | `ui/OrchestrationVersionsController.kt` | versions of an orchestration (compare and apply one) |
 | `OrchestrationLiveController` | `ui/OrchestrationLiveController.kt` | the "Live" view of an orchestration and the team above the chat |
@@ -7444,17 +7283,17 @@ uses the ViewModel's `internal` properties.
 | File | Lines | Responsibility | Entry functions (examples) |
 |---|---:|---|---|
 | `MainViewModel.kt` | 1,825 | class, state, `init`, initial connection, settings, attachments, permissions, Live | `reconnectAndLoadContext`, `loadContext`, `sendCurrentMessage`, `respondPermission`, `setAppForeground` |
-| `MainViewModelQueue.kt` | 625 | message sending, local and server queue, `executePromptNow`, response watchdog | `sendPrompt`, `flushOutbox`, `tryFlushNextQueuedPrompt`, `executePromptNow`, `startStreamWatchdog` |
-| `MainViewModelEvents.kt` | 826 | events for a running turn, continuing in a copy, failures, and background notices | `handleWsEvent`, `followRemoteTurn`, `offerCopy`, `offerAfterReadOnly` |
-| `MainViewModelConversations.kt` | 582 | picking engine, project, and conversation; opening one; reattaching to a turn; folder browser | `selectEngine`, `selectProject`, `selectConversation`, `openConversation`, `resumeAfterReconnect` |
-| `MainViewModelGit.kt` | 420 | commits, `push`, step labels, terminal, and conversation actions | `submitGitCommit`, `runGitPush`, `generateAiCommitMessage` |
-| `MainViewModelRelay.kt` | 359 | handoffs to another agent, metrics, MCP, updates, and exporting a task | `openRelay`, `continueRelayInCopy`, `loadRelayPreview`, `closeRelay` |
-| `MainViewModelSession.kt` | 357 | model, mode, and effort; saved prompts; slash commands; server logs | `selectModel`, `selectMode`, `applyMode`, `selectEffort`, `onPromptsOpened` |
-| `MainViewModelVoice.kt` | 295 | dictation, Live mode, and the sandbox and sharing toggles | `toggleDictation`, `onSystemSpeechResult`, `startLiveMode`, `startLiveWhenReady` |
-| `MainViewModelKnowledge.kt` | 243 | quota and task hints, context options, interrupted runs, and stopping tasks | `dismissQuotaOffer`, `resumeAfterQuota`, `offerTaskHint`, `dismissCompactHint` |
-| `MainViewModelTools.kt` | 190 | shared content, artifacts, retries, and importing desktop conversations | `addSharedContent`, `openArtifact`, `retryPrompt`, `refreshQuota` |
+| `MainViewModelQueue.kt` | 706 | message sending, local and server queue, `executePromptNow`, response watchdog | `sendPrompt`, `flushOutbox`, `tryFlushNextQueuedPrompt`, `executePromptNow`, `startStreamWatchdog` |
+| `MainViewModelEvents.kt` | 862 | events for a running turn, continuing in a copy, failures, and background notices | `handleWsEvent`, `followRemoteTurn`, `offerCopy`, `offerAfterReadOnly` |
+| `MainViewModelConversations.kt` | 767 | picking engine, project, and conversation; opening one; reattaching to a turn; folder browser | `selectEngine`, `selectProject`, `selectConversation`, `openConversation`, `resumeAfterReconnect` |
+| `MainViewModelGit.kt` | 428 | commits, `push`, step labels, terminal, and conversation actions | `submitGitCommit`, `runGitPush`, `generateAiCommitMessage` |
+| `MainViewModelRelay.kt` | 383 | handoffs to another agent, metrics, MCP, updates, and exporting a task | `openRelay`, `continueRelayInCopy`, `loadRelayPreview`, `closeRelay` |
+| `MainViewModelSession.kt` | 397 | model, mode, and effort; saved prompts; slash commands; server logs | `selectModel`, `selectMode`, `applyMode`, `selectEffort`, `onPromptsOpened` |
+| `MainViewModelVoice.kt` | 303 | dictation, Live mode, and the sandbox and sharing toggles | `toggleDictation`, `onSystemSpeechResult`, `startLiveMode`, `startLiveWhenReady` |
+| `MainViewModelKnowledge.kt` | 288 | quota and task hints, context options, interrupted runs, and stopping tasks | `dismissQuotaOffer`, `resumeAfterQuota`, `offerTaskHint`, `dismissCompactHint` |
+| `MainViewModelTools.kt` | 191 | shared content, artifacts, retries, and importing desktop conversations | `addSharedContent`, `openArtifact`, `retryPrompt`, `refreshQuota` |
 | `MainViewModelOrchestrator.kt` | 42 | what the rest of the chat asks about the orchestrator | `isOrchestrating`, `markSeenOnScreen`, `ownerNoticeText`, `proposalRows` |
-| `MainViewModelOffline.kt` | 101 | encrypted copy of the latest conversations (UX-8) | `watchOfflineCopy`, `showLastChatFromCopy`, `forgetOfflineCopy` |
+| `MainViewModelOffline.kt` | 109 | encrypted copy of the latest conversations (UX-8) | `watchOfflineCopy`, `showLastChatFromCopy`, `forgetOfflineCopy` |
 | `MainViewModelDevices.kt` | 60 | notice for a newly paired device: confirm or revoke | `watchNewDevices`, `confirmNewDevice`, `revokeNewDevice` |
 | `MainViewModelArtifacts.kt` | 57 | project artifact gallery (CAP-23) | `refreshArtifacts`, `removeArtifact` |
 | `MainViewModelNotes.kt` | 31 | conversation notes, summary, and title (the calling logic is in `NotesActions`) | — |
@@ -7504,25 +7343,25 @@ responses; local persistence uses DataStore, SharedPreferences, and files in `fi
 | File (lines) | Purpose | Key classes |
 |---|---|---|
 | `ArtifactModels.kt` (27) | artifacts left by an agent in the project (plans, reports) | `ProjectArtifact`, `ProjectArtifactsResponse` |
-| `ChatModels.kt` (382) | messages, steps, questions, subagents, attachments, WebSocket events, and queue | `ChatMessage`, `AgentStep`, `WsEvent`, `QueuedPrompt`, `PendingAttachment`, `QuestionItem`, `ChecklistStep`, `SubagentBadge`, `UploadedImage` |
-| `ClientPreferences.kt` (151) | client preferences that belong to the app, not the server | `ClientPreferences`, `ChatStartup`, `ActivityDisplay`, `SpeechDetail`, `PillDetail`, `SpeechKind`; constant `MAX_SEND_COUNTDOWN_SECONDS = 3` |
-| `ConversationModels.kt` (215) | conversation lists, children, desktop/import conversations, transcripts | `ConversationItem`, `ConversationChild`, `DesktopConversationItem`, `ConversationsResponse`, `TranscriptMessage` |
-| `EngineModels.kt` (144) | engines, models, quotas, RAM and CPU, sessions | `EngineItem`, `EnginesResponse`, `ModelItem`, `ModelsResponse`, `SessionInfo`, `RamInfo`, `CpuInfo` |
-| `EngineNames.kt` (21) | short engine names in one place; connector engines take the name sent by the server | `object EngineNames` |
+| `ChatModels.kt` (410) | messages, steps, questions, subagents, attachments, WebSocket events, and queue | `ChatMessage`, `AgentStep`, `WsEvent`, `QueuedPrompt`, `PendingAttachment`, `QuestionItem`, `ChecklistStep`, `SubagentBadge`, `UploadedImage` |
+| `ClientPreferences.kt` (149) | client preferences that belong to the app, not the server | `ClientPreferences`, `ChatStartup`, `ActivityDisplay`, `SpeechDetail`, `PillDetail`, `SpeechKind`; constant `MAX_SEND_COUNTDOWN_SECONDS = 3` |
+| `ConversationModels.kt` (237) | conversation lists, children, desktop/import conversations, transcripts | `ConversationItem`, `ConversationChild`, `DesktopConversationItem`, `ConversationsResponse`, `TranscriptMessage` |
+| `EngineModels.kt` (223) | engines, models, quotas, RAM and CPU, sessions | `EngineItem`, `EnginesResponse`, `ModelItem`, `ModelsResponse`, `SessionInfo`, `RamInfo`, `CpuInfo` |
+| `EngineNames.kt` (22) | short engine names in one place; connector engines take the name sent by the server | `object EngineNames` |
 | `GitModels.kt` (168) | Git status, history, `stash`, worktrees, and commits | `GitWorkspaceStatus`, `GitWorkspaceFile`, `GitHistoryItem`, `GitStash`, `GitWorktree`, `GitActionResponse`, `GitGenerateCommitResponse` |
-| `InboxModels.kt` (95) | "Waiting for you" and recent activity | `InboxItem`, `InboxResponse`, `OwnerNotice`, `EndedRun`, `ActivityItem`, `ActivityEntry` |
-| `KnowledgeModels.kt` (252) | memory, skills, proposals, cross-engine handoffs, and linked tasks | `KnowledgeOverview`, `MemoryEntry`, `SkillInfo`, `HandoffPreview`, `RelayState`, `TaskLinks`, `TaskInfo` |
+| `InboxModels.kt` (115) | "Waiting for you" and recent activity | `InboxItem`, `InboxResponse`, `OwnerNotice`, `EndedRun`, `ActivityItem`, `ActivityEntry` |
+| `KnowledgeModels.kt` (263) | memory, skills, proposals, cross-engine handoffs, and linked tasks | `KnowledgeOverview`, `MemoryEntry`, `SkillInfo`, `HandoffPreview`, `RelayState`, `TaskLinks`, `TaskInfo` |
 | `OfflineChatCipher.kt` (36) | AES-GCM byte encryption for the offline copy; key comes from a provider (Keystore) | `OfflineChatCipher` |
-| `OfflineChatCodec.kt` (85) | serializes the offline copy and trims it (last messages and max output size) | `OFFLINE_MAX_MESSAGES`, `OfflineChat`, `OfflineMessage`, `OfflineStep` |
+| `OfflineChatCodec.kt` (101) | serializes the offline copy and trims it (last messages and max output size) | `OFFLINE_MAX_MESSAGES`, `OfflineChat`, `OfflineMessage`, `OfflineStep` |
 | `OfflineChatStore.kt` (90) | offline copy files per node and conversation; max conversations per node | `OfflineChatStore`, `OFFLINE_MAX_CONVERSATIONS = 20` |
-| `OrchestrationLive.kt` (427) | live state of an orchestration: tasks, team, decisions, and owner questions | `OrchestrationLiveView`, `LiveRun`, `LiveTeam`, `LiveDecision`, `LiveOwnerQuestion`, `LiveLastAction` |
-| `OrchestrationModels.kt` (271) | orchestrations, messages, plans, and detail | `OrchestrationItem`, `OrchestrationList`, `OrchestrationPlan`, `OrchestrationMessage`, `OrchestrationDetail` |
+| `OrchestrationLive.kt` (432) | live state of an orchestration: tasks, team, decisions, and owner questions | `OrchestrationLiveView`, `LiveRun`, `LiveTeam`, `LiveDecision`, `LiveOwnerQuestion`, `LiveLastAction` |
+| `OrchestrationModels.kt` (279) | orchestrations, messages, plans, and detail | `OrchestrationItem`, `OrchestrationList`, `OrchestrationPlan`, `OrchestrationMessage`, `OrchestrationDetail` |
 | `OrchestrationVersions.kt` (79) | versions of an orchestration for comparison | `OrchestrationVersions`, `OrchestrationVersion`, `VersionsPreview`, `VersionsResolved` |
 | `OrchestratorModels.kt` (262) | orchestrator profile, participants, executors, context options | `OrchestratorProfile`, `OrchestratorParticipant`, `OrchestratorExecutor`, `ContextChoice`, `ContextOptionsResponse` |
 | `ProjectModels.kt` (179) | projects, changes, files, containers, and folder browser | `ProjectItem`, `ProjectChanges`, `FsBrowseResponse`, `FsFilesResponse`, `DockerContainer` |
-| `QueueStore.kt` (92) | persisted local queue (SharedPreferences and attachment files) | `QueueStore`, `StoredPrompt`, `StoredAttachment`, `encodeQueue`, `decodeQueue` |
-| `ServerModels.kt` (215) | server status, scheduled tasks, storage, news, and metrics | `ScheduledTask`, `StorageUse`, `News`, `MetricItem`, `TokenRow` |
-| `SettingsRepository.kt` (222) | app and per-node settings; token encryption | `SettingsRepository`, `AppSettings`, `ServerNode`, `DEFAULT_SPEECH_SILENCE_SECONDS` |
+| `QueueStore.kt` (97) | persisted local queue (SharedPreferences and attachment files) | `QueueStore`, `StoredPrompt`, `StoredAttachment`, `encodeQueue`, `decodeQueue` |
+| `ServerModels.kt` (315) | server status, scheduled tasks, storage, news, and metrics | `ScheduledTask`, `StorageUse`, `News`, `MetricItem`, `TokenRow` |
+| `SettingsRepository.kt` (225) | app and per-node settings; token encryption | `SettingsRepository`, `AppSettings`, `ServerNode`, `DEFAULT_SPEECH_SILENCE_SECONDS` |
 | `SharedLanguage.kt` (12) | the server language is shared across clients; the phone calls "system" `auto` | `followSharedLanguage`, `sharedLanguageOf` |
 | `TerminalModels.kt` (50) | named terminals, profiles, and output | `NamedTerminal`, `TerminalInventory`, `TerminalOutput`, `TerminalProfile` |
 | `TokenCrypto.kt` (78) | encryption of the token and offline copies with an Android Keystore key | `TokenCrypto` |
@@ -7611,12 +7450,16 @@ For offline reading, the latest conversations are stored encrypted (UX-8):
 
 - **Where:** `filesDir/offline_chat/<hash(nodeId)>/<hash(conversationId)>.bin`. Names are hashes, not IDs.
 - **How many:** `OFFLINE_MAX_CONVERSATIONS = 20` per node; the oldest are deleted (`prune`).
-- **What:** only the last messages (`OFFLINE_MAX_MESSAGES`), and each step's output is trimmed
-  (`OFFLINE_MAX_OUTPUT_CHARS`).
+- **What:** only the last messages (`OFFLINE_MAX_MESSAGES`), with each step's output trimmed
+  (`OFFLINE_MAX_OUTPUT_CHARS`) and the cards of the answer: files sent, proof book, contract, checklist, subagents and
+  artifacts. It keeps neither the contents of the files nor what waits for an answer (questions, changes to apply): only
+  the server knows whether it is still pending.
 - **How:** `OfflineChatCodec` serializes; `OfflineChatCipher` encrypts; writes go to a `.tmp` file and are then renamed
   (atomic write).
-- **When used:** when the connection drops, `onConnectionChanged(false)` calls `showLastChatFromCopy()`, and the
-  screen shows the copy flagged as such (`offlineCopyShown`). When switching/deleting a node, `deleteNode` removes its
+- **When used:** on opening a conversation, while the server's history arrives (`paintOfflineCopy`), and when the
+  connection drops (`onConnectionChanged(false)` calls `showLastChatFromCopy()`). The screen shows it flagged as such
+  (`offlineCopyShown`). `loadHistoryOnce` joins the download already on its way instead of cancelling it on every
+  reconnection; one that takes over 30 s is replaced. When switching/deleting a node, `deleteNode` removes its
   folder.
 
 `OfflineChatStore.of(context)` returns a shared instance (`synchronized`).
@@ -7651,7 +7494,7 @@ sections (`// --- Knowledge ---`, `// --- Terminal ---`, etc.).
 | `NetworkMonitor.kt` (107) | watches the default network and emits "network restored" | `NetworkMonitor`, `shouldEmitOnCapabilitiesChanged` |
 | `RequestActivity.kt` (27) | counts in-flight requests for the loading bar; excludes background ones | `RequestActivity`, `isQuietRequest` |
 | `ServerFeatures.kt` (27) | which features the connected server supports (utility object; see the code) | `ServerFeatures` |
-| `UrlSafety.kt` (131) | validation of addresses, certificate fingerprints, and headers | `isValidCertPin`, `isWellFormedNodeUrl`, `checkNodeFields`, `previewCertificateTrusted` |
+| `UrlSafety.kt` (136) | validation of addresses, certificate fingerprints, and headers | `isValidCertPin`, `isWellFormedNodeUrl`, `checkNodeFields`, `previewCertificateTrusted` |
 | `ContentUriBody.kt` (36) | request body to upload a file arriving as a phone `content://` URI (by name and class) | `ContentUriBody` |
 
 #### 8.2 OkHttp client
@@ -7823,7 +7666,7 @@ server, it reattaches and reconnects. That way, a network drop mid-response does
 
 ### 9. Pairing and QR (`qr/`)
 
-Three files: `qr/QrPairingParser.kt` (61 lines), `qr/ScannedNode.kt` (36 lines), and the scanners in
+Three files: `qr/QrPairingParser.kt` (62 lines), `qr/ScannedNode.kt` (36 lines), and the scanners in
 `src/play` and `src/foss`.
 
 **QR format.** `parseQrPairing(raw)` accepts two forms:
@@ -7962,33 +7805,33 @@ Files in `ui/`:
 
 | File (lines) | Purpose | Entry |
 |---|---|---|
-| `ChatMessageList.kt` (560) | message list, in-chat search, follow-the-end | `ChatMessageList`, `ChatMessageSearch`, `FollowChatEnd` |
-| `ChatMessageRow.kt` (318) | a message row with its steps, attachments, permission, and actions | `ChatMessageRow`, `TaskStatusChip`, `splitQuote` |
+| `ChatMessageList.kt` (600) | message list, in-chat search, follow-the-end | `ChatMessageList`, `ChatMessageSearch`, `FollowChatEnd` |
+| `ChatMessageRow.kt` (355) | a message row with its steps, attachments, permission, and actions | `ChatMessageRow`, `TaskStatusChip`, `splitQuote` |
 | `ChatMessageActions.kt` (73) | actions on a message (copy, quote, read aloud) | `ChatMessageActions` |
-| `ChatPlaceholder.kt` (19) | what occupies the chat area (skeleton, welcome, list) | `ChatContent`, `chatContent` |
-| `ChatComposerBar.kt` (389) | composer card: text box, "+", model and mode, dictation, send/stop/Live | `ChatComposerBar`, `ModelModePill`, `ComposerVoiceButtons` |
+| `ChatPlaceholder.kt` (16) | what occupies the chat area (skeleton, welcome, list) | `ChatContent`, `chatContent` |
+| `ChatComposerBar.kt` (391) | composer card: text box, "+", model and mode, dictation, send/stop/Live | `ChatComposerBar`, `ModelModePill`, `ComposerVoiceButtons` |
 | `ChatComposerInput.kt` (200) | the text box with its dictation handling | `ChatComposerInput`, `ChatDictationWave` |
 | `UserMessageBubble.kt` (146) | user bubble with images, text, and actions | `UserMessageBubble` |
 | `AssistantTextBody.kt` (45) | reply text, with the "stopped" notice | `AssistantTextBody` |
 | `AssistantMessageParts.kt` (229) | bubble parts: avatar, plan, subagents, stop notice | `AssistantAvatar`, `ChecklistCard`, `StoppedNotice`, `ArtifactChips` |
-| `AssistantActionsRow.kt` (153) | row below a reply: time, listen, copy, regenerate, tokens | `AssistantActionsRow` |
-| `AssistantFollowUps.kt` (44) | what follows a reply: edited files, suggested replies, plan | `AssistantFollowUps` |
-| `AgentStepsBlock.kt` (428) | the step "pill" for a turn and the expandable list | `AgentStepsBlock`, `AgentStepRow`, `StepDetailPanel` |
+| `AssistantActionsRow.kt` (157) | row below a reply: time, listen, copy, regenerate, tokens | `AssistantActionsRow` |
+| `AssistantFollowUps.kt` (39) | what follows a reply: edited files, plan | `AssistantFollowUps` |
+| `AgentStepsBlock.kt` (463) | the step "pill" for a turn and the expandable list | `AgentStepsBlock`, `AgentStepRow`, `StepDetailPanel` |
 | `StepEntry.kt` (48) | a step list entry: one step or a parallel tool group | `StepEntry`, `groupParallelSteps` |
 | `StepsSummary.kt` (35) | what the steps did (UX-2), in pill order | `StepsSummary`, `stepBreakdown` |
 | `ParallelStepsGroup.kt` (110) | group of tools that ran at the same time | `ParallelStepsGroup`, `parallelTitle` |
-| `MessageExtras.kt` (468) | message attachments and images, interrupted-run card, thumbnails | `UriThumbnail`, `RemoteThumbnail`, `FullScreenImageDialog` |
-| `MessageCards.kt` (294) | cards inside a reply: Git change proposal, permission, downloadable files | `SandboxDraftCard`, `PermissionCard`, `DownloadableFilesList` |
+| `MessageExtras.kt` (472) | message attachments and images, interrupted-run card, thumbnails | `UriThumbnail`, `RemoteThumbnail`, `FullScreenImageDialog` |
+| `MessageCards.kt` (303) | cards inside a reply: Git change proposal, permission, downloadable files | `SandboxDraftCard`, `PermissionCard`, `DownloadableFilesList` |
 | `MessageTime.kt` (86) | message and step timestamps; the voice "aurora" | `MessageTimeLabel`, `formatElapsed`, `AuroraFollowingVoice` |
 | `ConversationMeters.kt` (159) | tokens, context meter and its dialogs; links between relayed conversations | `TokenBar`, `TokenDetailDialog`, `TaskLinksBar` |
-| `EditedFilesCard.kt` (220) | which files a turn changed and the card listing them | `EditedFilesCard`, `extractEditedPaths`, `turnStat` |
+| `EditedFilesCard.kt` (247) | which files a turn changed and the card listing them | `EditedFilesCard`, `extractEditedPaths`, `turnStat` |
 | `BatchSummaryLine.kt` (56) | the summary line for an orchestrator batch (C-51) | `batchLine` |
 | `ErrorText.kt` (36) | translates a technical error into what happened and what to do | `readableError` |
-| `RunningTurn.kt` (25) | whether a message already on screen is the running turn (to avoid duplicating it) | `isSamePrompt`, `messagesBeforeRunningTurn` |
+| `RunningTurn.kt` (51) | whether a message already on screen is the running turn (to avoid duplicating it) | `isSamePrompt`, `messagesBeforeRunningTurn` |
 | `FoldIcon.kt` (12) | fold and unfold icon | `foldIcon` |
 | `ImageFiles.kt` (13) | which paths are images the viewer can draw | `isImagePath`, `imageSampleSize` |
-| `ListIdentity.kt` (21) | stable identity for a list row | `ListIdentity` |
-| `LiveFoldRules.kt` (34) | fold rules for the "Worktree" view (same as web) | `liveFoldDefault`, `liveNewestFirst` |
+| `ListIdentity.kt` (24) | stable identity for a list row | `ListIdentity` |
+| `LiveFoldRules.kt` (39) | fold rules for the "Worktree" view (same as web) | `liveFoldDefault`, `liveNewestFirst` |
 | `RememberedState.kt` (218) | remembered state (folds, widths) with a preferences or in-memory store | `RememberedStore`, `PrefsRememberedStore`, `RememberedChoices` |
 
 **Gotcha in this group** (see §18): the composer does not show context memory; it goes in the reply footer (`ConversationMeters`).
@@ -7998,18 +7841,17 @@ Files in `ui/`:
 | File (lines) | Purpose | Entry |
 |---|---|---|
 | `MainBottomBar.kt` (169) | everything below the chat: queue, attachments, suggestions, notices, status bars, and composer | `MainBottomBar` |
-| `ComposerNotices.kt` (190) | notices above the composer: proposals, owner notices, long conversation, task hint | `ProposalHintBar`, `OwnerNoticeBar`, `CompactHintBar`, `TaskHintBar`, `BackgroundRunBar` |
-| `RunStatusBar.kt` (537) | bar above the input when the agent is waiting for something: questions, permissions, and diff viewers | `QuestionCard`, `ReplyToBar`, `QuoteBar` |
-| `QueuedPromptsBar.kt` (146) | waiting messages, with pause, edit, send now, and remove | `QueuedPromptsBar` |
-| `QueuedMessageEditor.kt` (165) | editor for a waiting message (text and attachments) | `QueuedMessageEditor` |
+| `ComposerNotices.kt` (192) | notices above the composer: proposals, owner notices, long conversation, task hint | `ProposalHintBar`, `OwnerNoticeBar`, `CompactHintBar`, `TaskHintBar`, `BackgroundRunBar` |
+| `RunStatusBar.kt` (541) | bar above the input when the agent is waiting for something: questions, permissions, and diff viewers | `QuestionCard`, `ReplyToBar`, `QuoteBar` |
+| `QueuedPromptsBar.kt` (155) | waiting messages, with pause, edit, send now, and remove | `QueuedPromptsBar` |
+| `QueuedMessageEditor.kt` (178) | editor for a waiting message (text and attachments) | `QueuedMessageEditor` |
 | `PendingAttachmentsRow.kt` (145) | thumbnails and chips for what is about to be attached | `PendingAttachmentsRow` |
-| `AttachmentSheet.kt` (258) | "+" sheet with attachment sources (camera, gallery, file, project folder) | `AttachmentSheet` |
+| `AttachmentSheet.kt` (288) | "+" sheet with attachment sources (camera, gallery, file, project folder) | `AttachmentSheet` |
 | `SlashMentionMenu.kt` (165) | suggestions for slash commands, saved prompts, and `@file` | `SlashMentionMenu` |
-| `SuggestedReplies.kt` (55) | suggested reply chips (if enabled in settings) | `SuggestedReplyChips`, `suggestedReplies` |
 | `PlanBar.kt` (96) | agent plan bar (done and pending steps) | `PlanBar`, `planPending` |
 | `QuestionAnswers.kt` (33) | how answers to multiple questions are combined | `combinedAnswers`, `questionReplyText` |
-| `QuotaNotice.kt` (41) | quota-exhausted notice text (C-59) | `quotaNoticeText`, `endedOutOfQuota` |
-| `QuotaBarEntry.kt` (145) | an orchestrator participant with its quota | `quotaBarEntries` |
+| `QuotaNotice.kt` (45) | quota-exhausted notice text (C-59) | `quotaNoticeText`, `endedOutOfQuota` |
+| `QuotaBarEntry.kt` (146) | an orchestrator participant with its quota | `quotaBarEntries` |
 | `QuotaFormatting.kt` (83) | the quota that counts for the active model and its window | `countedQuotaOf`, `quotaColor` |
 | `ConversationBucket.kt` (21) | conversation list groups (CAP-1) | `conversationBucket` |
 | `PermissionQueue.kt` (40) | queue of permission requests, to show them one by one (the class has no documentation of its own; see the code) | `PermissionQueue` |
@@ -8018,20 +7860,20 @@ Files in `ui/`:
 
 | File (lines) | Purpose | Entry |
 |---|---|---|
-| `MainScreen.kt` (219) | main screen and `MainScreenBody`; a message's "more" menu | `MainScreen`, `MessageMoreMenu` |
-| `MainChatLayout.kt` (157) | the chat with its drawer: top bar, message area, bottom bar, and notices | `MainChatLayout` |
-| `MainChatArea.kt` (184) | message area: skeleton, welcome, or list with search and scroll-to-bottom button | `MainChatArea` |
-| `MainTopBar.kt` (250) | chat top bar: menu, connection chip, project tools, audio, and actions | `MainTopBar`, `TopBarConnectionChip` |
-| `MainTopStrip.kt` (110) | strip of floating notices over the chat | `MainTopStrip` |
-| `MainDrawer.kt` (93) | conversation drawer | `MainDrawer` |
+| `MainScreen.kt` (221) | main screen and `MainScreenBody`; a message's "more" menu | `MainScreen`, `MessageMoreMenu` |
+| `MainChatLayout.kt` (171) | the chat with its drawer: top bar, message area, bottom bar, and notices | `MainChatLayout` |
+| `MainChatArea.kt` (207) | message area: skeleton, welcome, or list with search and scroll-to-bottom button | `MainChatArea` |
+| `MainTopBar.kt` (288) | chat top bar: menu, connection chip, project tools, audio, and actions | `MainTopBar`, `TopBarConnectionChip` |
+| `MainTopStrip.kt` (124) | strip of floating notices over the chat | `MainTopStrip` |
+| `MainDrawer.kt` (90) | conversation drawer | `MainDrawer` |
 | `components/NavigationDrawerContent.kt` (1 196) | drawer content: engines, projects, and conversations grouped by status; each engine's mark | `NavigationDrawerContent`, `engineMark` |
-| `MainScreenEffects.kt` (162) | Compose effects for the screen (initial load, connection notices, list) | `MainScreenEffects`, `rememberChatList`, `ConnectionSnackbars` |
+| `MainScreenEffects.kt` (184) | Compose effects for the screen (initial load, connection notices, list) | `MainScreenEffects`, `rememberChatList`, `ConnectionSnackbars` |
 | `MainScreenOverlays.kt` (1 005) | sheets, dialogs, and full-screen layers of the main screen | `MainScreenOverlays`, `MainExitConfirmation` |
 | `MainScreenUi.kt` (76) | transient state of chat controls, each property with its own read scope | `MainScreenUi` |
-| `MainBack.kt` (22) | what the "back" gesture closes when no sheet or layer is on top | `mainBackTarget`, `MainBackTarget` |
+| `MainBack.kt` (19) | what the "back" gesture closes when no sheet or layer is on top | `mainBackTarget`, `MainBackTarget` |
 | `MainLiveOverlay.kt` (81) | the Live voice screen over the chat | `MainLiveOverlay` |
 | `WelcomeState.kt` (290) | empty conversation: welcome, quick actions, and the composer quota outline | `EmptyWelcomeState`, `QuickActionChip`, `quotaOutline` |
-| `LoroSnackbar.kt` (97) | the app's own snackbar with the parrot and optional action | `LoroSnackbar`, `loroClipboard` |
+| `LoroSnackbar.kt` (102) | the app's own snackbar with the parrot and optional action | `LoroSnackbar`, `loroClipboard` |
 | `NewDeviceAlert.kt` (69) | notice of a newly paired device | `NewDeviceAlert` |
 | `FreshShare.kt` (11, at the package root) | is this a "freshly shared" submission? | `isFreshShare` |
 
@@ -8039,35 +7881,35 @@ Files in `ui/`:
 
 | File (lines) | Purpose | Entry |
 |---|---|---|
-| `OrchestratorController.kt` (684) | follow an orchestration in the chat: events, messages, plans, relays, principal | `OrchestratorController` |
-| `OrchestratorEvents.kt` (135) | orchestrator events as bubble lines | `OrchestratorEventLines`, `ReportFacts` |
+| `OrchestratorController.kt` (710) | follow an orchestration in the chat: events, messages, plans, relays, principal | `OrchestratorController` |
+| `OrchestratorEvents.kt` (137) | orchestrator events as bubble lines | `OrchestratorEventLines`, `ReportFacts` |
 | `OrchestratorEventRows.kt` (215) | event rows and their detail | `OrchestratorEventRows` |
 | `OrchestratorQueued.kt` (28) | follow an orchestrator message that was in the server queue | `followQueuedOrchestration` |
 | `OrchestratorReattach.kt` (254) | when and how to reattach an orchestration (SSE and `after_seq`) | `ReattachStep`, `reattachStep`, `StreamSeen` |
-| `OrchestratorStatus.kt` (109) | who is working in the orchestration (A1) | `OrchestratorStatus`, `TaskTone`, `taskStatusLook` |
+| `OrchestratorStatus.kt` (121) | who is working in the orchestration (A1) | `OrchestratorStatus`, `TaskTone`, `taskStatusLook` |
 | `OrchestratorSimpleSetup.kt` (74) | the simple orchestrator setup wizard | `OrchestratorSimpleSetup` |
 | `OrchestrationLiveController.kt` (282) | the "Live" view of an orchestration and the team card above the chat (CAP-12) | `OrchestrationLiveController`, `liveBadgeCount` |
 | `OrchestrationLiveGraph.kt` (98) | task lane graph: rows, lines, and columns | `liveGraphRows`, `LiveGraphRow` |
-| `OrchestrationLiveLayout.kt` (361) | task states, their color, and their words | `liveState`, `LiveStateInfo`, `liveTaskStateWords` |
+| `OrchestrationLiveLayout.kt` (376) | task states, their color, and their words | `liveState`, `LiveStateInfo`, `liveTaskStateWords` |
 | `OrchestrationVersionsController.kt` (56) | orchestration versions: preview and apply | `OrchestrationVersionsController` |
-| `OrchestratorConfigController.kt` (191) | orchestrator settings: profiles, context, and suggestions | `OrchestratorConfigController` |
+| `OrchestratorConfigController.kt` (212) | orchestrator settings: profiles, context, and suggestions | `OrchestratorConfigController` |
 | `OrchestratorBarSection.kt` (34) | orchestrator strip above the composer: team, context, and versions | `OrchestratorBarSection` |
 | `ConversationTeamController.kt` (100) | a conversation's team | `ConversationTeamController` |
-| `components/OrchestratorBar.kt` (468) | orchestrator bar: who is working, how full the principal is, batches | `OrchestratorBar`, `BatchesButton` |
-| `components/OrchestratorScreen.kt` (543) | orchestrator settings (simple screen, CAP-29) | `OrchestratorConfigScreen`, `ProfileChips` |
+| `components/OrchestratorBar.kt` (469) | orchestrator bar: who is working, how full the principal is, batches | `OrchestratorBar`, `BatchesButton` |
+| `components/OrchestratorScreen.kt` (545) | orchestrator settings (simple screen, CAP-29) | `OrchestratorConfigScreen`, `ProfileChips` |
 | `components/OrchestratorSimpleSections.kt` (349) | parts of simple settings: templates, "How it works", "Advanced" | `TemplateChoices`, `HowItWorksSection`, `EffortChoices` |
-| `components/OrchestrationLiveScreen.kt` (959) | full-screen live orchestration view | `OrchestrationLiveScreen`, `LiveSelection` |
-| `components/OrchestrationLiveCards.kt` (464) | live view cards: pane, header, section, and body | `LiveCardPane`, `LiveSection` |
-| `components/OrchestrationPlanCard.kt` (138) | plan awaiting response: approve, change, or cancel | `PlanCardHost`, `PlanAction` |
-| `components/OrchestrationVersions.kt` (304) | versions cards: who, what is applied, and what is discarded | `VersionsCardHost`, `versionsStatusText` |
+| `components/OrchestrationLiveScreen.kt` (979) | full-screen live orchestration view | `OrchestrationLiveScreen`, `LiveSelection` |
+| `components/OrchestrationLiveCards.kt` (499) | live view cards: pane, header, section, and body | `LiveCardPane`, `LiveSection` |
+| `components/OrchestrationPlanCard.kt` (139) | plan awaiting response: approve, change, or cancel | `PlanCardHost`, `PlanAction` |
+| `components/OrchestrationVersions.kt` (305) | versions cards: who, what is applied, and what is discarded | `VersionsCardHost`, `versionsStatusText` |
 | `components/OrchestrationCostViews.kt` (104) | cost and quota of an orchestration | `LiveCostBlock`, `quotaText` |
 | `components/TeamTalkViews.kt` (129) | answer to a team question and decisions | `TeamAnswerDialog`, `LiveDecisionItem` |
 | `components/BatchCards.kt` (102) | the "Batches" sheet: one card per batch | `BatchCards`, `OutcomeBar` |
-| `ui/SubagentsCard.kt` (188) | a turn's subagents card | `SubagentsCard`, `subagentsTitle` |
+| `ui/SubagentsCard.kt` (189) | a turn's subagents card | `SubagentsCard`, `subagentsTitle` |
 | `ui/SubagentsChip.kt` (91) | subagents chip and sheet | `SubagentsChip`, `SubagentsSheet` |
 | `ui/SubagentTeam.kt` (81) | merging subagents arriving in events | `subagentFromEvent`, `mergeSubagents` |
 | `components/PullRequestCard.kt` (117) | branch pull request with its checks and buttons to create and merge (CAP-16) | `PullRequestCard` |
-| `components/ModelAgentSheet.kt` (632) | pick model and agent for the orchestrator or a chat; groups variants of the same model | `ModelAgentSheet`, `groupBaseModels` |
+| `components/ModelAgentSheet.kt` (653) | pick model and agent for the orchestrator or a chat; groups variants of the same model | `ModelAgentSheet`, `groupBaseModels` |
 | `ui/MainViewModelOrchestrator.kt` (42) | what the rest of the chat asks the orchestrator | `isOrchestrating` |
 
 **Orchestrator state in the ViewModel.** `OrchestratorUiState` (in `MainViewModel.kt`) holds the open
@@ -8079,28 +7921,28 @@ events are lines, not steps (CAP-11).
 
 | File (lines) | Purpose | Entry |
 |---|---|---|
-| `ProjectFilesController.kt` (224) (ui) | open diffs and re-reading them during a turn | `ProjectFilesController` |
-| `components/DiffViewerSheet.kt` (870) | diff viewer: changed files, review comments (COD-01), and sending them to the agent | `DiffViewerSheet`, `ChangedFileList`, `StatText` |
-| `components/UnifiedDiffView.kt` (466) | a unified diff drawn row by row, with intraline | `UnifiedDiffView`, `gitPath` |
+| `ProjectFilesController.kt` (232) (ui) | open diffs and re-reading them during a turn | `ProjectFilesController` |
+| `components/DiffViewerSheet.kt` (852) | diff viewer: changed files, review comments (COD-01), and sending them to the agent | `DiffViewerSheet`, `ChangedFileList`, `StatText` |
+| `components/UnifiedDiffView.kt` (467) | a unified diff drawn row by row, with intraline | `UnifiedDiffView`, `gitPath` |
 | `components/GitHunkDiff.kt` (84) | diff with "stage", "unstage", or "discard" per hunk | `GitHunkDiff`, `ConfirmGitDialog` |
 | `components/GitWorkspacePanel.kt` (496) | Git panel: status, history, branches, and actions | `GitWorkspacePanel`, `GitSection` |
 | `components/GitSyncSection.kt` (119) | remote, stashed changes, and worktrees (COD-09, COD-10) | `GitSyncSection` |
 | `components/RepositoryPanel.kt` (918) | repository panel: branch lanes and commits, with their lane colors | `RepositoryPanel`, `laneColor` |
 | `components/FolderGroup.kt` (17) | folder of changed files, with its lines (CAP-14) | `FolderGroup`, `folderGroups` |
-| `components/CheckpointsDialog.kt` (95) | turns that changed the project with "revert to before this turn" | `CheckpointsDialog` |
+| `components/CheckpointsDialog.kt` (108) | turns that changed the project with "revert to before this turn" | `CheckpointsDialog` |
 | `components/ArtifactsPanel.kt` (161) | project artifacts gallery (CAP-23) | `ArtifactsPanel` |
 | `components/PreviewAddress.kt` (53) | address for a local web preview | `PreviewAddress`, `address`, `title` |
 | `components/WebPreviewScreen.kt` (371) | preview of a project web app at screen sizes | `WebPreviewScreen`, `initialTabs` |
 | `components/PathText.kt` (59) | file path: segments and start-ellipsis | `StartEllipsisText`, `StatusText`, `looksLikePath` |
-| `components/NewProjectFolderDialog.kt` (53) | folder name for a new project, with Git initialized unless disabled | `NewProjectFolderDialog` |
+| `components/NewProjectFolderDialog.kt` (54) | folder name for a new project, with Git initialized unless disabled | `NewProjectFolderDialog` |
 
 #### 11.6 Editor, workspace, and terminal
 
 | File (lines) | Purpose | Entry |
 |---|---|---|
 | `components/WorkspaceScreen.kt` (1 034) | workspace: file tree, tabs, search, and editing | `WorkspaceScreen`, `WorkspaceTab`, `WorkspaceFilesState`, `SearchScope` |
-| `components/WorkspaceUploads.kt` (45) | files uploaded to the project from the phone | `PendingUpload`, `uploadFolder` |
-| `components/CodeEditorView.kt` (209) | code editor (WebView with the editor shared with web) | `CodeEditorView`, `CodeEditorController`, `StaticPreview` |
+| `components/WorkspaceUploads.kt` (42) | files uploaded to the project from the phone | `PendingUpload`, `uploadFolder` |
+| `components/CodeEditorView.kt` (180) | code editor (WebView with the editor shared with web) | `CodeEditorView`, `CodeEditorController`, `StaticPreview` |
 | `components/CodeFileViewerDialog.kt` (238) | full-screen code file viewer, with two-finger zoom | `CodeFileViewerDialog`, `pinchZoomWithoutStealingScroll` |
 | `components/CodeHighlighter.kt` (476) | highlights code for the chat viewer (no WebView) | `CodeHighlighter`, `CodeKind`, `CodeToken` |
 | `components/EditorExtras.kt` (110) | editor toggles (`EditorOptions`) | `EditorOptionsDialog`, `keepsDraft` |
@@ -8109,42 +7951,42 @@ events are lines, not steps (CAP-11).
 | `components/ImageReviewScreen.kt` (154) | review images before attaching them | `ImageReviewScreen` |
 | `components/ZoomableImage.kt` (119) | image with zoom and pan clamped to the edge | `ZoomableImage`, `clampPan` |
 | `components/TerminalScreen.kt` (212) | full-screen terminal | `TerminalScreen` |
-| `components/TerminalWorkspacePanel.kt` (656) | terminal panel: tabs, profiles, commands, and "file:line" opening the editor | `TerminalWorkspacePanel`, `TerminalTab` |
-| `components/TerminalControls.kt` (135) | key bar (Ctrl, Esc, arrows) and terminal search | `TerminalToolbar`, `TerminalKeys`, `TerminalSearchBar` |
+| `components/TerminalWorkspacePanel.kt` (664) | terminal panel: tabs, profiles, commands, and "file:line" opening the editor | `TerminalWorkspacePanel`, `TerminalTab` |
+| `components/TerminalControls.kt` (120) | key bar (Ctrl, Esc, arrows) and terminal search | `TerminalToolbar`, `TerminalKeys`, `TerminalSearchBar` |
 | `components/TerminalText.kt` (135) | terminal colors and links | `TerminalTheme`, `terminalTheme`, `terminalLinks` |
 | `components/MermaidDiagramCard.kt` (423) | Mermaid diagram in a WebView with its bridge | `MermaidDiagramCard`, `buildMermaidHtml`, `MermaidJsBridge` |
 | `components/RichBlockHost.kt` (250) | rich blocks in a reply (`loro-actions`) and their host | `RichBlockHost`, `RichBlockView` |
 | `components/RichBlocks.kt` (155) | `loro-chart` and `loro-actions` blocks (CAP-22): model and JSON parsing | `ChartSpec`, `RichActionKind` |
-| `components/MarkdownText.kt` (510) | chat Markdown: paragraphs, lists, tables, and code | `MarkdownText`, `parseTableRow` |
+| `components/MarkdownText.kt` (582) | chat Markdown: paragraphs, lists, tables, and code | `MarkdownText`, `parseTableRow` |
 | `components/LiveLongText.kt` (97) | long text in Live with "show more" | `LiveLongText` |
 
 #### 11.7 Knowledge, memory, and skills
 
 | File (lines) | Purpose | Entry |
 |---|---|---|
-| `KnowledgeController.kt` (335) (ui) | which project uses memory and how each answer is saved | `knowledgeProjectFor`, `knowledgeAnswerFate` |
-| `components/KnowledgeScreen.kt` (579) | knowledge screen: memories, proposals, skills, and discover | `KnowledgeScreen`, `MemoryBudgetNotice` |
-| `components/SkillDiscovery.kt` (284) | discover skills and MCP in the catalog; install | `SkillDiscoveryTab`, `SkillCard` |
+| `KnowledgeController.kt` (360) (ui) | which project uses memory and how each answer is saved | `knowledgeProjectFor`, `knowledgeAnswerFate` |
+| `components/KnowledgeScreen.kt` (610) | knowledge screen: memories, proposals, skills, and discover | `KnowledgeScreen`, `MemoryBudgetNotice` |
+| `components/SkillDiscovery.kt` (273) | discover skills and MCP in the catalog; install | `SkillDiscoveryTab`, `SkillCard` |
 | `components/McpInstaller.kt` (315) | MCP server installer (C-100) | `McpInstaller`, `McpDiscoveryTab` |
 | `components/McpScreen.kt` (130) | MCP tools and project commands (lint, tests, build, deploy) | `McpScreen` |
 | `components/PromptTemplateDialog.kt` (87) | prompt templates with automatic variables | `PromptTemplateDialog`, `fillTemplate` |
 | `components/PromptsSheet.kt` (373) | saved prompts: list, edit, and use | `PromptsSheet`, `PromptEditorDialog` |
-| `components/RelaySheet.kt` (248) | hand off the task to another engine (relay) | `RelaySheet`, `RelayForm` |
-| `components/ScheduledTasksScreen.kt` (285) | scheduled tasks: create, edit, enable, and run | `ScheduledTasksScreen`, `scheduleText` |
-| `components/NotesActions.kt` (94) | notes, summary, and title of a conversation | `NotesActions`, `ConversationNotesDialog` |
-| `ui/MainViewModelKnowledge.kt` (243) | quotas, hints, and interrupted runs | `dismissQuotaOffer`, `resumeAfterQuota` |
+| `components/RelaySheet.kt` (238) | hand off the task to another engine (relay) | `RelaySheet`, `RelayForm` |
+| `components/ScheduledTasksScreen.kt` (625) | scheduled tasks: create, edit, enable, and run | `ScheduledTasksScreen`, `scheduleText` |
+| `components/NotesActions.kt` (95) | notes, summary, and title of a conversation | `NotesActions`, `ConversationNotesDialog` |
+| `ui/MainViewModelKnowledge.kt` (288) | quotas, hints, and interrupted runs | `dismissQuotaOffer`, `resumeAfterQuota` |
 
 #### 11.8 Settings, status, metrics, and maintenance
 
 | File (lines) | Purpose | Entry |
 |---|---|---|
-| `components/ClientSettingsPages.kt` (905) | client settings: two-column tile overview (`DashboardTile`), pages, switches | `ClientSettingsPage`, `SettingsSection` |
+| `components/ClientSettingsPages.kt` (838) | client settings: two-column tile overview (`DashboardTile`), pages, switches | `ClientSettingsPage`, `SettingsSection` |
 | `components/SettingsAndStatusScreen.kt` (1 229) | pages with their own screen (Updates, MCP, Storage), servers, and logs | `SettingsAndStatusScreen`, `NodeEditorDialog`, `SwitchRow` |
 | `components/SettingsHit.kt` (54) | Settings search: which page each result opens (UX-14) | `searchSettings`, `SettingsHit` |
-| `components/UpdatesScreen.kt` (185) | updates: the app, the server, and engine CLIs | `UpdatesScreen` |
-| `components/MaintenanceScreen.kt` (143) | server storage and diagnostics | `MaintenanceScreen`, `sizeText` |
+| `components/UpdatesScreen.kt` (222) | updates: the app, the server, and engine CLIs | `UpdatesScreen` |
+| `components/MaintenanceScreen.kt` (145) | server storage and diagnostics | `MaintenanceScreen`, `sizeText` |
 | `components/MetricsScreen.kt` (260) | statistics: relays, quota rejections, delegations, and proposals (counts only) | `MetricsScreen` |
-| `components/ServerNodeIcon.kt` (92) | node icons (Server, laptop, cloud…) | `ServerNodeIcon`, `serverIconVector` |
+| `components/ServerNodeIcon.kt` (90) | node icons (Server, laptop, cloud…) | `ServerNodeIcon`, `serverIconVector` |
 | `components/NotConnectingSheet.kt` (46) | what to check when the server is unreachable, with a summary to ask for help | `NotConnectingSheet` |
 | `components/StatusMark.kt` (80) | status mark (from most attention needed to least) | `StatusMark`, `engineState`, `SquaresLoader` |
 | `components/HelpBox.kt` (52) | collapsible step-by-step help; commands can be copied to run on the server | `HelpBox` |
@@ -8152,19 +7994,19 @@ events are lines, not steps (CAP-11).
 | `components/VoiceSettings.kt` (382) | voice settings: reading voice, speed, pitch, silence, and server voices | `VoiceSettingsPage`, `VoiceCard` |
 | `components/SpeechOnMac.kt` (112) | neural voices downloaded on the server, shared across settings rows | `SpeechModelsState`, `SpeechModelRow` |
 | `components/Recency.kt` (141) | list ordering (recent, name…) and its last-used label | `SortMode`, `sortedBy`, `lastUseLabel`, `SortPrefs` |
-| `ui/MainSettingsPage.kt` (137) | the Settings page with its subpages opened from the overview | `MainSettingsPage` |
+| `ui/MainSettingsPage.kt` (212) | the Settings page with its subpages opened from the overview | `MainSettingsPage` |
 
 #### 11.9 Live and on-screen voice
 
 | File (lines) | Purpose | Entry |
 |---|---|---|
-| `components/LiveVoiceOverlay.kt` (606) | Live screen: phase, transcript, pause, and countdown send | `LiveVoiceOverlay`, `LivePhase`, `PauseStepper` |
+| `components/LiveVoiceOverlay.kt` (590) | Live screen: phase, transcript, pause, and countdown send | `LiveVoiceOverlay`, `LivePhase`, `PauseStepper` |
 | `components/LiveFolds.kt` (153) | Live folds (remembered) | `LiveFolds`, `rememberLiveFolds`, `LiveFoldHeader` |
 | `components/LiveTaskTools.kt` (202) | task clock in Live and the stop button | `LiveTaskTools`, `rememberLiveClock`, `LiveStopIcon` |
 | `components/TeamTalkViews.kt` (129) | answer to a team question | `TeamAnswerDialog` |
-| `ui/LiveFoldRules.kt` (34) | fold rules (same as web) | `liveFoldDefault` |
-| `ui/MainViewModelVoice.kt` (295) | dictation, Live mode, pauses, and sending from voice | `toggleDictation`, `startLiveMode` |
-| `ui/ParrotState.kt` (112) | parrot states (poses) according to the turn | `ParrotState`, `parrotLoops`, `parrotMoves` |
+| `ui/LiveFoldRules.kt` (39) | fold rules (same as web) | `liveFoldDefault` |
+| `ui/MainViewModelVoice.kt` (303) | dictation, Live mode, pauses, and sending from voice | `toggleDictation`, `startLiveMode` |
+| `ui/ParrotState.kt` (120) | parrot states (poses) according to the turn | `ParrotState`, `parrotLoops`, `parrotMoves` |
 
 #### 11.10 Icons, branding, and visual utilities
 
@@ -8177,8 +8019,8 @@ events are lines, not steps (CAP-11).
 | `components/GeminiAuroraBackground.kt` (171) | aurora background | `GeminiAuroraBackground` |
 | `components/SwipeAway.kt` (46) | notice that can be swiped away | `Modifier.swipeAway` |
 | `components/FullScreenLayer.kt` (87) | full-screen layer owned by the activity (not `Dialog`) | `FullScreenHost`, `FullScreenLayer` |
-| `components/LoroSheets.kt` (713) | Loro sheets: `LoroBottomSheet` and the chat actions sheet | `LoroBottomSheet`, `ChatActionsSheet` |
-| `components/LoroComponents.kt` (659) | custom controls: buttons, fields, switches, sliders, segmented controls, checkboxes | `LoroTextButton`, `LoroTextField`, `LoroSwitch`, `LoroSlider`, `LoroSegmented`, `LoroCheckbox` |
+| `components/LoroSheets.kt` (686) | Loro sheets: `LoroBottomSheet` and the chat actions sheet | `LoroBottomSheet`, `ChatActionsSheet` |
+| `components/LoroComponents.kt` (704) | custom controls: buttons, fields, switches, sliders, segmented controls, checkboxes | `LoroTextButton`, `LoroTextField`, `LoroSwitch`, `LoroSlider`, `LoroSegmented`, `LoroCheckbox` |
 | `components/LoroIcons.kt` (45) | Loro icons (those not from Material) | — |
 
 **Custom controls.** Loro's controls live in `LoroComponents.kt` (§3.3 and §14). `LoroSegmented` does not split the
@@ -8210,9 +8052,9 @@ it stops). **Live mode** combines them into a conversation.
 | `SpeechText.kt` (79) | strips what should not be read (internal Loro blocks, proposals, file tags) | `withoutInternalBlocks`, `proposalStart` |
 | `SpeechAudioFocus.kt` (65) | requests and releases audio focus (other apps quiet down while Loro speaks) | `SpeechAudioFocus` |
 | `BargeInDetector.kt` (37) | detects user speech over playing audio (interruption) | `BargeInDetector` |
-| `VoiceBargeInMonitor.kt` (182) | watches the mic during playback to interrupt; disabled on outputs that feed back echo | `VoiceBargeInMonitor`, `isEchoingOutput`, `interruptionNeedsCare` |
+| `VoiceBargeInMonitor.kt` (183) | watches the mic during playback to interrupt; disabled on outputs that feed back echo | `VoiceBargeInMonitor`, `isEchoingOutput`, `interruptionNeedsCare` |
 | `VoiceCommand.kt` (94) | spoken commands handled by the app without an agent turn (repeat, skip, navigate) | `VoiceCommand`, `parseVoiceCommand`, `spokenLocalSummary` |
-| `PermissionVoice.kt` (50) | what a spoken reply means for a pending permission | `VoiceDecision`, `voicePermissionDecision` |
+| `PermissionVoice.kt` (47) | what a spoken reply means for a pending permission | `VoiceDecision`, `voicePermissionDecision` |
 | `VoiceDictionary.kt` (26) | corrections for words the recognizer commonly misses | `VoiceDictionary` |
 | `VoiceTimeline.kt` (34) | timestamps across the voice pipeline (latency diagnostics) | `VoiceTimeline` |
 
@@ -8263,8 +8105,8 @@ Ten files (≈900 lines).
 
 | File (lines) | Purpose | Key classes |
 |---|---|---|
-| `TaskMonitorService.kt` (304) | foreground service that follows a task while the app is backgrounded and notifies on completion, permissions, and quotas | `TaskMonitorService` |
-| `NotificationHelper.kt` (161) | channels and alerts for finished tasks and pending decisions; dismisses seen alerts | `NotificationHelper`, `isSeen` |
+| `TaskMonitorService.kt` (440) | foreground service that follows a task while the app is backgrounded and notifies on completion, permissions, and quotas | `TaskMonitorService` |
+| `NotificationHelper.kt` (170) | channels and alerts for finished tasks and pending decisions; dismisses seen alerts | `NotificationHelper`, `isSeen` |
 | `PermissionActionReceiver.kt` (68) | "Allow" and "Deny" buttons on the permission notification | `PermissionActionReceiver` |
 | `LiveTileService.kt` (39) | "Talk" Quick Settings tile | `LiveTileService` |
 | `LiveShortcuts.kt` (34) | app shortcuts into Live (see the code) | `LiveShortcuts` |
@@ -8290,7 +8132,7 @@ Ten files (≈900 lines).
 
 **Gotcha:** `TaskMonitorService.start` is called when the app moves to the background (`setAppForeground(false)`), and
 Android 12 and later restrict starting a foreground service from the background. If the system rejects it,
-the task is not tracked while the app is away. **Pending verification on device** (no instrumented test covers this).
+the task is not tracked while the app is away. No instrumented test covers this case.
 
 #### 13.3 Channels and notifications (`NotificationHelper`)
 
@@ -8380,7 +8222,6 @@ Material icons are used as `Icons.Rounded.*` and `Icons.AutoMirrored.Rounded.*`,
   (`ui/i18n/Dictionary.kt`, `getResourceAsStream("/loro_es.txt")`).
 - **`AppLanguage`** (`ui/i18n/AppLanguage.kt`): `choose(valor)` with `system`, which uses Spanish if the phone language is
   `es` and English otherwise. `SharedLanguage.kt` links it with the language shared by server clients.
-  Where the choice is stored exactly: **pending verification**.
 - **`tr(text)`** (`AppLanguage.kt:33`): returns the translation if the language is Spanish; the text as-is if
   English or if there is no entry. Uses a 2 000-entry LRU cache for patterns.
 - **`Text`** (`ui/i18n/Text.kt`): the Material `Text` wrapper that translates. Screens import it; outside Compose
@@ -8436,7 +8277,7 @@ All `.kt` files in `app/src/test` by package (name without extension; each test 
 | `data` | 9 | `AskUserQuestionTest`, `ClientPreferencesTest`, `EngineNamesTest`, `OfflineChatStoreTest`, `OrchestratorSettingsTest`, `PrincipalSentFilesTest`, `PullRequestMergeTest`, `QueueStoreTest`, `SharedLanguageTest` |
 | `network` | 10 | `CancellableCallTest`, `CarNetworkTest`, `CleartextGuardTest`, `DownloadToDiskTest`, `LoroHeadersTest`, `NetworkMonitorTest`, `RequestActivityTest`, `ServerFeaturesTest`, `UrlSafetyTest`, `WebSocketRaceTest` |
 | `qr` | 2 | `QrPairingLinkTest`, `ScannedNodeTest` |
-| `ui` | 54 | `BatchSummaryLineTest`, `ChatPlaceholderTest`, `ChatScrollEndCountTest`, `ConnectionControllerTest`, `DraftStoreTest`, `EditedFilesExtractionTest`, `ErrorTextTest`, `FreshShareTest`, `ImageFilesTest`, `ImageMarksTest`, `IntralineDiffTest`, `KnowledgeProjectTest`, `ListIdentityTest`, `LoroSenderTest`, `MainBackTest`, `MainScreenUiSavedTest`, `OrchestrationCostTest`, `OrchestrationLiveTest`, `OrchestrationRunsTest`, `OrchestratorChainsTest`, `OrchestratorEventsTest`, `OrchestratorReattachTest`, `OrchestratorSimpleSetupTest`, `OrchestratorStatusTest`, `OwnerNoticeTest`, `ParrotStateTest`, `PathTextTest`, `PermissionQueueTest`, `PermissionReplayTest`, `PlanBarTest`, `PreviewAddressTest`, `PromptTemplateTest`, `QueuePauseTest`, `QuotaNoticeTest`, `RememberedStateTest`, `RetryStatusTest`, `ReviewFixesTest`, `RunningTurnTest`, `SendNowOrchestrationTest`, `SentFilesTest`, `SplitQuoteTest`, `StepEntryTest`, `StepTimeTest`, `StepsSummaryTest`, `SubagentTeamTest`, `SuggestedRepliesTest`, `TeamTalkTest`, `TerminalTextTest`, `ToolbarAudioStateTest`, `TrPatternTest`, `TranslatedTextImportTest`, `TurnChangesStatTest`, `UploadFolderTest`, `ZoomableImageTest` |
+| `ui` | 53 | `BatchSummaryLineTest`, `ChatPlaceholderTest`, `ChatScrollEndCountTest`, `ConnectionControllerTest`, `DraftStoreTest`, `EditedFilesExtractionTest`, `ErrorTextTest`, `FreshShareTest`, `ImageFilesTest`, `ImageMarksTest`, `IntralineDiffTest`, `KnowledgeProjectTest`, `ListIdentityTest`, `LoroSenderTest`, `MainBackTest`, `MainScreenUiSavedTest`, `OrchestrationCostTest`, `OrchestrationLiveTest`, `OrchestrationRunsTest`, `OrchestratorChainsTest`, `OrchestratorEventsTest`, `OrchestratorReattachTest`, `OrchestratorSimpleSetupTest`, `OrchestratorStatusTest`, `OwnerNoticeTest`, `ParrotStateTest`, `PathTextTest`, `PermissionQueueTest`, `PermissionReplayTest`, `PlanBarTest`, `PreviewAddressTest`, `PromptTemplateTest`, `QueuePauseTest`, `QuotaNoticeTest`, `RememberedStateTest`, `RetryStatusTest`, `ReviewFixesTest`, `RunningTurnTest`, `SendNowOrchestrationTest`, `SentFilesTest`, `SplitQuoteTest`, `StepEntryTest`, `StepTimeTest`, `StepsSummaryTest`, `SubagentTeamTest`, `TeamTalkTest`, `TerminalTextTest`, `ToolbarAudioStateTest`, `TrPatternTest`, `TranslatedTextImportTest`, `TurnChangesStatTest`, `UploadFolderTest`, `ZoomableImageTest` |
 | `ui.components` | 21 | `CodeBlockContrastTest`, `CodeHighlighterTest`, `CodeViewerZoomTest`, `ColorParrotTest`, `ConversationBucketsTest`, `FileLinkTest`, `FolderGroupsTest`, `GitPathTest`, `MermaidDiagramTest`, `MisleadingLinkTest`, `ModelAgentSheetGroupTest`, `OrchestrationPlanCardTest`, `OrchestrationVersionsTest`, `OrchestratorQuotaBarsTest`, `PreviewNavigationTest`, `QuestionAnswersTest`, `QuotaScopeTest`, `RecencyTest`, `ReviewMessageTest`, `RichBlocksTest`, `SettingsIndexTest` |
 | `ui.i18n` | 2 | `CoverageTest`, `TranslationTest` |
 | `ui.theme` | 2 | `PaletteContrastTest`, `ThemeCatalogTest` |
@@ -8456,15 +8297,13 @@ the emulator or phone.
 
 - **Release signing:** the repository **does not define** `signingConfigs` and contains neither a keystore nor `keystore.properties`
   (verified with `grep` across `app/build.gradle.kts`, `build.gradle.kts`, and `settings.gradle.kts`). The release APK
-  signing workflow happens outside the repository. **Pending verification:** where the keystore lives
-  and who manages it.
+  signing workflow happens outside the repository.
 - **Debug build:** `assemblePlayDebug` is signed with the default Android debug key.
 - **`release`:** `isMinifyEnabled = false` and `proguardFiles(getDefaultProguardFile(…), "proguard-rules.pro")`.
   **`app/proguard-rules.pro` does not exist.** While minification is off, the file is unused, but
   any attempt to enable it will fail or lack rules. Risk logged in §19.
 - **Version:** `versionCode` and `versionName` hardcoded in `app/build.gradle.kts`. The `foss` flavor appends `-foss` to the name.
-- **Updates:** `UpdatesScreen` shows the version of the app, the server, and the engine CLIs; the `REQUEST_INSTALL_PACKAGES` permission is declared. Pending verification of the full download and install flow (`UpdatesScreen`
-  and the update server have not been read in detail).
+- **Updates:** `UpdatesScreen` shows the version of the app, the server, and the engine CLIs; the `REQUEST_INSTALL_PACKAGES` permission is declared.
 - **Owner distribution:** the `playDebug` APK is delivered manually to the owner's phone.
 
 ---
@@ -8511,28 +8350,7 @@ Each gotcha is listed with its symptom and fix. Those coming from the code have 
 
 ---
 
-### 19. To verify and risks
-
-**To verify**
-
-- **Release signing:** where the keystore lives and how the release APK is signed (§17). The repository does not
-  contain it.
-- **Missing `proguard-rules.pro`:** `release` references it and it does not exist. While `isMinifyEnabled` is `false` it does not
-  affect the build; if someone enables it, it will fail or lack rules. Low risk, real debt.
-- **`done_with_patch_pending` (C-94):** the report state announced on the board does not appear in `app/`. When the
-  server emits it, it will need to be treated as "pending" rather than as a failure.
-- **`UpdatesScreen` and the update flow:** download, package verification, and installation have not been read in
-  detail.
-- **`StepUp` and settings:** it has not been checked which actions ask for biometric confirmation besides those at
-  `MainViewModel.kt:1571`.
-- **`MacRecording.kt`:** the name suggests recording "for the Mac", but the file records on the phone with
-  `AudioRecord` and detects end of speech. It is described by what it does, not by its name.
-- **`TooManyFunctions` ratio:** `MainViewModel.kt` and other large classes are in the baseline; how many new private
-  functions were added since the last baseline has not been measured.
-- **`MainUiState`:** has about 140 fields. It has not been reviewed whether any are redundant with controller
-  states (risk of two sources of truth).
-
-**Risks**
+### 19. Risks
 
 | Risk | Impact | Current mitigation |
 |---|---|---|
@@ -8544,30 +8362,149 @@ Each gotcha is listed with its symptom and fix. Those coming from the code have 
 
 ---
 
-### 20. Checks performed while writing this chapter
+---
 
-This section describes what was done to write the chapter. The results of each check are summarized here.
+# 7. Bots, trust, and new engines (0.9)
 
-- **File inventory:** `find app/src -name "*.kt"` and count per folder (115 test files; 54 000 lines of
-  `main`; 5 742 of `test`).
-- **Top-level declarations:** classes, objects, and functions were extracted from each file with `grep` to
-  describe their purpose. Each file's description is based on its header, declarations, and the code read
-  at key points (ViewModel, network client, encryption, queue, reconnect, service, voice, i18n).
-- **Files read in detail:** `network/LoroApiClient.kt` (configuration, TLS, pairing, WebSocket, and terminal),
-  `network/CarNetwork.kt`, `network/NetworkMonitor.kt`, `ui/ConnectionController.kt`, `ui/MainViewModel.kt` (state,
-  `init`, `setAppForeground`, `reconnectAndLoadContext`), `ui/MainViewModelQueue.kt` (`sendPrompt`, `flushOutbox`,
-  `startStreamWatchdog`), `ui/MainViewModelEvents.kt` (event types), `data/SettingsRepository.kt`,
-  `data/TokenCrypto.kt`, `data/QueueStore.kt`, `data/ChatModels.kt` (`QueuedPrompt`, `WsEvent`), `util/TaskMonitorService.kt`,
-  `util/NotificationHelper.kt`, `util/PermissionActionReceiver.kt`, `util/StepUp.kt`, `voice/VoiceManager.kt`,
-  `voice/SpeechPlayback.kt`, `voice/VoiceDictation.kt`, `qr/QrPairingParser.kt`, `ui/i18n/AppLanguage.kt`,
-  `ui/i18n/Dictionary.kt`, `LoroApp.kt`, `MainActivity.kt` (intents, `onCreate`, orientation),
-  `app/build.gradle.kts`, `gradle/libs.versions.toml`, `detekt.yml`, `detekt-baseline.xml`, `app/src/main/AndroidManifest.xml`,
-  `app/src/foss/AndroidManifest.xml`, `.github/workflows/ci.yml`, `scripts/loro-check.sh`.
-- **Specific checks:** `grep` for `signingConfig` and `keystore` (no hits in the gradle files); existence of
-  `app/proguard-rules.pro` (does not exist) and `app/src/androidTest` (does not exist); count of `loro_es.txt` entries
-  (2 201 lines, 2 186 with `=>`); count of detekt baseline entries (99 `<ID>`).
-- **Other checks:** `grep` for `done_with_patch` in `app/` (no hits: only `done_with_problems` appears);
-  count of `MainUiState` fields (142 `val` lines between lines 87 and 283); queue routes in `queueAction`
-  (`PATCH`/`DELETE /queue/{id}`, `POST /queue/resume`, `DELETE /queue`); `network_security_config.xml` (cleartext
-  base config and comment pointing to `UrlSafety.kt`); `qr/ScannedNode.kt` (`mergeScannedNode`, `confirmationFor`).
-- **Nothing was compiled or executed.** This chapter changes no code and does not run Gradle.
+What arrived in 0.9 and did not fit the earlier chapters. All modules live in `server/loro_api/`; routes in `routes/`.
+
+## Chapter contents
+
+1. [Bots: posts, history, templates, and triggers](#71-bots-posts-history-templates-and-triggers)
+2. [Trust: proof book, contract, loop watch, and cross review](#72-trust-proof-book-contract-loop-watch-and-cross-review)
+3. [System limits, outside content, and network egress](#73-system-limits-outside-content-and-network-egress)
+4. [Engines: canary, helper, ACP, local models, and comparison](#74-engines-canary-helper-acp-local-models-and-comparison)
+5. [Working memory: task state, corrections, and case bank](#75-working-memory-task-state-corrections-and-case-bank)
+6. [Clients](#76-clients)
+7. [New data files](#77-new-data-files)
+8. [Other modules and routes](#78-other-modules-and-routes)
+
+## 7.1 Bots: posts, history, templates, and triggers
+
+- **`team_posts.py`.** A post is a scheduled task with a name, a mandate (folder zones, what it may touch, a daily run cap) and a way of reporting. It lives in `schedules.json` next to ordinary tasks; `is_post()` tells them apart. `may_run()` enforces the daily cap with `recent_runs()`; `seal()`/`sealed_environment()` lock the post's folder while it works; `brief()` and `experience_brief()` build the assignment with what the post has already lived through. `avatar_of()` picks the face (one of the twelve in `static/avatars`).
+- **`team_history.py`.** `team-history.json`: three histories per post (runs, reports, and the owner's decisions). After `STREAK = 5` successes in a row it proposes more autonomy; the proposal is accepted or dismissed with `/team/posts/{id}/proposal`. `used_tokens()` adds up each run's usage.
+- **`team_templates.py`.** The templates (Change guardian, Reviewer, etc.). Posts are created disabled; texts are translated per request into the client's language.
+- **`team_triggers.py`.** Triggers besides the schedule: `day_start`, commit and branch change, `check_failed`, `disk_low`, and `quota_low`. Watched by code (no quota spent), batched when several arrive within minutes, and only the owner's turns count (the posts' own turns wake nobody). State in `team-triggers.json`.
+- **`secretary.py`.** The report is gathered by code; the cheapest model is called to summarise it only when there is something new.
+- **Routes.** `/schedules` (GET, POST, PUT, PATCH, DELETE, `/{id}/run`, `/resume`); the GET adds `recent_results` and `working`. `/team/templates`, `/team/posts/{id}/history`, `/team/posts/{id}/proposal`. Each run records `minutes` and `tokens`; `follow_task` final statuses are `reported`, `failed`, and `stopped`.
+
+## 7.2 Trust: proof book, contract, loop watch, and cross review
+
+- **`proof_book.py`.** Reads the turn's steps and classifies what the agent claims to have checked: `verified`, `failed`, `masked` (cannot be confirmed: the exit code is not the check's own and its output does not say how it ended), `partial`, `stale` (changes came afterwards), and `unverified`, plus warnings. The Claude adapter keeps the step's full command (`MAX_COMMAND = 8000`) so the book sees tests at the end of long commands.
+- **`task_contract.py`.** Task contract: criteria as commands that must exit 0; up to 3 correction rounds; commands never change once approved. `contracts.json` (200 kept). Routes: `/contracts`, `/contracts/draft`, `/contracts/{id}/cancel`, `/conversations/{cid}/contract`.
+- **`loop_watch.py`.** A pure function that spots the agent going round in circles (same command, same failure). It only informs; it never stops the turn.
+- **`cross_review.py`** and **`makers.py`.** Adversarial review: asks a model from another maker (`makers` knows who makes each model) and parses the verdict.
+- **`knowledge_stale.py`.** Flags as possibly stale what was learned about files that have since changed: one Git query per commit, 2 s at most.
+- **`day_after.py`.** Next-day review: `day-after.json`, off by default, at most one every 30 minutes and six a day.
+
+## 7.3 System limits, outside content, and network egress
+
+- **`system_limits.py`.** Confines the engine with the operating system: Seatbelt (`sandbox-exec`) on macOS, with the engines' own sandboxes turned off inside; bwrap on Linux (network not limited); nothing on Windows. Routes: `/security/limits` (GET, PUT).
+- **`outside_content.py`.** When the turn has read outside content (web, downloaded files), it is marked tainted and Git writes and project actions start asking.
+- **`egress_proxy.py`.** Local CONNECT proxy on 127.0.0.1 with an allow list of domains; it remembers refusals. It leaves `localhost` open to the engine (B7, deferred).
+
+## 7.4 Engines: canary, helper, ACP, local models, and comparison
+
+- **`engine_canary.py`.** Checks each engine with answer and read requests through the real adapter. The "tap" (`Loro --canary-tap`) captures raw output. It tells broken apart from "its output changed shape" by comparing with `engine_canary_shapes.json`; the result goes to `engine-canary.json`. Routes: `/engine-canary`, `/engine-canary/run`.
+- **`helper_engine.py`.** Helper engine for cheap jobs: none by default, read-only `one_shot`, never reviews.
+- **`acp_engines.py`.** More engines through ACP: a fixed list taken from the ACP registry; Loro never installs them. Routes: `/engines/acp`, `/engines/acp/{agent_id}` (POST, DELETE).
+- **`local_models.py`.** Recognises local models by provider prefix or a localhost `baseURL`.
+- **`model_compare.py`.** Replays case-bank tasks with another model: calibration first, two repetitions per case. `model-comparisons.json` and the `comparisons/` folder. Routes: `/models/comparisons` (GET, POST, `/stop`, `/{id}/adopt`, `/{id}/dismiss`).
+
+## 7.5 Working memory: task state, corrections, and case bank
+
+- **`task_state.py`.** `task_state/<engine>/<cid>.json`; written only by the agent through `loro_save_state`. Routes: `/conversations/{cid}/task-state` (GET, DELETE).
+- **`corrections.py`.** `corrections.sqlite3`: the owner's corrections; reasons are kept 90 days and, after three similar ones, a rule is proposed.
+- **`case_bank.py`.** `cases.sqlite3` and the Git refs `refs/loro/cases/<id>`: real tasks later used to compare models. Routes: `/cases/summary`, DELETE `/cases`.
+
+## 7.6 Clients
+
+- **Web** (`server/loro_api/web/static/`): `schedules.js` (Bots: bot board, team figures, bot page, templates, and the post/task form), `team-avatars.js` (`LoroAvatars`: daisyUI avatar with state ring, dot, and badge), `avatars/*.svg`, `proof-book.js`, `task-contract.js`, `loop-notice.js`, `model-compare.js`, and `tab-status.js` (the browser tab tells how the conversation is going: title and a coloured dot on the icon, from the same state as the parrot).
+- **Android:** `ui/components/TeamBots.kt` (`BotAvatar`, `BotTile`, `TeamSummary`, `BotBoard`, `BotPage`, `TemplateChip`) and `ui/components/ScheduledTasksScreen.kt`; faces are `res/drawable-nodpi/bot_<id>.webp`.
+- **Faces:** `tools/avatar-build/` (`loro-faces.mjs` draws the twelve, `build.mjs` renders SVG and 256 px WebP with sharp). Regenerate with `npm run build`; the output is committed, so neither web nor Android depends on anything external.
+
+## 7.7 New data files
+
+In the data folder: `team-history.json`, `team-triggers.json`, `contracts.json`, `engine-canary.json`, `model-comparisons.json`, `comparisons/`, `task_state/`, `corrections.sqlite3`, `cases.sqlite3`, and `day-after.json`. Posts stay in `schedules.json`.
+
+## 7.8 Other modules and routes
+
+Small pieces the previous chapters do not name.
+
+**Server**
+
+| File | What for |
+|---|---|
+| `activity_titles.py` | Short titles for the rows of Activity. |
+| `app_update.py` | Updating the packaged app on macOS, Windows and Linux. |
+| `compressed.py` | Compressed JSON answers for the clients that accept them. |
+| `delegation_title.py` | The title a delegated task is shown with. |
+| `doctor.py` | The report of `loro doctor`: never keys, tokens or messages. |
+| `engine_paths.py` | Finding an engine's program when it is not on the server's `PATH`. |
+| `knowledge_paths.py` | The project files a memory talks about. |
+| `launch.py` | How Loro starts itself: packaged, from source or installed with pip. |
+| `model_names.py` | The names each engine gives its models, remembered by id. |
+| `one_shot.py` | One-off answers from an engine that must not act (commit messages, summaries). |
+| `performance.py` | Memory and processor of the server and of the engines it started. |
+| `recency.py` | When a conversation or a project was last used, and when it is archived on its own. |
+| `running_loro.py` | Restarting the Loro that was already open when the install command is repeated. |
+| `self_restart.py` | Starting Loro again as another process. |
+| `shell_run.py` | Running a project's commands with each system's own shell. |
+| `speech_wheels.py` | The pinned releases of `sherpa-onnx`. |
+| `stream_lines.py` | Reading an engine's output line by line without a huge one ending the turn. |
+| `task_export.py` | Exporting a whole task to Markdown, with its secrets redacted. |
+| `adapters/stoppable.py` | «Stop» also for what has no process of its own, such as compacting. |
+| `routes/cases.py`, `routes/comparisons.py`, `routes/contracts.py`, `routes/loops.py`, `routes/performance.py` | The routes of the case bank, the comparisons, the contracts, the loop detective and performance. |
+
+**Web (`web/static/`)**
+
+| File | What for |
+|---|---|
+| `activity-cards.js` | Activity cards. |
+| `button-icons.js` | The icon of every action button, in a single list. |
+| `corrections.js` | The question «Why?» when changes are discarded. |
+| `cross-review.js` | The badge and the action of the cross review. |
+| `model-names.js` | Models with the name their engine gives them. |
+| `review-steps.js` | The steps of the final review, folded into one line. |
+| `setup-acp.js`, `setup-automation.js`, `setup-limits.js` | Settings: more engines, Automation and System limits. |
+| `task-state.js` | The chip that says a turn went on from the saved state. |
+
+**Android**
+
+| File | What for |
+|---|---|
+| `ActivityCards.kt`, `ActivityCardViews.kt` | Activity cards: rules and drawing. |
+| `AcpEnginesCard.kt`, `HelperEngineCard.kt`, `EngineCanary.kt`, `EngineCanaryCard.kt` | More engines, helper engine and canary. |
+| `AutomationSetting.kt`, `AutomationState.kt`, `AutomationCard.kt` | The Automation settings. |
+| `BackgroundRunNotice.kt` | The turn that already answered and waits for background commands. |
+| `ButtonIcons.kt`, `PanelSection.kt`, `WorkspaceToolTab.kt` | Shared pieces: the icon of each button, the section header and the panel tab. |
+| `ChatHistoryOutcomes.kt` | Bringing back the failures an engine's history leaves out. |
+| `ComparisonModels.kt`, `ModelComparisonSection.kt` | Comparing models. |
+| `ContractModels.kt`, `ContractEditor.kt`, `ContractEditorDialog.kt`, `ContractCard.kt` | The task contract. |
+| `CrossReviewStart.kt`, `CrossReviewState.kt`, `CrossReviewBadgeKind.kt`, `ReviewSteps.kt` | The cross review and the steps of the final review. |
+| `KeepAwakeSetting.kt`, `KeepAwakeState.kt`, `KeepAwakeCard.kt`, `ServerIconOption.kt`, `ServerPrefs.kt`, `ServerPrefsState.kt`, `ServerPrefsCard.kt` | Server preferences changed from the phone. |
+| `KnowledgeLabels.kt`, `LoroApiKnowledge.kt` | Memories: names of the categories and calls to the server. |
+| `LiveNotice.kt` | The notice of the running task. |
+| `LoopNotice.kt`, `LoopNoticeState.kt`, `LoopNoticeRules.kt`, `LoopNoticeCard.kt`, `LoopCardMode.kt` | The loop detective. |
+| `ModelNames.kt` | Models with the name their engine gives them. |
+| `PairingFlow.kt` | Pairing a server by QR or by hand. |
+| `PerformanceSnapshot.kt`, `PerformanceState.kt`, `PerformanceCard.kt` | The performance of the server and the engines. |
+| `PostAutonomy.kt` | Where a post applies its changes by itself. |
+| `ProofModels.kt`, `ProofTone.kt` | The proof book. |
+| `SystemLimitsCard.kt` | The System limits. |
+| `TaskStateRules.kt`, `TaskStateState.kt`, `TaskStateSheet.kt` | The saved state of a long task. |
+| `WelcomeTour.kt`, `WelcomeTourRules.kt`, `WelcomeTourState.kt` | The welcome tour of the first start. |
+| `WhyDialog.kt` | The question «Why?» when changes are discarded. |
+
+**Routes**
+
+| Route | What for |
+|---|---|
+| `POST /conversations/{id}/cross-review` | Ask another engine to try to break the last change of a chat (read-only, in a copy). |
+| `POST /knowledge/memories/{id}/confirm` | «Still valid»: from now on the memory is compared with the project as it is. |
+| `GET /models/names` | The name each engine gave its models, by id. |
+| `POST /models/comparisons/stop, /models/comparisons/{id}/adopt, /models/comparisons/{id}/dismiss` | Stop a comparison, take the proposed model or dismiss the proposal. |
+| `POST /orchestrator/proposals/{id}/dismiss, /orchestrator/suggestions/dismiss, /orchestrator/suggestions/capability/dismiss` | Dismiss a proposed team, an aptitude suggestion or a capability one. |
+| `GET /performance · POST /performance/restart-engine/{pid}` | Usage of the server and the engines; stop an engine process (owner only). |
+| `POST /runs/current/loop` | The owner's answer to the loop detective: go on, change approach or stop. |
+| `POST /updates/server` | Update Loro to the published version. |

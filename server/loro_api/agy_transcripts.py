@@ -7,7 +7,8 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from . import i18n
+from . import i18n, subagents
+from .agy_subagents import LaunchLog
 from .engine_messages import (
     _clean_user_transcript_content,
     _extract_user_attachments,
@@ -67,6 +68,8 @@ def read_conversation_messages(
     pending_subagents: list[dict[str, Any]] = []
     pending_artifacts: list[dict[str, str]] = []
     turn_started_at: str = ""
+    launches = LaunchLog()  # the subagents, with what the transcript says later about each (report, failure)
+    last_at = ""
 
     def _parse_field(val: Any) -> Any:
         if isinstance(val, str):
@@ -91,6 +94,8 @@ def read_conversation_messages(
             raw_content = entry.get("content")
             content = raw_content.strip() if isinstance(raw_content, str) else ""
             created_at = entry.get("created_at") or ""
+            last_at = created_at or last_at
+            pending_subagents.extend(launches.feed(entry))
             if etype == "USER_INPUT" and content:
                 cleaned = _clean_user_transcript_content(content)
                 if cleaned:
@@ -132,12 +137,6 @@ def read_conversation_messages(
                         qs_val = _parse_field(args.get("questions"))
                         if isinstance(qs_val, list):
                             pending_questions = agy_question_items(qs_val)
-                    elif tname == "invoke_subagent":
-                        role = str(args.get("Role") or args.get("TypeName") or "Subagente").strip().strip('"')
-                        t_type = str(args.get("TypeName") or "").strip().strip('"')
-                        pending_subagents.append({
-                            "id": f"step:{len(pending_subagents)}", "role": role, "type_name": t_type, "done": True,
-                            "state": "done", "started_at": created_at or None, "ended_at": created_at or None})
                     elif tname == "write_file":
                         wpath = str(args.get("Path") or "").strip().strip('"')
                         if wpath.endswith(".md") and ".gemini" in Path(wpath).parts and not any(a["path"] == wpath for a in pending_artifacts):
@@ -181,6 +180,8 @@ def read_conversation_messages(
                     turn_started_at = ""
     except Exception as exc:
         logger.warning("Failed reading transcript for %s: %s", conversation_id, exc)
+    for sub in launches.running():  # nothing more was written about it: it is over (a live turn shows its own)
+        subagents.finish(sub, False, ended_at=last_at or None)
 
     return messages[-limit:]
 

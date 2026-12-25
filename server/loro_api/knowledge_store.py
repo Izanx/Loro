@@ -9,6 +9,7 @@ the user approves it. Secrets are never stored: a text that looks like one is re
 from __future__ import annotations
 
 import difflib
+import json
 import re
 import shutil
 import sqlite3
@@ -22,12 +23,15 @@ from typing import Any
 from . import i18n
 from .db_backup import backup_before_migration
 from .handoff import redact_secrets
+from .knowledge_paths import mentioned_paths
+from .knowledge_stale import forget as forget_stale
+from .knowledge_stale import head_commit
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 MAX_SKILL_CONTENT = 50_000
 _SKILL_NAME = re.compile(r"^[a-z0-9][a-z0-9-]{1,63}$")
 SCOPES = ("general", "project")
-CATEGORIES = ("entorno", "trampa", "preferencia", "decision", "ubicacion", "otro")
+CATEGORIES = ("entorno", "trampa", "preferencia", "decision", "ubicacion", "descartado", "otro")
 STATUSES = ("active", "pending", "discarded")
 MAX_TEXT = 2000
 MAX_TITLE = 120
@@ -192,6 +196,20 @@ class KnowledgeStore:
                 # A skill may gather several memories (retired when it is created) or update one that exists.
                 conn.execute("ALTER TABLE skill_proposals ADD COLUMN retire_ids TEXT NOT NULL DEFAULT ''")
                 conn.execute("ALTER TABLE skill_proposals ADD COLUMN overwrite INTEGER NOT NULL DEFAULT 0")
+                conn.execute("PRAGMA user_version = 3")
+                version = 3
+            if version == 3:
+                # Where a memory came from and what it talks about, to tell when the code it describes has changed.
+                # Whether it is outdated is never stored: it depends on the repository as it is now.
+                columns = {row["name"] for row in conn.execute("PRAGMA table_info(entries)")}
+                for name, ddl in (
+                    ("source_commit", "TEXT NOT NULL DEFAULT ''"),
+                    ("paths", "TEXT NOT NULL DEFAULT '[]'"),  # JSON list, relative to the project
+                    ("verified_at", "TEXT NOT NULL DEFAULT ''"),  # «still valid», said by the owner
+                    ("verified_commit", "TEXT NOT NULL DEFAULT ''"),
+                ):
+                    if name not in columns:  # a copy of the database made halfway may have some already
+                        conn.execute(f"ALTER TABLE entries ADD COLUMN {name} {ddl}")
                 conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
     # ----- validation -------------------------------------------------------------------------
@@ -216,8 +234,19 @@ class KnowledgeStore:
         return text, title
 
     @staticmethod
-    def _row(row: sqlite3.Row | None) -> dict[str, Any] | None:
-        return dict(row) if row else None
+    def _entry(row: sqlite3.Row) -> dict[str, Any]:
+        """A row as the rest of Loro reads it: `paths` is a list of project-relative files, never the stored JSON."""
+        entry = dict(row)
+        try:
+            listed = json.loads(entry.get("paths") or "[]")
+        except ValueError:
+            listed = []
+        entry["paths"] = [p for p in listed if isinstance(p, str)] if isinstance(listed, list) else []
+        return entry
+
+    @classmethod
+    def _row(cls, row: sqlite3.Row | None) -> dict[str, Any] | None:
+        return cls._entry(row) if row else None
 
     # ----- queries ------------------------------------------------------------------------------
 
@@ -237,7 +266,7 @@ class KnowledgeStore:
             args.append(project_key(project))
         sql += " ORDER BY updated_at DESC"
         with self._connection() as conn:
-            return [dict(r) for r in conn.execute(sql, args)]
+            return [self._entry(r) for r in conn.execute(sql, args)]
 
     def pending_counts(self, project: str | None = None) -> tuple[int, int]:
         """C-71: how many memories and skills wait for review for a project (general ones plus its own), counted by
@@ -303,9 +332,28 @@ class KnowledgeStore:
                 (entry_id, scope, project, category, title, text, "pending" if pending else "active",
                  origin, source_engine, source_conversation_id, replaces_id, now, now),
             )
+        if not pending:
+            self._stamp(entry_id)
         entry = self.get(entry_id)
         assert entry is not None
         return entry
+
+    def _stamp(self, entry_id: str) -> None:
+        """The origin of an active project memory: the commit the project is at and the files its text names (only the
+        ones that exist, relative to the project). Done when the owner gives it as good, not when it is proposed, and
+        again when its text changes; a confirmation made before no longer counts."""
+        entry = self.get(entry_id)
+        if entry is None or entry["scope"] != "project" or not entry["project"] or entry["status"] != "active":
+            return
+        root = Path(entry["project"])
+        commit = head_commit(root) if root.is_dir() else ""
+        paths = mentioned_paths(entry["text"], root)
+        with self._connection(write=True) as conn:
+            conn.execute(
+                "UPDATE entries SET source_commit = ?, paths = ?, verified_at = '', verified_commit = '' WHERE id = ?",
+                (commit, json.dumps(paths), entry_id),
+            )
+        forget_stale()
 
     def _check_not_repeated(self, text: str, project: str | None) -> None:
         """An agent may not propose again what is already waiting, or what the user turned down lately."""
@@ -342,9 +390,22 @@ class KnowledgeStore:
                    version = version + 1, updated_at = ? WHERE id = ?""",
                 (text, title, merged["scope"], merged["project"], merged["category"], _now(), entry_id),
             )
+        self._stamp(entry_id)
         updated = self.get(entry_id)
         assert updated is not None
         return updated
+
+    def confirm(self, entry_id: str, commit: str) -> dict[str, Any]:
+        """The owner says a project memory still holds: from here on it is compared with `commit` (the project's HEAD)."""
+        entry = self.get(entry_id)
+        if not entry or entry["status"] == "discarded":
+            raise KnowledgeError(i18n.t("The memory does not exist."))
+        with self._connection(write=True) as conn:
+            conn.execute("UPDATE entries SET verified_at = ?, verified_commit = ? WHERE id = ?", (_now(), commit, entry_id))
+        forget_stale()
+        confirmed = self.get(entry_id)
+        assert confirmed is not None
+        return confirmed
 
     def approve(self, entry_id: str, *, keep_both: bool = False, **changes: Any) -> dict[str, Any]:
         """Activate a proposal (optionally edited). If it replaces another entry, that one is
@@ -361,6 +422,7 @@ class KnowledgeStore:
             self._set_status(entry_id, "discarded")
             return result
         self._set_status(entry_id, "active")
+        self._stamp(entry_id)
         approved = self.get(entry_id)
         assert approved is not None
         return approved

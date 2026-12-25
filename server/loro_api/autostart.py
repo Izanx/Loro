@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ntpath
 import os
 import platform
 import plistlib
@@ -23,6 +24,18 @@ def _launch_command_args() -> list[str]:
     return server_command(windowless=True)
 
 
+def windows_run_command(args: list[str], frozen: bool | None = None) -> str:
+    """The login entry's command line. The packaged program is a console program: started by Windows at login it opened
+    a console window for an instant before hiding it. `conhost.exe --headless` runs it with no console window at all."""
+    quoted = " ".join(f'"{a}"' for a in args)
+    if frozen is None:
+        frozen = bool(getattr(sys, "frozen", False))
+    if frozen:
+        conhost = ntpath.join(os.environ.get("SYSTEMROOT", r"C:\Windows"), "System32", "conhost.exe")
+        return f'"{conhost}" --headless {quoted}'
+    return quoted
+
+
 def _macos_plist_path(app_id: str = APP_ID) -> Path:
     return Path.home() / "Library" / "LaunchAgents" / f"{app_id}.plist"
 
@@ -42,7 +55,7 @@ def is_autostart_enabled() -> bool:
         res = subprocess.run(
             ["systemctl", "--user", "is-enabled", "loro-api.service"],
             capture_output=True,
-            text=True,
+            text=True, encoding="utf-8", errors="replace",
         )
         return res.returncode == 0
     if sys.platform == "win32" and system == "Windows":
@@ -60,6 +73,27 @@ def is_autostart_enabled() -> bool:
         except Exception:
             return False
     return False
+
+
+def refresh_windows_entry() -> bool:
+    """The packaged program became a console one in 0.9.0: a login entry written by an older version would open a console
+    window for an instant. Rewrite it when it is on, starts this very program and is written the old way."""
+    if sys.platform != "win32":
+        return False
+    import winreg
+
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run", 0, winreg.KEY_READ) as key:
+            written = str(winreg.QueryValueEx(key, "LoroServer")[0])
+    except OSError:
+        return False
+    if not old_windows_entry(written, _launch_command_args()):
+        return False
+    return enable_autostart(load=False)[0]
+
+
+def old_windows_entry(written: str, args: list[str]) -> bool:
+    return written.strip().lower() == windows_run_command(args, frozen=False).lower() != windows_run_command(args).lower()
 
 
 def _is_the_launchd_job() -> bool:
@@ -109,7 +143,7 @@ def enable_autostart(*, load: bool = True) -> tuple[bool, str]:
             svc_path.write_text(unit, encoding="utf-8")
             subprocess.run(["systemctl", "--user", "daemon-reload"], check=False)
             enabled = subprocess.run(
-                ["systemctl", "--user", "enable", "loro-api.service"], capture_output=True, text=True, check=False,
+                ["systemctl", "--user", "enable", "loro-api.service"], capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
             )
             if enabled.returncode != 0:
                 return False, i18n.t("systemd could not enable the service: {}", enabled.stderr.strip() or i18n.t("unknown error"))
@@ -118,7 +152,7 @@ def enable_autostart(*, load: bool = True) -> tuple[bool, str]:
         if sys.platform == "win32" and system == "Windows":
             import winreg
 
-            cmd_str = " ".join(f'"{a}"' for a in args)
+            cmd_str = windows_run_command(args)
             with winreg.OpenKey(
                 winreg.HKEY_CURRENT_USER,
                 r"Software\Microsoft\Windows\CurrentVersion\Run",

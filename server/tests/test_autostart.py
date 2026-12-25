@@ -1,3 +1,4 @@
+import os
 import plistlib
 import subprocess
 import tempfile
@@ -90,3 +91,26 @@ class AutostartTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WindowsRunCommandTests(unittest.TestCase):
+    def test_the_packaged_program_starts_with_no_console_window(self) -> None:
+        from loro_api.autostart import windows_run_command
+
+        with mock.patch.dict(os.environ, {"SYSTEMROOT": r"C:\Windows"}):
+            command = windows_run_command([r"C:\Loro\Loro.exe", "--data-dir", r"D:\Mis datos"], frozen=True)
+        self.assertEqual(command, r'"C:\Windows\System32\conhost.exe" --headless "C:\Loro\Loro.exe" "--data-dir" "D:\Mis datos"')
+
+    def test_only_the_entry_an_older_version_wrote_for_this_program_is_rewritten(self) -> None:
+        from loro_api import autostart
+
+        args = [r"C:\Loro\Loro.exe"]
+        with mock.patch.object(autostart.sys, "frozen", True, create=True):
+            self.assertTrue(autostart.old_windows_entry(r'"C:\Loro\Loro.exe"', args))
+            self.assertFalse(autostart.old_windows_entry(autostart.windows_run_command(args), args))
+            self.assertFalse(autostart.old_windows_entry(r'"D:\Otro\Loro.exe"', args))
+
+    def test_from_source_it_is_just_the_command(self) -> None:
+        from loro_api.autostart import windows_run_command
+
+        self.assertEqual(windows_run_command(["pythonw.exe", "main.py"], frozen=False), '"pythonw.exe" "main.py"')

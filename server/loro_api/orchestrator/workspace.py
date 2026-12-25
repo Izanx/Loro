@@ -17,7 +17,7 @@ def workdir_snapshot(workdir: str, limit: int = 3000) -> dict[str, tuple[int, in
 
     try:
         root = subprocess.run(["git", *NO_FSMONITOR, "-C", workdir, "rev-parse", "--show-toplevel"], capture_output=True,
-                              text=True, timeout=10, check=True).stdout.strip()
+                              text=True, encoding="utf-8", errors="replace", timeout=10, check=True).stdout.strip()
         raw = subprocess.run(["git", "-C", root, *hardened(root, ("status", "--porcelain=v1", "-z", "--untracked-files=all"))],
                              capture_output=True, timeout=20, check=True).stdout.decode(errors="replace")
     except (OSError, subprocess.SubprocessError):
@@ -48,7 +48,7 @@ def changed_file_context(workdir: str, files: list[str], scope: list[str]) -> tu
     try:
         root = Path(subprocess.run(
             ["git", *NO_FSMONITOR, "-C", workdir, "rev-parse", "--show-toplevel"], capture_output=True,
-            text=True, timeout=3, check=True,
+            text=True, encoding="utf-8", errors="replace", timeout=3, check=True,
         ).stdout.strip()).resolve()
     except (OSError, subprocess.SubprocessError):
         return "", []
@@ -68,7 +68,7 @@ def changed_file_context(workdir: str, files: list[str], scope: list[str]) -> tu
     try:
         stat = subprocess.run(
             ["git", "-C", str(root), *hardened(root, ("diff", "--stat", "--", *relative[:40]))],
-            capture_output=True, text=True, timeout=3, check=True,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=3, check=True,
         ).stdout.strip()[:1000]
     except (OSError, subprocess.SubprocessError):
         stat = ""

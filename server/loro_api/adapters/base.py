@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
 import contextvars
+import os
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
+from .. import model_names
 from ..config import ServerConfig
 from ..i18n import tr
 
@@ -92,14 +95,25 @@ class AgentRunContext:
     system_wrapper: str = ""
     extra: dict[str, Any] = field(default_factory=dict)
 
-    def set_active_process(self, proc: Any, engine: str) -> None:
+    def set_active_process(self, proc: Any, engine: str, *, sweep: str | None = None) -> None:
+        """`sweep`: the token the engine was started with (`marked_environment`). It asks that, when the user stops the
+        turn, what the agent left running (a command that moved to another group or session, or lost its parent) is
+        stopped as well: the engine is the leader of its own session and its children carry the token."""
         self.runtime["active_proc"] = proc
+        self.runtime["orphan_session"] = proc.pid if sweep is not None and os.name == "posix" else None
+        self.runtime["orphan_mark"] = sweep or ""
         note = self.runtime.get("journal_note_process")
         if note is not None:
             note(proc)
         record = self.runtime.get("record_engine_process")
         if record is not None:
             record(proc, engine, self.runtime)
+        if self.runtime.get("cancel_requested"):
+            # Stop came in while the engine was being started: there was no process to stop yet. It is stopped now,
+            # before it does anything, and the adapter then ends the turn as cancelled (it reads the same flag).
+            from ..server_shared import cancel_runtime_proc
+
+            self.runtime["cancel_on_start"] = asyncio.get_running_loop().create_task(cancel_runtime_proc(self.runtime))
 
 
 @runtime_checkable
@@ -183,3 +197,13 @@ class AgentAdapter(Protocol):
     ) -> dict[str, Any]:
         """Delete a conversation from the underlying CLI store."""
         ...
+
+
+async def list_models_in(adapter: Any, cfg: ServerConfig, workdir: str) -> list[dict[str, Any]]:
+    """The engine's models as seen from that project: only OpenCode reads a project's own configuration."""
+    if workdir and getattr(adapter, "engine_id", "") == "opencode":
+        models = list(await adapter.list_models(cfg, workdir=workdir))
+    else:
+        models = list(await adapter.list_models(cfg))
+    await asyncio.to_thread(model_names.remember, models)
+    return models

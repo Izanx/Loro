@@ -46,6 +46,7 @@ class PlanCardTests(unittest.TestCase):
         script = """
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
 var LoroI18n = { t: function (s) { return s; } };
+var LoroModels = { current: function (id) { return id; } };
 var isActive = function () { return true; };
 var engineName = function (id) { return id === 'codex' ? 'Codex' : id; };
 var isStreaming = __STREAMING__;

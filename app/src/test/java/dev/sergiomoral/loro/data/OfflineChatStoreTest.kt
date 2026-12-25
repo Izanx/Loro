@@ -48,6 +48,29 @@ class OfflineChatStoreTest {
         assertEquals(5L, loaded[1].tokensUsed)
     }
 
+    @Test fun reopeningShowsTheSentFilesAndTheCardsOfTheAnswer() {
+        val s = store()
+        val answer = ChatMessage(
+            id = "a", role = MessageRole.ASSISTANT, text = "Here it is",
+            downloadableFiles = listOf(DownloadableFile(id = "f1", filename = "app.apk", size = 9)),
+            proof = ProofBook(claims = listOf(ProofClaim(kind = "tests", state = "verified"))),
+            contract = TaskContract(),
+        )
+        s.save("n", "c", listOf(answer))
+        val loaded = s.load("n", "c")!!.single()
+        assertEquals(answer.downloadableFiles, loaded.downloadableFiles)
+        assertEquals(answer.proof, loaded.proof)
+        assertEquals(answer.contract, loaded.contract)
+        assertTrue(loaded.imageNames.isEmpty())
+    }
+
+    @Test fun aCopySavedByAnOlderVersionStillOpens() {
+        val old = """{"version":1,"messages":[{"role":"ASSISTANT","text":"hi","fileNames":["app.apk"]}]}"""
+        val loaded = decodeOfflineChat(old.toByteArray()) { "id" }!!.single()
+        assertEquals(listOf("app.apk"), loaded.imageNames)
+        assertNull(loaded.proof)
+    }
+
     @Test fun skipsStreamingAndSystemMessagesAndKeepsOnlyTheLast300() {
         val s = store()
         val many = (0 until 350).map { ChatMessage(id = "$it", role = MessageRole.USER, text = "t$it") } +

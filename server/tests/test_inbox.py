@@ -40,6 +40,21 @@ class InboxTests(unittest.TestCase):
         _, data, _ = request(app, "GET", "/status", token=token)
         self.assertEqual(data["inbox_count"], 0)
 
+    def test_an_engine_check_note_says_where_it_is_opened(self) -> None:
+        """It has no conversation: «Open» has to take to the Automation settings, not to nothing."""
+        from loro_api.scheduler import ResultStore
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        cfg = ConfigManager(data_dir=Path(tmp.name))
+        store = ResultStore(cfg.data_dir / "schedule-results.json")
+        store.add("Codex changed its output", "differences", None, "codex", kind="canary")
+        store.add("Nightly", "done", "c1", "claude")
+        app = create_app(cfg_mgr=cfg)
+        _, inbox, _ = request(app, "GET", "/inbox", token=cfg.config.api_token)
+        by_title = {item["title"]: item for item in inbox["items"]}
+        self.assertEqual(by_title["Codex changed its output"]["target"], "automation")
+        self.assertNotIn("target", by_title["Nightly"])
+
 
 if __name__ == "__main__":
     unittest.main()

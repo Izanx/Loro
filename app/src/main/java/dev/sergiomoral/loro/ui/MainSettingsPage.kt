@@ -1,6 +1,11 @@
 package dev.sergiomoral.loro.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -22,19 +27,18 @@ internal fun MainSettingsPage(
     localVoices: List<LocalVoiceOption>,
     onExportFile: (name: String, bytes: ByteArray) -> Unit,
 ) {
-    val settingsDetailTitle = when {
-        state.updatesOpen -> "Updates"
-        state.mcpOpen -> "MCP tools"
-        ui.showMaintenanceState.value -> "Storage and diagnostics"
-        else -> ""
-    }
+    AskForAutomation(state, viewModel)
+    val settingsDetailTitle = if (state.updatesOpen) "Updates" else if (state.mcpOpen) "MCP tools"
+        else if (ui.showMaintenanceState.value) "Storage and diagnostics" else ""
     val settingsDetail: (@Composable () -> Unit)? = when {
         state.updatesOpen -> {
             {
                 dev.sergiomoral.loro.ui.components.UpdatesScreen(
                     data = state.updates, message = state.updatesMessage, busy = state.updatesBusy,
+                    updatingEngine = state.updatingEngine, engineUpdates = state.engineUpdates,
                     onRefresh = { viewModel.loadUpdates() }, onSaveRepository = { viewModel.loadUpdates(it) },
                     onUpdateEngine = viewModel::updateEngine, onUpdateSpeech = viewModel::updateSpeech,
+                onAutoUpdate = viewModel::setAutoUpdate,
                 )
             }
         }
@@ -63,28 +67,7 @@ internal fun MainSettingsPage(
         }
         SettingsAndStatusScreen(
             startSection = ui.settingsStartSectionState.value,
-            inlinePage = { section ->
-                when (section) {
-                    dev.sergiomoral.loro.ui.components.SettingsSection.Connection -> ({ KeepAwakeCard(state.settings.activeNode, state.isConnected, state.keepAwake, viewModel::loadKeepAwake, viewModel::setKeepAwake) })
-                    dev.sergiomoral.loro.ui.components.SettingsSection.Diagnostic -> ({
-                        PerformanceCard(state.settings.activeNode, state.isConnected, state.performance, viewModel::refreshPerformance)
-                    })
-                    dev.sergiomoral.loro.ui.components.SettingsSection.Updates -> ({
-                        dev.sergiomoral.loro.ui.components.UpdatesScreen(
-                            data = state.updates, message = state.updatesMessage, busy = state.updatesBusy,
-                            onRefresh = { viewModel.loadUpdates() }, onSaveRepository = { viewModel.loadUpdates(it) },
-                            onUpdateEngine = viewModel::updateEngine, onUpdateSpeech = viewModel::updateSpeech,
-                        )
-                    })
-                    dev.sergiomoral.loro.ui.components.SettingsSection.Mcp -> ({
-                        dev.sergiomoral.loro.ui.components.McpScreen(data = state.mcpConfig, message = state.mcpMessage, onSave = viewModel::saveMcp)
-                    })
-                    dev.sergiomoral.loro.ui.components.SettingsSection.Storage -> ({
-                        MaintenanceScreen(remember { viewModel.maintenance() })
-                    })
-                    else -> null
-                }
-            },
+            inlinePage = { section -> inlineSettingsPage(section, state, viewModel) },
             onSectionShown = { section ->
                 if (state.isConnected) when (section) {
                     dev.sergiomoral.loro.ui.components.SettingsSection.Updates -> viewModel.loadUpdates()
@@ -140,4 +123,90 @@ internal fun MainSettingsPage(
             },
         )
     }
+}
+
+/** The Automation tab exists only with a server that has those settings: it is asked before the screen opens. */
+@Composable
+private fun AskForAutomation(state: MainUiState, viewModel: MainViewModel) {
+    androidx.compose.runtime.LaunchedEffect(state.settings.activeNode, state.isConnected) {
+        if (state.isConnected) viewModel.loadAutomation()
+    }
+}
+
+/** What the Automation tab draws; null (no tab) with a server that does not know those settings. */
+private fun automationPage(state: MainUiState, viewModel: MainViewModel): (@Composable () -> Unit)? =
+    state.automation?.let { setting ->
+        {
+            // An inline page has no scroll of its own: with every switch on, the card is taller than a phone.
+            androidx.compose.foundation.layout.Column(
+                // With the keyboard up, the model fields scroll above it instead of being typed blind under it.
+                androidx.compose.ui.Modifier.fillMaxSize().imePadding().verticalScroll(androidx.compose.foundation.rememberScrollState()),
+            ) {
+                dev.sergiomoral.loro.ui.components.AutomationCard(
+                    setting, state.activeWorkdir, state.caseCount,
+                    viewModel::setCaseBank, viewModel::loadCaseCount, viewModel::deleteCases, viewModel::setStaleMemories,
+                    viewModel::setLoopWatch, viewModel::setLoopAttempts, viewModel::setTaskState,
+                    viewModel::setDayAfter, viewModel::setDayAfterEngine, viewModel::setDayAfterModel,
+                    viewModel::setCrossReview, { viewModel.orchestratorConfig.openOrchestratorConfig() },
+                    viewModel::setLearnCorrections, viewModel::setAutomationNumber,
+                )
+                androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.height(12.dp))
+                dev.sergiomoral.loro.ui.components.HelperEngineCard(setting, viewModel::setHelperEngine, viewModel::setHelperModel)
+                androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.height(12.dp))
+                dev.sergiomoral.loro.ui.components.EngineCanaryCard(
+                    setting, state.engineCanary, viewModel::setEngineCanary, viewModel::loadEngineCanary, viewModel::runEngineCanary,
+                )
+            }
+        }
+    }
+
+/** The pages of the settings that come from the server or have their own card, by section; null: the usual page. */
+private fun inlineSettingsPage(
+    section: dev.sergiomoral.loro.ui.components.SettingsSection, state: MainUiState, viewModel: MainViewModel,
+): (@Composable () -> Unit)? =
+    when (section) {
+        dev.sergiomoral.loro.ui.components.SettingsSection.Connection -> ({ KeepAwakeCard(state.settings.activeNode, state.isConnected, state.keepAwake, viewModel::loadKeepAwake, viewModel::setKeepAwake) })
+        dev.sergiomoral.loro.ui.components.SettingsSection.Automation -> automationPage(state, viewModel)
+        dev.sergiomoral.loro.ui.components.SettingsSection.Diagnostic -> ({
+            PerformanceCard(state.settings.activeNode, state.isConnected, state.performance, viewModel::refreshPerformance)
+        })
+        dev.sergiomoral.loro.ui.components.SettingsSection.Updates -> ({
+            dev.sergiomoral.loro.ui.components.UpdatesScreen(
+                data = state.updates, message = state.updatesMessage, busy = state.updatesBusy,
+        updatingEngine = state.updatingEngine, engineUpdates = state.engineUpdates,
+                onRefresh = { viewModel.loadUpdates() }, onSaveRepository = { viewModel.loadUpdates(it) },
+                onUpdateEngine = viewModel::updateEngine, onUpdateSpeech = viewModel::updateSpeech,
+            )
+        })
+        dev.sergiomoral.loro.ui.components.SettingsSection.Mcp -> ({
+            dev.sergiomoral.loro.ui.components.McpScreen(data = state.mcpConfig, message = state.mcpMessage, onSave = viewModel::saveMcp)
+        })
+        dev.sergiomoral.loro.ui.components.SettingsSection.Engines -> acpPage(state, viewModel)
+        dev.sergiomoral.loro.ui.components.SettingsSection.Security -> limitsPage(state, viewModel)
+        dev.sergiomoral.loro.ui.components.SettingsSection.Storage -> ({
+            // One column with one scroll: the page host stacks its children (they were drawn on top of each other).
+            androidx.compose.foundation.layout.Column(
+                androidx.compose.ui.Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()),
+            ) {
+                MaintenanceScreen(remember { viewModel.maintenance() }, scrolls = false)
+                androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.height(12.dp))
+                dev.sergiomoral.loro.ui.components.ServerPrefsCard(
+                    state.settings.activeNode, state.isConnected, state.serverPrefs, viewModel::loadServerPrefs,
+                    viewModel::setArtifactKind, viewModel::setBackupEveryHours,
+                )
+            }
+        })
+        else -> null
+    }
+
+/** Settings → Security: what the system imposes on the engines (block 13). */
+private fun limitsPage(state: MainUiState, viewModel: MainViewModel): @Composable () -> Unit = {
+    dev.sergiomoral.loro.ui.components.SystemLimitsCard(remember { viewModel.maintenance() }, state.isConnected)
+}
+
+/** Settings → Engines: the ACP catalogue under the engines of this phone (block 12). */
+private fun acpPage(state: MainUiState, viewModel: MainViewModel): @Composable () -> Unit = {
+    dev.sergiomoral.loro.ui.components.AcpEnginesCard(
+        remember { viewModel.maintenance() }, state.isConnected, onChanged = { viewModel.refreshEngines() },
+    )
 }

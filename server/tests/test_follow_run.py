@@ -55,6 +55,7 @@ class FollowRunTests(unittest.TestCase):
         patcher = mock.patch.dict("os.environ", {"HOME": str(home), "USERPROFILE": str(home)})
         patcher.start()
         self.addCleanup(patcher.stop)
+        (home / ".gemini/antigravity-cli/brain/otra").mkdir(parents=True)  # an Antigravity conversation to open
         self.cfg = ConfigManager(data)
         self.app = create_app(cfg_mgr=self.cfg)
 

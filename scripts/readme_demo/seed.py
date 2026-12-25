@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import sys
 import urllib.request
+from datetime import datetime, timedelta
 from pathlib import Path
 
 PORT = 8799
@@ -83,6 +84,66 @@ def start_week() -> None:
     print(ids)
 
 
+def team() -> None:
+    """The posts of «Bots» (screenshot 13): four templates, switched on, on the demo project."""
+    for template in call("/team/templates")["templates"]:
+        if template["template"] not in ("secretary", "quality", "translations", "security"):
+            continue
+        fields = {key: template[key] for key in template if key not in ("id", "template", "description")}
+        call("/schedules", {**fields, "template": template["template"], "description": template["description"],
+                            "project": PROJECT, "engine": "claude", "enabled": True})
+    print("posts added")
+
+
+DATA = Path("/tmp/lo-demo/data")
+# What each post did lately (screenshot 13): hours ago, outcome, files, summary, minutes, tokens. Oldest first, as kept.
+STORY = {
+    "secretary": ("Yesterday: 6 commits on main. The quality guardian fixed an unused import by itself; the translations "
+                  "post waits for you with 3 strings. Claude is at 41 % of its week. Nothing broken.",
+                  [(50, "reported", 0, "Quiet day: 2 commits, nothing to do.", 0.8, 9100),
+                   (26, "reported", 0, "4 commits; the login test failed once and passed again.", 1.1, 12400),
+                   (2, "reported", 0, "6 commits on main, nothing broken.", 1.2, 18400)]),
+    "quality": ("Looked at the last commit: the tests of what changed pass and lint is clean. Removed an unused import "
+                "in src/api/tasks.ts (applied by itself, inside its zone).",
+                [(30, "failed", 0, "The test run did not finish in time.", 15.0, 31000),
+                 (20, "reported", 0, "Commit a1c9: all checks pass.", 2.1, 15200),
+                 (1, "applied_alone", 1, "Removed an unused import.", 3.4, 52000)]),
+    "translations": ("3 texts of the new due-date filter have no Spanish yet. I prepared them: look at the change and apply it.",
+                     [(3, "waiting", 2, "3 texts to translate.", 2.0, 21000)]),
+    "security": ("", []),
+}
+
+
+def team_story() -> None:
+    """Gives the posts a past: their last report and their last runs, written where the server keeps them."""
+    tasks = json.loads((DATA / "schedules.json").read_text(encoding="utf-8"))
+    now = datetime.now()
+    at = lambda hours: (now - timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M")  # noqa: E731
+    history = {}
+    for task in tasks:
+        report, runs = STORY.get(task.get("template", ""), ("", []))
+        if task.get("template") == "security":
+            task["enabled"] = False
+        if report:
+            task["last_report"] = {"at": at(runs[-1][0]), "text": report}
+            task["last_run"], task["last_status"] = at(runs[-1][0]), "reported"
+        if runs:
+            history[task["id"]] = {"experience": [{"at": at(h), "model": "", "outcome": o, "copy": "", "conversation": "", "files": f,
+                                                   "zones": [], "verified": False, "summary": s, "reason": "", "minutes": m, "tokens": t}
+                                                  for h, o, f, s, m, t in runs],
+                                   "models": {"": {"runs": len(runs), "applied": 0, "discarded": 0, "failed": 0, "verified": 0,
+                                                   "minutes": sum(r[4] for r in runs), "tokens": sum(r[5] for r in runs)}},
+                                   "autonomy": [], "streaks": {}}
+    (DATA / "schedules.json").write_text(json.dumps(tasks, ensure_ascii=False, indent=1), encoding="utf-8")
+    (DATA / "team-history.json").write_text(json.dumps(history, ensure_ascii=False), encoding="utf-8")
+    print("team story written")
+
+
+if __name__ == "__main__" and "team" in sys.argv[1:]:
+    team()
+    team_story()
+    sys.exit(0)
+
 if __name__ == "__main__" and "week" in sys.argv[1:]:
     start_week()
     sys.exit(0)
@@ -93,6 +154,8 @@ if __name__ == "__main__":
     for scope, category, title, text in MEMORIES:
         call("/knowledge/memories", {"text": text, "scope": scope, "category": category, "title": title, "force": True})
     print("memories added")
+    team()
+    team_story()
     ids["team"] = orchestration("Move the task list to the new /v2 API and cover it with tests")
     Path("/tmp/lo-demo/ids.json").write_text(json.dumps(ids), encoding="utf-8")
     print(ids)

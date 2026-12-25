@@ -45,6 +45,16 @@ class SecurityFeatureTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 project_secrets.set_secret(str(self.project), name, "x")
 
+    def test_the_same_name_in_two_projects_hides_both_values(self) -> None:
+        other = self.home / "otro"
+        (other / ".git").mkdir(parents=True)
+        project_secrets.set_secret(str(self.project), "API_KEY", "valor-uno-12345")
+        project_secrets.set_secret(str(other), "API_KEY", "valor-dos-67890")
+        hidden = project_secrets.hide("valor-uno-12345 y valor-dos-67890", project_secrets.every_value())
+        self.assertNotIn("valor-uno", hidden)
+        self.assertNotIn("valor-dos", hidden)
+        self.assertEqual(set(project_secrets.known_with("t")[1:]), {"valor-uno-12345", "valor-dos-67890"})
+
     def test_pairing_uses_tailscale_only_when_asked_and_it_answers(self) -> None:
         def code(**body: str) -> tuple[int, str]:
             status, data, _ = request(self.app, "POST", "/api/setup/pair-code", token=self.key, body=body)

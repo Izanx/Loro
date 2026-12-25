@@ -111,6 +111,22 @@ class ClaudeBackgroundTurnTests(base.unittest.IsolatedAsyncioTestCase):
         self.assertEqual(events[-1]["type"], "done")
         self.assertEqual({c["state"] for c in self.cards(events).values()}, {"done"})
 
+    async def test_the_wait_starts_when_the_answer_ends_even_if_the_cli_holds_its_result_until_the_end(self) -> None:
+        # Claude Code 2.1.35x: no `result` after «launched»; one comes at the very end, after the subagent's report.
+        events = await self.run_turn(script('''
+            launch("m1", "T1")
+            send({"type": "stream_event", "parent_tool_use_id": None, "event": {"type": "message_delta",
+                  "delta": {"stop_reason": "end_turn"}}})
+            say("m2", "LANZADO")
+            user(N1)
+            say("m3", "Acabó.")
+            result()
+        ''', N1=notice("T1", "completed", "Informe 1")))
+        self.assertEqual([state for state, _ in self.waits(events)], ["RUNNING", "DONE"])
+        running = next(i for i, e in enumerate(events) if e.get("tool_name") == "wait_background_subagents")
+        self.assertLess(running, next(i for i, e in enumerate(events) if e["type"] == "subagent" and e["done"]))
+        self.assertEqual(events[-1]["type"], "done")
+
     async def test_no_wait_step_when_nothing_is_left_in_the_background(self) -> None:
         events = await self.run_turn(script('''
             say("m1", "Hecho.")

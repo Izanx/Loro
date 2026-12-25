@@ -9,6 +9,16 @@ import org.junit.Test
 class TaskNoticeTest {
 
     @Test
+    fun two_finished_turns_are_two_notices_and_a_decision_stays_one() {
+        val first = NotificationHelper.noticeTag(decision = false, conversationId = "a")
+        val second = NotificationHelper.noticeTag(decision = false, conversationId = "b")
+        assertTrue(first != second)
+        assertEquals(first, NotificationHelper.noticeTag(decision = false, conversationId = "a"))
+        assertNull(NotificationHelper.noticeTag(decision = true, conversationId = "a"))
+        assertNull(NotificationHelper.noticeTag(decision = false, conversationId = null))
+    }
+
+    @Test
     fun a_permission_or_a_question_is_announced_by_its_kind() {
         assertEquals("Loro necesita aprobación", pendingNotice("permission")?.first)
         assertEquals("Loro tiene una pregunta", pendingNotice("question")?.first)

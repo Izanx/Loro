@@ -135,3 +135,27 @@ class PinTrayIconTests(unittest.TestCase):
         if sys.platform == "win32":
             self.skipTest("this machine is Windows")
         self.assertFalse(tray.pin_tray_icon())
+
+
+class TrayTitleAndFailureTests(unittest.TestCase):
+    def test_the_title_is_latin_1_on_linux(self) -> None:
+        """X11 window titles are Latin-1: a «—» crashed the tray, and the server with it, at start (found on Ubuntu)."""
+        with mock.patch.object(platform, "system", return_value="Linux"):
+            import importlib
+            reloaded = importlib.reload(tray)
+            try:
+                f"Loro{reloaded._TITLE_DASH}Activo".encode("latin-1")
+            finally:
+                importlib.reload(tray)
+
+    def test_a_tray_that_fails_leaves_the_server_running(self) -> None:
+        controller = tray.TrayController.__new__(tray.TrayController)
+        controller.icon = None
+        controller._stop_event = mock.Mock()
+        controller._start_server = mock.Mock()
+        controller.cfg_mgr = mock.Mock()
+        controller.cfg_mgr.config.onboarding_completed = True
+        controller.cfg_mgr.config.port = 8791
+        with mock.patch.object(tray.pystray, "Icon", side_effect=UnicodeEncodeError("latin-1", "—", 0, 1, "x")):
+            controller.run()
+        controller._stop_event.wait.assert_called_once()

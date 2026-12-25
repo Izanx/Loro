@@ -16,6 +16,7 @@ from ..adapters.claude import DEFAULT_MODEL as CLAUDE_DEFAULT_MODEL
 from ..adapters.codex import DEFAULT_MODEL as CODEX_DEFAULT_MODEL
 from ..adapters.opencode import DEFAULT_MODEL as OPENCODE_DEFAULT_MODEL
 from ..branching import branch_context
+from ..compressed import accepts_gzip, gzip_json
 from ..config import get_temp_dir
 from ..engines import (
     agy_env,
@@ -42,7 +43,9 @@ from ..server_shared import (
     logger,
     preferred_conversation_workdir,
 )
-from ..session_store import forget_conversation
+from ..session_store import SessionStore, forget_conversation
+from ..task_state import public_view as task_state_view
+from ..task_state import valid_conversation_id, valid_engine_id
 from ..tool_labels import label_messages
 from .context import ServerContext
 from .conversation_list import newest_first
@@ -63,6 +66,8 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
     publish_activity = ctx.activity.publish
     remember_conversation_choice = ctx.remember_conversation_choice
     remember_engine_conversation = ctx.remember_engine_conversation
+    remembered_in_project = SessionStore.remembered_in_project
+    forget_remembered = SessionStore.forget_remembered
     save_state = ctx.save_state
     schedule_results = ctx.schedule_results
     session_update_lock = ctx.session_update_lock
@@ -87,13 +92,13 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
                     cfg_mgr.config, q, enriched, limit
                 )
             else:
-                found = adapter.search_conversations(q, enriched, limit=limit)
+                found = await asyncio.to_thread(adapter.search_conversations, q, enriched, limit=limit)
             return state, [{**c, "engine": adapter.engine_id} for c in found]
 
         if not all_engines:
             state, matched = await search_engine(adapter_for(await asyncio.to_thread(load_state), engine).engine_id)
         else:
-            state = load_state()
+            state = await asyncio.to_thread(load_state)
             matched = []
             for engine_id in engine_manifests.ids():
                 try:
@@ -125,7 +130,7 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
         if not hist:
             raise HTTPException(status_code=404, detail="No history found in that Desktop conversation")
 
-        meta = get_desktop_conversation_meta(safe_cid)
+        meta = await asyncio.to_thread(get_desktop_conversation_meta, safe_cid)
         title = meta.get("title") or i18n.t("Imported ({})", safe_cid[:8])
         cfg = cfg_mgr.config
         async with state_lock:
@@ -272,7 +277,7 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
         limit: int = Query(default=60, ge=1, le=200),
         engine: str | None = Query(default=None),
         request: Request = None,  # type: ignore[assignment]
-    ) -> dict[str, Any]:
+    ) -> Any:
         safe_id = Path(conversation_id).name
         async with state_lock:
             adapter = adapter_for(load_state(), engine)
@@ -302,7 +307,17 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
             draft = await asyncio.to_thread(copies.offered, copy)
             if draft:
                 messages[-1] = {**messages[-1], "sandbox": draft}
-        return {"conversation_id": safe_id, "messages": messages}
+        # A conversation Loro started by itself to review a change: clients label it «Automatic review».
+        day_after = getattr(request.app.state, "day_after", None) if request is not None else None
+        label = await asyncio.to_thread(day_after.log.label_of, safe_id) if day_after is not None else ""
+        # It works in a copy of the project apart (a scheduled task, a review, a turn beside another): what it changes
+        # waits there to be applied. Clients say so, or answering it would take the owner there without a word.
+        answer = {"conversation_id": safe_id, "messages": messages, "automatic_review": bool(label),
+                  "review_label": label, "in_copy": copy is not None}
+        # A long conversation with its steps weighs megabytes: compressed, a phone on mobile data opens it in seconds.
+        if request is not None and accepts_gzip(request.headers.get("accept-encoding", "")):
+            return await asyncio.to_thread(gzip_json, answer)
+        return answer
 
     @app.post("/conversations/{conversation_id}/seen")
     async def mark_conversation_seen(conversation_id: str) -> dict[str, Any]:
@@ -342,7 +357,37 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
             forget_conversation(state, safe_id)  # title, changes, options, choices, pin and archive (REV-034)
             save_state(state)
         await asyncio.to_thread(ctx.conversation_notes.forget, safe_id)
+        await asyncio.to_thread(ctx.task_state.delete_conversation, safe_id)
+        await asyncio.to_thread(turn_history.forget, adapter.engine_id, safe_id)  # what its turns ran goes with it
         return result
+
+    async def _state_target(conversation_id: str, engine: str | None) -> tuple[str, str]:
+        """(engine, conversation) of a saved task state; ids that are not ids are refused before any path is made."""
+        if not valid_conversation_id(conversation_id):
+            raise HTTPException(status_code=400, detail="Invalid conversation")
+        if engine is not None and not valid_engine_id(engine):
+            raise HTTPException(status_code=400, detail="Invalid engine")
+        if engine is None:
+            async with state_lock:
+                engine = adapter_for(load_state(), None).engine_id
+        return engine, conversation_id
+
+    @app.get("/conversations/{conversation_id}/task-state")
+    async def get_task_state(conversation_id: str, engine: str | None = Query(default=None)) -> dict[str, Any]:
+        """Where the agent said its task stands (for the sheet of the chip «Resumed from the saved state»)."""
+        engine_id, cid = await _state_target(conversation_id, engine)
+        state = await asyncio.to_thread(ctx.task_state.load, engine_id, cid)
+        if state is None:
+            raise HTTPException(status_code=404, detail="No saved state")
+        return task_state_view(state)
+
+    @app.delete("/conversations/{conversation_id}/task-state")
+    async def forget_task_state(conversation_id: str, engine: str | None = Query(default=None)) -> dict[str, bool]:
+        """«Forget this state»: the agent will not get it back."""
+        engine_id, cid = await _state_target(conversation_id, engine)
+        if not await asyncio.to_thread(ctx.task_state.delete, engine_id, cid):
+            raise HTTPException(status_code=404, detail="No saved state")
+        return {"ok": True}
 
     @app.post("/session")
     async def update_session(req: SessionUpdateRequest) -> dict[str, Any]:
@@ -353,23 +398,46 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
         prompt_queue.kick()
         return result
 
+    async def owns_conversation(engine_id: str, cid: str) -> tuple[bool, str | None]:
+        """(whether `cid` is a conversation of this engine, the folder it worked in when the engine keeps one).
+
+        Every engine that can tell is asked: opening a Claude conversation as an Antigravity one used to be
+        accepted and remembered, and every later switch to Antigravity opened it again, empty."""
+        native = get_adapter(engine_id)
+        working = slots.of_conversation(cid)
+        works_here = working is not None and working.engine == engine_id
+        if native.capabilities.keeps_workdir:
+            folder = await native.conversation_workdir(cfg_mgr.config, cid)
+            # A first turn still working may not have written its conversation yet: it is this engine's all the same.
+            return folder is not None or works_here, folder
+        check = getattr(native, "has_conversation", None)
+        if check is None or works_here:
+            return True, None
+        return bool(await check(cfg_mgr.config, cid)), None
+
     async def apply_session_update(req: SessionUpdateRequest) -> dict[str, Any]:
         requested_engine = (req.engine or "").strip().lower()
         conversation_workdir: str | None = None
+        not_its_own: str | None = None  # what the new engine would bring back, but is not one of its conversations
         if req.conversation_id and not req.new_session:
             async with state_lock:
                 lookup_engine = requested_engine or load_state()["engine"]
-            native = get_adapter(lookup_engine)
-            if native.capabilities.keeps_workdir:
-                conversation_workdir = await native.conversation_workdir(
-                    cfg_mgr.config, req.conversation_id
-                )
-                if conversation_workdir is None:
-                    raise HTTPException(status_code=404, detail="Conversation not found")
+            owned, found = await owns_conversation(lookup_engine, req.conversation_id)
+            if not owned:
+                raise HTTPException(status_code=404, detail="Conversation not found")
+            if found is not None:
                 async with state_lock:
                     conversation_workdir = copies.project_of(preferred_conversation_workdir(
-                        load_state(), lookup_engine, req.conversation_id, conversation_workdir
+                        load_state(), lookup_engine, req.conversation_id, found
                     ))
+        elif requested_engine and not req.new_session:
+            async with state_lock:
+                before = load_state()
+            if requested_engine != before["engine"]:
+                project = str(Path(req.workdir).expanduser().resolve()) if req.workdir else str(before.get("workdir") or "")
+                candidate = remembered_in_project(before, requested_engine, project)
+                if candidate and not (await owns_conversation(requested_engine, candidate["conversation_id"]))[0]:
+                    not_its_own = candidate["conversation_id"]
 
         async with state_lock:
             state = load_state()
@@ -415,12 +483,12 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
                         model=state["engine_models"].get(engine_id, model),
                         conversation_id=None, turns=0, total_tokens=0,
                     )
-                    remembered = state.get("engine_conversations", {}).get(engine_id)
-                    if remembered and not req.new_session:
-                        project = remembered["workdir"]
+                    if not_its_own:
+                        forget_remembered(state, engine_id, not_its_own)
+                    # The project stays: the engine's last conversation here comes back, or a new one starts.
+                    remembered = None if req.new_session else remembered_in_project(state, engine_id, state["workdir"])
+                    if remembered:
                         state.update(remembered)
-                        if req.workdir is not None or not Path(project).is_dir():
-                            state["workdir"] = resolved if req.workdir is not None else cfg_mgr.config.default_workdir
             # After the engine switch: a model sent together with a new engine belongs to that engine,
             # not to the one being left (it used to be remembered as the previous engine's model).
             if req.model is not None and req.model.strip():
@@ -463,7 +531,7 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
         try:
             return await adapter.compact_conversation(cfg_mgr.config, cid)
         except RuntimeError as exc:
-            raise HTTPException(status_code=500, detail=str(exc)) from exc
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     @app.post("/conversations/branch")
     async def branch_conversation(req: BranchRequest) -> dict[str, Any]:

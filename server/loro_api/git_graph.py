@@ -117,7 +117,7 @@ def lanes(commits: list[dict[str, Any]]) -> int:
 
 def history(root: Path, limit: int = 200, every_branch: bool = True) -> dict[str, Any]:
     limit = max(1, min(limit, MAX_COMMITS))
-    which = ["--exclude=refs/stash", "--all"] if every_branch else ["HEAD"]
+    which = ["--exclude=refs/stash", "--exclude=refs/loro/*", "--all"] if every_branch else ["HEAD"]
     raw = _maybe(root, "log", "--date-order", f"-n{limit + 1}",
                  f"--format=%H{_FIELD}%P{_FIELD}%an{_FIELD}%aI{_FIELD}%s{_FIELD}%D{_RECORD}", *which)
     commits: list[dict[str, Any]] = []

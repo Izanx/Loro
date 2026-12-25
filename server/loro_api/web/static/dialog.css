@@ -31,3 +31,34 @@ select.select { padding-top: 0; padding-bottom: 0; }
 
 /* The subtitle of a dialog takes up to three lines on a phone instead of ending in «…» after a few words. */
 .lo-dialog-subtitle:not(.hidden) { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* A choice among pictures (`type: 'tiles'` in LoroDialog.form): the chosen one is framed. */
+.lo-tile { border: 2px solid transparent; }
+.lo-tile:has(:checked) { border-color: rgb(var(--lo-primary)); background: rgb(var(--lo-primary) / .12); }
+.lo-tile:has(:focus-visible) { outline: 2px solid rgb(var(--lo-primary)); outline-offset: 2px; }
+
+/* daisyUI's .collapse is a grid whose single column grows to its widest line: a long line (all the changed files'
+   names, a long path) pushed the card past the chat's edge and cut off its buttons. The column fits the card. */
+.collapse { grid-template-columns: minmax(0, 1fr); }
+.collapse > .collapse-title, .collapse > .collapse-content { min-width: 0; }
+
+/* Design rule: an explanation is not data, so it never wears a card. Plain muted text with an accent rule on the left
+   (ui.note() with no tone, and 'info'); warnings and errors keep their alert. Android: PanelExplanation. */
+.lo-explain {
+  display: block; margin: 0; padding: 2px 0 2px 12px;
+  border-left: 3px solid rgb(var(--lo-primary) / .5);
+  background: none; color: rgb(var(--lo-on-surface-variant));
+  font-size: 13px; line-height: 1.5;
+}
+
+/* The forms reset paints every unticked box solid white, which in the dark theme looks ticked. */
+.checkbox:not(:checked):not(:indeterminate), .radio:not(:checked) { background-color: transparent; }
+/* On a phone the notices go over the end of the page, above the message box: at the top they covered the tools' tabs. */
+@media (max-width: 639px) {
+  #lo-toast-stack { top: auto; bottom: 11rem; left: 1rem; right: 1rem; width: auto; }
+  #lo-toast-stack .alert { display: flex; width: 100%; padding: .75rem; text-align: start; }
+}
+/* The four figures of Bots: two by two in the tools panel, in one row when the panel is wide (never three and one). */
+.lo-team-summary { container-type: inline-size; }
+.lo-team-summary > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+@container (min-width: 620px) { .lo-team-summary > div { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

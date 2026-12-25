@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Web screenshots of the README (desktop Chrome, English), taken from the demo server.
 
-    shots_web.py OUT_DIR [name ...]     names: chat orchestrator knowledge themes pairing (default: all)
+    shots_web.py OUT_DIR [name ...]     names: chat orchestrator knowledge themes pairing team proof (default: all)
 Needs reset.sh to have filled the demo server first.
 """
 
@@ -53,7 +53,7 @@ async def orchestrator(page, out: Path) -> None:
 
 
 async def dialog_rect(page) -> list[float]:
-    return json.loads(await page.js("(()=>{const r=document.querySelector('dialog[open] .modal-box').getBoundingClientRect();"
+    return json.loads(await page.js("(()=>{const r=[...document.querySelectorAll('dialog[open] .modal-box')].pop().getBoundingClientRect();"
                                      "return JSON.stringify([r.x,r.y,r.width,r.height])})()"))
 
 
@@ -95,7 +95,41 @@ async def themes(page, out: Path) -> None:
         await page.shot(out / f"web-theme-{name}.png")
 
 
-STEPS = {"chat": chat, "orchestrator": orchestrator, "knowledge": knowledge, "pairing": pairing, "themes": themes}
+async def team(page, out: Path) -> None:
+    await prepare(page, 1440, 1240)
+    await safe(page, "await selectEngine('claude')", 2)
+    await safe(page, f"await openConversation('{IDS['dark']}')", 2)
+    await safe(page, "await LoroSchedules.open()", 3)
+    await page.shot(out / "web-team.png")
+    (out / "web-team.json").write_text(json.dumps(await dialog_rect(page)))
+    await page.js("document.querySelector('[data-bot]')?.click(); 1")
+    await asyncio.sleep(3)
+    await page.shot(out / "web-bot.png")
+    (out / "web-bot.json").write_text(json.dumps(await dialog_rect(page)))
+
+
+async def proof(page, out: Path) -> None:
+    """The proof book only comes with a live turn: a new conversation asks for dark mode and waits for its answer."""
+    await prepare(page, 1100, 1000)
+    await safe(page, "await selectEngine('claude')", 2)
+    await page.js("[...document.querySelectorAll('button')].find(b => /New conversation/.test(b.textContent))?.click(); 1")
+    await asyncio.sleep(2)
+    await page.js("(()=>{const t=document.getElementById('prompt-input');t.value='Add dark mode to the Settings screen';"
+                  "t.dispatchEvent(new Event('input',{bubbles:true}));sendOrQueue();return 1})()")
+    for _ in range(90):
+        await asyncio.sleep(1)
+        if await page.js("!!document.querySelector('[data-proof-book]')"):
+            break
+    await asyncio.sleep(2)
+    await page.js("document.querySelector('[data-proof-book]')?.scrollIntoView({block:'center'}); 1")
+    await asyncio.sleep(1)
+    await page.shot(out / "web-proof.png")
+    rect = await page.js("(()=>{const e=document.querySelector('[data-proof-book]');if(!e)return '';"
+                         "const r=e.getBoundingClientRect();return JSON.stringify([r.x,r.y,r.width,r.height])})()")
+    (out / "web-proof.json").write_text(rect or "null")
+
+
+STEPS = {"chat": chat, "orchestrator": orchestrator, "knowledge": knowledge, "pairing": pairing, "themes": themes, "team": team, "proof": proof}
 
 
 async def main(out: Path, names: list[str]) -> None:

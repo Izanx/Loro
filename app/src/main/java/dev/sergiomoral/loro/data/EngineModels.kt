@@ -7,7 +7,16 @@ import kotlinx.serialization.Transient
 @Serializable
 data class ModelItem(
     val id: String,
-    val name: String
+    val name: String,
+    val local: Boolean = false,  // runs on the owner's computer (Ollama, LM Studio… through OpenCode): no quota
+    val alias: String = "",  // the engine's short name for this model today («opus»), as older settings saved it
+)
+
+/** `/models/names`: the names every engine gave its models, by id. */
+@Serializable
+data class KnownModelNames(
+    val names: Map<String, String> = emptyMap(),
+    val aliases: Map<String, String> = emptyMap(),
 )
 
 @Serializable
@@ -125,6 +134,37 @@ data class StatusResponse(
     val docker: List<DockerContainer> = emptyList(),
     /** C-59: how the last turns ended, newest first. */
     @SerialName("recent_runs") val recentRuns: List<EndedRun> = emptyList(),
+    /** Every task working now (several conversations may work at once), for the ongoing notice. */
+    val runs: List<RunSummaryInfo> = emptyList(),
+)
+
+/** One task working on the server. Fields after `pending_kind` come from 0.8.7 servers; older ones leave the defaults. */
+@Serializable
+data class RunSummaryInfo(
+    @SerialName("conversation_id") val conversationId: String? = null,
+    val engine: String = "",
+    val workdir: String = "",
+    @SerialName("pending_kind") val pendingKind: String = "none",
+    @SerialName("pending_permission_id") val pendingPermissionId: String? = null,
+    /** Older servers list only the tasks that hold a slot, all of them working. */
+    val running: Boolean = true,
+    @SerialName("started_at") val startedAt: String? = null,
+    val model: String = "",
+    /** The project the owner opened (the copy's folder may differ); empty with older servers. */
+    val project: String = "",
+    val step: RunStepSummary? = null,
+    val working: Int = 0,
+    @SerialName("working_engines") val workingEngines: List<String> = emptyList(),
+)
+
+/** The last thing a task did, in a few fields. */
+@Serializable
+data class RunStepSummary(
+    val label: String = "",
+    @SerialName("tool_name") val toolName: String = "",
+    val command: String = "",
+    val detail: String = "",
+    val paths: List<String> = emptyList(),
 )
 
 @Serializable
@@ -144,3 +184,40 @@ data class UsageInfo(
     fun effectiveNewTokens(): Long = (newTokens ?: totalTokens).coerceAtLeast(0L)
     fun effectiveProcessedTokens(): Long = (processedTokens ?: effectiveNewTokens()).coerceAtLeast(effectiveNewTokens())
 }
+
+/** One agent of the ACP catalogue Loro carries (block 12). */
+@Serializable
+data class AcpAgent(
+    val id: String,
+    val name: String = "",
+    val vendor: String = "",
+    val site: String = "",
+    val command: String = "",
+    val installed: Boolean = false,
+    val added: Boolean = false,
+    val taken: Boolean = false
+)
+
+@Serializable
+data class AcpCatalog(
+    val agents: List<AcpAgent> = emptyList(),
+    val snapshot: String = ""
+)
+
+/** A host the proxy refused to a held engine (block 13). */
+@Serializable
+data class BlockedHost(val host: String = "", val count: Int = 0, val who: String = "")
+
+/** Settings › Security › «System limits» (block 13): who the system holds, the network and the allowed sites. */
+@Serializable
+data class SystemLimits(
+    val available: Boolean = false,
+    val reason: String = "",
+    val platform: String = "",
+    val mode: String = "team",
+    val network: Boolean = false,
+    @SerialName("network_available") val networkAvailable: Boolean = false,
+    @SerialName("allowed_hosts") val allowedHosts: List<String> = emptyList(),
+    @SerialName("default_hosts") val defaultHosts: List<String> = emptyList(),
+    val blocked: List<BlockedHost> = emptyList()
+)

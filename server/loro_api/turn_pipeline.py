@@ -24,16 +24,27 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from . import i18n, spoken, turn_changes, worktrees
+from . import (
+    i18n,
+    project_secrets,
+    proof_book,
+    spoken,
+    system_limits,
+    task_contract,
+    turn_changes,
+    worktrees,
+)
 from .activity import ActivityStore, TurnActivity
 from .adapters import AgentAdapter
+from .case_bank import CaseBank, declared_checks
 from .config import ConfigManager, get_temp_dir
 from .context_hints import ContextHints
 from .context_hints import measure as measure_context
 from .conversation_copies import Copy, CopyStore
-from .knowledge_context import read_only_request
+from .knowledge_context import read_only_request, strip_context
 from .mcp_grants import McpGrant
-from .prompt_queue import PromptQueue
+from .prompt_queue import PromptQueue, QueueRequest
+from .quota_errors import safety_explained
 from .recency import ProjectUse
 from .run_journal import RunJournal, TrackedRun
 from .run_slots import CURRENT_SLOT, RunSlot
@@ -41,6 +52,7 @@ from .server_shared import UPLOAD_PREFIX
 from .session_store import SessionStore
 from .task_hints import task_suggestion_reason
 from .task_store import TaskStore
+from .team_triggers import Triggers
 from .turn_copies import TurnCopies, read_only_notice, read_only_outcome, sandbox_refusal
 from .turn_knowledge import TurnKnowledge
 
@@ -95,6 +107,7 @@ class Turn:
     tool_events: list[dict[str, Any]] = field(default_factory=list)
     sequence: int = 0
     named: str = ""  # the conversation the engine named, when the turn started a new one
+    contract: str = ""  # the active task contract the turn works under (task_contract), checked when it ends
 
     def stamped(self, ev: dict[str, Any]) -> dict[str, Any]:
         return {**ev, "turn_id": self.turn_id, "sequence": self.sequence}
@@ -115,8 +128,10 @@ class TurnPipeline:
         self, *, cfg_mgr: ConfigManager, session: SessionStore, copies: CopyStore, turn_copies: TurnCopies,
         knowledge: TurnKnowledge, get_adapter: Callable[[str | None], AgentAdapter], run_journal: RunJournal,
         project_use: ProjectUse, prompt_queue: PromptQueue, turn_history: ActivityStore, context_hints: ContextHints,
-        task_store: TaskStore, runs: RunService, usage: UsageService,
+        task_store: TaskStore, runs: RunService, usage: UsageService, case_bank: CaseBank | None = None,
+        team_triggers: Triggers | None = None, contracts: task_contract.ContractStore | None = None,
     ) -> None:
+        self.contracts = contracts
         self.cfg_mgr = cfg_mgr
         self.session = session
         self.copies = copies
@@ -131,6 +146,8 @@ class TurnPipeline:
         self.task_store = task_store
         self.runs = runs
         self.usage = usage
+        self.case_bank = case_bank
+        self.team_triggers = team_triggers
 
     async def stream_turn_events(
         self,
@@ -144,6 +161,7 @@ class TurnPipeline:
         engine_override: str | None = None,
         journal_kind: str = "chat",
         journal_task: str | None = None,
+        contract_id: str = "",
     ) -> AsyncIterator[dict[str, Any]]:
         """The events of one chat turn, run in the slot it was launched with (`RunService.launch`)."""
         file_paths, file_suffix = resolve_attached_files(image_ids or [])
@@ -175,18 +193,25 @@ class TurnPipeline:
         turn.grant, turn.knowledge_key = await self.knowledge.prepare(
             ctx, engine_id, turn.conversation_id or None, effective_workdir or turn.workdir, prompt, turn.turn_id,
             consume_next=True, mode=mode_override or str(st.get("mode") or ""),
-            safe_mode=bool(st.get("safe_mode")),
+            safe_mode=bool(st.get("safe_mode")), model=turn.model, narrate=journal_kind == "chat",
         )
+        resumed = ctx.extra.get("task_state_resumed")
         if slot.read_only:
             ctx.system_wrapper += read_only_request(turn.turn_id)
+        elif self.contracts is not None and journal_kind == "chat" and (mode_override or st.get("mode")) != "plan":
+            contract = await asyncio.to_thread(self.contracts.for_turn, contract_id, turn.conversation_id, turn.workdir)
+            if contract is not None:  # the criteria the owner approved: the agent knows Loro will run them
+                turn.contract = str(contract["id"])
+                ctx.system_wrapper += task_contract.brief(contract)
         tracked = turn.tracked = TrackedRun(self.run_journal, slot.runtime, await asyncio.to_thread(
             lambda: self.run_journal.start(
-                engine=engine_id, conversation_id=turn.conversation_id or None, workdir=turn.workdir, prompt=prompt,
+                engine=engine_id, conversation_id=turn.conversation_id or None, workdir=turn.workdir,
+                prompt=strip_context(prompt),  # its preview is shown: without what Loro added
                 kind=journal_kind, task_id=journal_task,
             )
         ))
         try:
-            async for ev in turn_changes.watched(adapter.stream_prompt(
+            stream = turn_changes.watched(adapter.stream_prompt(
                 ctx=ctx,
                 prompt=prompt,
                 model=model_override,
@@ -197,8 +222,18 @@ class TurnPipeline:
                 file_paths=file_paths,
                 file_suffix=file_suffix,
             ), self.cfg_mgr.data_dir, None if turn.copy else turn.workdir,  # a copy has its own review
-                    conversation_id=str(turn.conversation_id or "")):
+                    conversation_id=str(turn.conversation_id or ""))
+            if self.case_bank is not None and journal_kind == "chat":  # not a scheduled task, a review or a hand-over
+                stream = self.case_bank.observed(
+                    stream, kind="chat", engine=engine_id, model=turn.model, prompt=prompt,
+                    conversation_id=str(turn.conversation_id or ""), workdir=effective_workdir or turn.workdir,
+                    project=turn.workdir, runtime=slot.runtime)
+            if self.team_triggers is not None and journal_kind == "chat":  # only the owner's turns wake a post
+                stream = self.team_triggers.observed(stream, project=str(turn.workdir))
+            async for ev in stream:
                 ev = await self._observe(turn, ev)
+                if resumed and ev["type"] in ("init", "done"):
+                    ev = {**ev, "task_state_resumed": True}  # the chip «Resumed from the saved state»
                 if ev["type"] == "init":
                     self._started(turn, ev)
                 elif ev["type"] == "error":
@@ -210,6 +245,7 @@ class TurnPipeline:
                     for notice in await self._start_notices(turn, ev):
                         yield turn.stamped(notice)
         finally:
+            await asyncio.to_thread(system_limits.sweep, effective_workdir or turn.workdir)
             if turn.copy is not None:
                 await self.turn_copies.drop_unused(turn.copy)
             self.knowledge.close(turn.grant)
@@ -238,6 +274,8 @@ class TurnPipeline:
         if not ev.get("conversation_id"):
             return
         turn.named = str(ev["conversation_id"])
+        if turn.contract and self.contracts is not None:
+            self.contracts.bind(turn.contract, turn.named)
         if turn.grant is not None:
             turn.grant.conversation_id = str(ev["conversation_id"])
         if not turn.conversation_id:
@@ -245,6 +283,7 @@ class TurnPipeline:
 
     def _failed(self, turn: Turn, ev: dict[str, Any]) -> dict[str, Any]:
         """Quota: why it failed (an exhausted quota or sign-in is remembered) and whether it changed files."""
+        ev = {**ev, "message": safety_explained(str(ev.get("message") or ""))}  # a safety cut says so, for every engine
         return {**ev, **self.usage.describe_failure(turn.engine, str(ev.get("message") or ""), turn.tool_events, turn.model,
                                                     conversation_id=turn.conversation_id or turn.named)}
 
@@ -261,11 +300,16 @@ class TurnPipeline:
     async def _conversation_finished(self, turn: Turn, ev: dict[str, Any], cid: str) -> dict[str, Any]:
         answer = "".join(turn.answer)
         ev, raw_answer, title = self.knowledge.take_title(ev, answer, turn.turn_id)
+        ev, raw_answer = await self.knowledge.take_state(
+            ev, raw_answer, turn.engine, cid, turn.workdir, turn.model, turn.turn_id,
+            (self.cfg_mgr.config.api_token, *project_secrets.every_value().values()))
         titled, turns = await self._settle_session(turn, cid, title)
         if titled:
             ev = {**ev, "conversation_title": title}
         ev = await self.knowledge.collect(ev, turn.engine, cid, turn.workdir, turn.knowledge_key, raw_answer,
                                           turn.turn_id, turn.grant)
+        ev = await self._proof(turn, ev)
+        ev = await self._contract(turn, ev, cid)
         await self._save_diary(turn, cid, str(ev.get("response") or ""))
         ev = self._context(turn, ev, cid)
         reason = await task_suggestion(self.task_store, turn.engine, cid, turn.tool_events, turns)
@@ -282,6 +326,43 @@ class TurnPipeline:
             turns = int(live.get("turns") or 0) if live.get("conversation_id") == cid else 0
             self.session.save(live)
         return titled, turns
+
+    async def _proof(self, turn: Turn, ev: dict[str, Any]) -> dict[str, Any]:
+        """Proof book: each check the answer claims, beside the step of this turn that proves it (or not)."""
+        try:
+            declared = await asyncio.to_thread(declared_checks, Path(turn.workdir)) if turn.workdir else []
+        except (OSError, ValueError):
+            declared = []
+        turn.activity.proof = proof_book.read(str(ev.get("response") or ""), list(turn.activity.steps.values()), declared,
+                                             turn.workdir)
+        shown = proof_book.labelled(turn.activity.proof)
+        return {**ev, "proof": shown} if shown else ev
+
+    async def _contract(self, turn: Turn, ev: dict[str, Any], cid: str) -> dict[str, Any]:
+        """Task contract: Loro runs the approved commands where the turn worked; red with rounds left queues a fix."""
+        if not turn.contract or self.contracts is None:
+            return ev
+        contract = await asyncio.to_thread(self.contracts.get, turn.contract)
+        if contract is None or contract.get("status") != task_contract.ACTIVE:
+            return ev
+        folder = str(turn.copy.workdir) if turn.copy is not None else turn.workdir
+        try:
+            results = await task_contract.check(contract, folder)
+        except OSError:
+            logger.warning("The task contract could not be checked", exc_info=True)
+            return ev
+        updated = await asyncio.to_thread(self.contracts.record, turn.contract, results)
+        if updated is None:  # removed by the owner while it was being checked
+            return ev
+        turn.activity.contract = updated
+        if updated["status"] == task_contract.ACTIVE:
+            try:
+                self.prompt_queue.add(QueueRequest(
+                    prompt=task_contract.fix_request(updated, results), engine=turn.engine, workdir=turn.workdir,
+                    conversation_id=cid, model=turn.model or None, effort=turn.effort or None))
+            except Exception:  # noqa: BLE001 - a full queue: the card still says what fails
+                logger.warning("The contract fix could not be queued", exc_info=True)
+        return {**ev, "contract": task_contract.labelled(updated)}
 
     async def _save_diary(self, turn: Turn, cid: str, reply: str) -> None:
         """Turn diary: the steps of this answer, kept beside the conversation."""

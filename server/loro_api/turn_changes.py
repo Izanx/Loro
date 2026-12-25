@@ -33,11 +33,11 @@ _SAVE_LOCK = threading.Lock()  # `save` reads the record and writes it back: two
 _ID = re.compile(r"^[A-Za-z0-9_-]{1,100}$")
 
 
-def _git(root: Path, *args: str, index: str = "") -> str:
+def _git(root: Path, *args: str, index: str = "", timeout: float = 30) -> str:
     env = {**os.environ, "GIT_INDEX_FILE": index} if index else None
     done = subprocess.run(
         ["git", "-C", str(root), "-c", "core.quotepath=false", *hardened(root, args)],
-        capture_output=True, text=True, errors="replace", timeout=30, check=True, env=env,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, check=True, env=env,
     )
     return done.stdout
 
@@ -85,6 +85,42 @@ def changed(root: str, before: str, after: str) -> list[tuple[str, str]]:
         return []
     parts = [part for part in out.split("\0") if part]
     return list(zip(parts[::2], parts[1::2], strict=False))
+
+
+def patch(root: str | Path, before: str, after: str, limit: int = 40_000) -> str:
+    """The change between two snapshots as a diff, cut at `limit` characters (empty when it cannot be read)."""
+    if before == after:
+        return ""
+    try:
+        out = _git(Path(root), "diff-tree", "-r", "-p", "--no-renames", "--no-ext-diff", "--no-textconv", before, after)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return out if len(out) <= limit else out[:limit] + "\n[…]"
+
+
+def numstat(root: str | Path, before: str, after: str) -> tuple[int, int]:
+    """(lines added, lines removed) between two snapshots; binary files count nothing."""
+    added = removed = 0
+    try:
+        out = _git(Path(root), "diff-tree", "-r", "--no-renames", "--numstat", before, after)
+    except (OSError, subprocess.SubprocessError):
+        return 0, 0
+    for line in out.splitlines():
+        fields = line.split("\t")
+        if len(fields) >= 3 and fields[0].isdigit() and fields[1].isdigit():  # a binary file shows «-»
+            added += int(fields[0])
+            removed += int(fields[1])
+    return added, removed
+
+
+def last_turn(data_dir: Path, conversation_id: str, since: float) -> tuple[str, str, str] | None:
+    """(root, tree before, tree after) of the conversation's last saved turn, if it was saved at `since` or later."""
+    data = _load(_record(data_dir, conversation_id))
+    turns = data.get("turns") or []
+    last = turns[-1] if turns and isinstance(turns[-1], list) and len(turns[-1]) >= 3 else None
+    if not last or not data.get("root") or not isinstance(last[2], int | float) or last[2] < int(since):
+        return None
+    return str(data["root"]), str(last[0]), str(last[1])
 
 
 # The turns working right now: conversation id -> (repository root, tree before the turn). Only this process

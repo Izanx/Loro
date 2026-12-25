@@ -43,8 +43,12 @@
       renderQueue();
       queuePaused = false;
       if (!isStreaming) { sendQueuedNow(item); return; }
-      pendingAfterCancel = item;
-      cancelChat();
+      if (await cancelChat(() => { pendingAfterCancel = item; }) === false) {  // «Keep waiting», or it could not stop
+        queuedPrompts.splice(index, 0, item);  // the message goes back where it was
+        renderQueue();
+        if (!isStreaming) flushQueue();
+        return;
+      }
       setTimeout(() => {
         if (pendingAfterCancel === item) {
           pendingAfterCancel = null;
@@ -53,11 +57,30 @@
       }, 4000);
     }
 
-    function cancelChat() {
-      if (LoroOrch.isActive()) { LoroOrch.cancel(); return; }
-      if (ws && ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({ type: 'cancel', conversation_id: activeConversationId, workdir: activeWorkdir }));
+    /* The agent already answered and the turn only waits for commands it left in the background: its «waiting» step is
+       still open. Stopping then ends those commands, so it is asked first. */
+    function waitingForBackgroundWork() {
+      const steps = messages[messages.length - 1]?.steps || [];
+      return isStreaming && steps.some(step => step.toolName === 'wait_background_subagents' && !step.endedMs);
+    }
+
+    /** False when nothing was stopped. `onStop` runs just before asking the server to stop. */
+    async function cancelChat(onStop = () => {}) {
+      if (LoroOrch.isActive()) { onStop(); LoroOrch.cancel(); return; }
+      const turn = liveTurnEpoch;
+      if (waitingForBackgroundWork() && !(await LoroDialog.confirm({
+        title: LoroI18n.t('Stop the commands'),
+        message: LoroI18n.t('The agent already answered. Stopping now ends its background commands.'),
+        ok: LoroI18n.t('Stop the commands'), cancel: LoroI18n.t('Keep waiting'), danger: true,
+      }))) return false;
+      if (!isStreaming || turn !== liveTurnEpoch) return false;  // it ended while the dialog was open: the next one is not this
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        window.LoroToast?.show({ icon: 'cloud_off', message: LoroI18n.t('Without connection it cannot be stopped. Try again when it comes back.') });
+        return false;
       }
+      onStop();
+      ws.send(JSON.stringify({ type: 'cancel', conversation_id: activeConversationId, workdir: activeWorkdir }));
+      return true;
     }
 
     function toggleQueueFold() {
@@ -79,6 +102,7 @@
         orchestration: 'Waits for the orchestration to finish',
         other_conversation: 'Waits for another conversation working in this project',
         maintenance: 'Waits for a maintenance task to finish',
+        background_work: 'Waits for background commands to finish',
         held: 'Held back until you go on',
         stopped: 'The queue is stopped: go on to send',
         quota: 'Out of quota: it goes on by itself when it renews',
@@ -195,6 +219,15 @@
 
     const renderedMessages = new WeakMap();
 
+    // The row whose button is being pressed waits for the release before it is drawn again.
+    let pressedChatRow = null;
+    document.addEventListener('pointerdown', (event) => { pressedChatRow = event.target.closest?.('button, a, summary')?.closest('#messages > *') || null; });
+    ['pointerup', 'pointercancel'].forEach(kind => document.addEventListener(kind, () => {
+      if (!pressedChatRow) return;
+      setTimeout(() => { pressedChatRow = null; if (isStreaming || renderMissed) { renderMissed = false; renderMessages(false); } }, 0);
+    }));
+    let renderMissed = false;
+
     /** One row per message: only the rows whose markup changed are replaced. While a message streams, its
      *  content is swapped and its avatar stays, so the parrot's animation never restarts (C-73). */
     function updateChatNodes(container, markup, items) {
@@ -207,8 +240,13 @@
         template.innerHTML = markup[index];
         const next = template.content.firstElementChild;
         if (previous?.message === message && row.lastElementChild.matches('.lo-assistant-content')) {
+          if (row === pressedChatRow) { renderMissed = true; continue; }  // replaced between press and release, the button would lose the click
           // Keep the avatar in the document so incoming text never restarts its animation.
-          row.lastElementChild.replaceWith(next.lastElementChild);
+          const old = row.lastElementChild;
+          const focusable = 'button, a[href], summary, input, [tabindex]';
+          const focused = old.contains(document.activeElement) ? [...old.querySelectorAll(focusable)].indexOf(document.activeElement) : -1;
+          old.replaceWith(next.lastElementChild);
+          if (focused >= 0 && !old.contains(document.activeElement)) [...row.lastElementChild.querySelectorAll(focusable)][focused]?.focus({ preventScroll: true });
           renderedMessages.set(row, { message, markup: markup[index] });
         } else {
           if (row) row.replaceWith(next);

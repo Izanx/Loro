@@ -399,7 +399,7 @@ fun DiffViewerSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        LoroTextButton(onClick = { onGitDiff(null, "combined") }) {
+                        LoroTextButton(onClick = { onGitDiff(null, "combined") }, autoIcon = false) {
                             Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("All changes")
@@ -449,7 +449,7 @@ fun DiffViewerSheet(
                     )
                 } else {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        LoroTextButton(onClick = { showingAll = false; onSelectFile(null) }) {
+                        LoroTextButton(onClick = { showingAll = false; onSelectFile(null) }, autoIcon = false) {
                             Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("All changes")

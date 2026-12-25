@@ -19,7 +19,9 @@ from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Res
 
 from .. import audit, engine_manifests, i18n, project_secrets, tailscale
 from ..autostart import disable_autostart, enable_autostart, is_autostart_enabled
+from ..config import AutomationSettings
 from ..engine_setup import describe_engines, detect_engine_bin, login_cache, test_engine
+from ..helper_engine import JOBS as HELPER_JOBS
 from ..keep_awake import AwakeHolder
 from ..logging_setup import (
     apply_log_settings,
@@ -28,8 +30,9 @@ from ..logging_setup import (
     prune_expired_logs,
     read_log_stats,
 )
-from ..middleware import close_live_connections, is_direct_local_scope, session_cookie
+from ..middleware import close_live_connections, is_direct_local_scope, proxy_hint, session_cookie
 from ..notify_webhook import valid_webhook
+from ..orchestrator.profiles import ProfileStore
 from ..request_body import json_object
 from ..schemas import AutostartRequest, SetupConfigRequest
 from ..server_shared import _log_buffer, _resource_path, pairing_address
@@ -41,7 +44,7 @@ def _default_gateway() -> str | None:
     """The real IPv4 default gateway (macOS), or None if it cannot be read."""
     try:
         out = subprocess.run(
-            ["route", "-n", "get", "default"], capture_output=True, text=True, timeout=0.5, check=False
+            ["route", "-n", "get", "default"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=0.5, check=False
         ).stdout
     except (OSError, subprocess.SubprocessError):
         return None
@@ -108,6 +111,8 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
             "local_url": node_url,
             # True when TLS is on but there is no certificate: the server then listens on this computer only (SEC-04).
             "tls_fallback": bool(fallback_host()),
+            # A request came through a proxy or tunnel while «Behind a proxy or a tunnel» is off: the panel warns.
+            "proxy_hint": proxy_hint(),
         }
 
     # One table for the pages and files of the web app: route -> (file, media type; None = HTML page) (REV-006).
@@ -300,13 +305,26 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
         audit.record("secret_changed", i18n.t("{} in {}", body.get("name"), folder.name))
         return {"projects": project_secrets.names()}
 
+    def automation_status() -> dict[str, Any]:
+        """Counts and hints for the Automation section: the reviews of today, and whether the adversarial review can
+        work (it needs «Final review» in the active orchestrator profile; Loro never turns that on for the owner)."""
+        status: dict[str, Any] = app.state.day_after.status() if getattr(app.state, "day_after", None) else {}
+        try:
+            profile = ProfileStore(ctx.orchestrator_profile_path).active_profile()
+        except (OSError, ValueError, KeyError):
+            profile = None
+        status["cross_review_needs_final_review"] = not (profile is not None and profile.final_review)
+        status["helper_jobs"] = list(HELPER_JOBS)  # what the helper engine does when it is set
+        return status
+
     @app.get("/config")
     async def client_config() -> dict[str, Any]:
         """The server settings a paired client may read and change from its own screens."""
         return {"sandbox_turns": bool(cfg_mgr.config.sandbox_turns), "language": cfg_mgr.config.language,
                 "copy_changes": cfg_mgr.config.copy_changes, "artifact_kinds": cfg_mgr.config.artifact_kinds,
                 "keep_awake": bool(cfg_mgr.config.keep_awake), "keep_awake_available": AwakeHolder.available(),
-                "keep_awake_active": awake.active()}
+                "keep_awake_active": awake.active(), "automation": asdict(cfg_mgr.config.automation),
+                "automation_status": await asyncio.to_thread(automation_status)}
 
     @app.put("/config")
     async def update_client_config(req: dict[str, Any], request: Request) -> dict[str, Any]:
@@ -321,6 +339,11 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
             if not isinstance(req["keep_awake"], bool):
                 raise HTTPException(status_code=400, detail="Unknown value")
             patch["keep_awake"] = req["keep_awake"]
+        if "automation" in req:
+            sent = req["automation"]
+            if not AutomationSettings.valid(sent):
+                raise HTTPException(status_code=400, detail="Unknown automation setting")
+            patch["automation"] = sent
         if "copy_changes" in req:
             if req["copy_changes"] not in ("approve", "branch"):
                 raise HTTPException(status_code=400, detail="Unknown way of handling changes")
@@ -338,6 +361,8 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
             audit.record("settings_changed", ", ".join(patch))
             if "keep_awake" in patch:
                 await asyncio.to_thread(awake.apply, cfg_mgr.config.keep_awake)
+            if (patch.get("automation") or {}).get("case_bank"):  # first time on: freeze the starting configuration
+                await asyncio.to_thread(ctx.case_bank.ensure_baseline)
         return await client_config()
 
     @app.post("/api/setup/config")

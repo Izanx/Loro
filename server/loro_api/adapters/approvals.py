@@ -5,13 +5,15 @@ from __future__ import annotations
 import asyncio
 import uuid
 from collections import deque
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncGenerator, Callable
 from typing import Any
 
 from .. import i18n
+from ..stream_lines import read_line
 
 # The line the CLI expects for "approved" or "rejected"; the text tells the agent why it was rejected (72).
 Reply = Callable[[bool, str], bytes]
+PERMISSION_FULL_CHARS = 4000  # of the whole command, for the owner to read before saying yes
 
 
 class Approvals:
@@ -40,6 +42,13 @@ class Approvals:
                             permission_reply=reply, status=i18n.t("Waiting for approval…"))
         return {**event, "request_nonce": nonce}
 
+    def progress(self) -> list[dict[str, Any]]:
+        """What an answer that has just arrived leaves to tell: that it was answered, and the next request in line."""
+        if not self.answered.is_set():
+            return []
+        self.answered.clear()
+        return [event for event in (self.runtime.pop("permission_resolution", None), self.next()) if event]
+
     def cancel(self, request_id: str) -> None:
         """The CLI no longer needs that answer."""
         self._waiting = deque(item for item in self._waiting if item[0]["request_id"] != request_id)
@@ -47,7 +56,7 @@ class Approvals:
             self.runtime.update(pending_permission_id=None, permission_reply=None)
             self.answered.set()
 
-    async def lines(self, stream: asyncio.StreamReader, silence_seconds: float) -> AsyncIterator[tuple[str, Any]]:
+    async def lines(self, stream: asyncio.StreamReader, silence_seconds: float) -> AsyncGenerator[tuple[str, Any]]:
         """`("line", bytes)` from the CLI and `("ask", event)` when a queued request gets its turn.
 
         Silence only counts while the CLI is the one working: the user may take as long as they like.
@@ -57,7 +66,7 @@ class Approvals:
         deciding: asyncio.Task[Any] | None = None
         try:
             while True:
-                reading = reading or asyncio.ensure_future(stream.readline())
+                reading = reading or asyncio.ensure_future(read_line(stream))
                 deciding = deciding or asyncio.ensure_future(self.answered.wait())
                 limit = None if self.runtime.get("pending_permission_id") else silence_seconds
                 done, _ = await asyncio.wait({reading, deciding}, timeout=limit, return_when=asyncio.FIRST_COMPLETED)
@@ -65,12 +74,7 @@ class Approvals:
                     raise TimeoutError
                 if deciding in done:
                     deciding = None
-                    self.answered.clear()
-                    resolved = self.runtime.pop("permission_resolution", None)
-                    if resolved:
-                        yield "ask", resolved
-                    event = self.next()
-                    if event is not None:
+                    for event in self.progress():
                         yield "ask", event
                 if reading in done:
                     line = reading.result()

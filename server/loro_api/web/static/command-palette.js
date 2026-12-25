@@ -26,7 +26,7 @@ const LoroPalette = (() => {
         icon: state === 'waiting' ? 'pan_tool' : state === 'running' ? 'progress_activity' : state === 'failed' ? 'error' : 'chat_bubble',
         label: chat.title || chat.id,
         hint: [state ? LoroI18n.t(words[state]) : '', age].filter(Boolean).join(' · ') || LoroI18n.t('Conversation'),
-        kind: 'chat', run: () => openConversation(chat.id), sort: [rank(state), index],
+        kind: 'chat', run: () => openSearchResult(chat.id, chat.engine || ''), sort: [rank(state), index],
       };
     }).sort((a, b) => a.sort[0] - b.sort[0] || a.sort[1] - b.sort[1]);
     return [...chats, ...actions, ...projects];

@@ -16,7 +16,7 @@ import json
 import re
 import textwrap
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -54,18 +54,76 @@ def handback(entry: dict[str, Any], text: str) -> tuple[str, str] | None:
     return found.group(1), textwrap.dedent(found.group(2)).strip()
 
 
-class BackgroundWait:
-    """After Claude Code answers, subagents it launched in the background keep the CLI running (and the turn open)
-    until they end; meanwhile nothing else would show. One step says how many are still working."""
+def command_label(command: str) -> str:
+    """A command as one short line: spaces and line breaks squeezed, then cut (so a long script never fills a row)."""
+    return " ".join(command.split())[:60]
 
-    def __init__(self, steps: list[dict[str, Any]]) -> None:
+
+class BackgroundTasks:
+    """What Claude Code says through its `system` events about the tasks left in the background (checked on real
+    streams of 2.1.332): `task_started`, `task_notification` and `background_tasks_changed` (the whole live list,
+    which wins). The commands a subagent runs inside itself (`owned_by_subagent`) are not the turn's own."""
+
+    def __init__(self) -> None:
+        self._commands: dict[str, str] = {}  # task id of a shell command -> its short label, in launch order
+        self._agents: dict[str, str] = {}  # task id of a subagent -> the tool_use id of its Agent call
+        self._labels: dict[str, str] = {}  # task id -> the label learnt when it started
+
+    @staticmethod
+    def _own(event: dict[str, Any]) -> bool:
+        return not event.get("owned_by_subagent")
+
+    def commands(self) -> list[str]:
+        return list(self._commands.values())
+
+    def feed(self, event: dict[str, Any], command_of: Callable[[str], str] = lambda _: "") -> list[str]:
+        """Take one `system` event in. Returns the tool_use ids of the subagents this event shows ended (they
+        left the live list without a notification of their own)."""
+        kind = event.get("subtype")
+        task_id = str(event.get("task_id") or "")
+        if kind == "task_started" and task_id and self._own(event):
+            tool_use_id = str(event.get("tool_use_id") or "")
+            if event.get("task_type") == "local_agent":
+                self._agents[task_id] = tool_use_id
+            elif event.get("task_type") == "local_bash":
+                label = command_label(command_of(tool_use_id) or str(event.get("description") or ""))
+                self._labels[task_id] = label
+                if event.get("is_backgrounded"):
+                    self._commands[task_id] = label
+        elif kind == "task_notification" and task_id and self._own(event):
+            self._commands.pop(task_id, None)
+            self._agents.pop(task_id, None)
+        elif kind == "background_tasks_changed" and isinstance(event.get("tasks"), list):
+            live = [t for t in event["tasks"] if isinstance(t, dict) and self._own(t) and t.get("task_id")]
+            self._commands = {
+                str(t["task_id"]): self._labels.get(str(t["task_id"])) or command_label(str(t.get("description") or ""))
+                for t in live if t.get("task_type") == "local_bash"}
+            agents = {str(t["task_id"]) for t in live if t.get("task_type") == "local_agent"}
+            gone = [tool for task, tool in self._agents.items() if task not in agents and tool]
+            self._agents = {task: tool for task, tool in self._agents.items() if task in agents}
+            return gone
+        return []
+
+
+class BackgroundWait:
+    """After Claude Code answers, the subagents and shell commands it left in the background keep the CLI running
+    (and the turn open) until they end; meanwhile nothing else would show. One step says what is still working."""
+
+    def __init__(self, steps: list[dict[str, Any]], runtime: dict[str, Any] | None = None) -> None:
         self.steps = steps
-        self.index: int | None = None
+        self.runtime = runtime if runtime is not None else {}
+        self.index: int | None = None  # the open step, if any
         self.count = 0
 
     @staticmethod
-    def _detail(count: int) -> str:
-        return i18n.t("One subagent still working") if count == 1 else i18n.t("{} subagents still working", count)
+    def _detail(subagents: int, commands: Sequence[str]) -> str:
+        if not commands:
+            return i18n.t("One subagent still working") if subagents == 1 else i18n.t("{} subagents still working", subagents)
+        if not subagents:
+            if len(commands) == 1:
+                return i18n.t("One command still running in the background: {}", commands[0])
+            return i18n.t("{} commands still running in the background", len(commands))
+        return i18n.t("{} subagents and {} commands still working in the background", subagents, len(commands))
 
     def _event(self, state: str) -> dict[str, Any]:
         assert self.index is not None
@@ -76,32 +134,43 @@ class BackgroundWait:
             event["ended_at"] = step["ended_at"]
         return event
 
-    def update(self, running: int) -> list[dict[str, Any]]:
-        """The answer ended (or a subagent did): open the step, change its count, or close it when none is left."""
+    def update(self, subagents: int, commands: Sequence[str] = (), roles: Sequence[str] = ()) -> list[dict[str, Any]]:
+        """The answer ended (or something did): open the step, change its text, or close it when nothing is left."""
+        total = subagents + len(commands)
         if self.index is None:
-            if running <= 0:
+            if total <= 0:
                 return []
-            self.steps.append({"kind": "tool", "tool_name": WAIT_TOOL, "detail": self._detail(running),
+            self.steps.append({"kind": "tool", "tool_name": WAIT_TOOL, "detail": self._detail(subagents, commands),
                                "started_at": datetime.now(UTC).isoformat()})
-            self.index, self.count = len(self.steps) - 1, running
+            self.index = len(self.steps) - 1
+            self._publish(total, [*roles, *commands])
             return [self._event("RUNNING")]
-        if running == self.count or self.steps[self.index].get("step_state"):
-            return []
-        if running <= 0:
+        if total <= 0:
             return self.close(False)
-        self.count = running
-        self.steps[self.index]["detail"] = self._detail(running)
+        self._publish(total, [*roles, *commands])
+        detail = self._detail(subagents, commands)
+        if detail == self.steps[self.index]["detail"]:
+            return []
+        self.steps[self.index]["detail"] = detail
         return [self._event("RUNNING")]
 
+    def _publish(self, total: int, labels: Sequence[str]) -> None:
+        """What the clients read (`/status`): how many tasks the turn waits for after its answer, and which."""
+        self.count = total
+        self.runtime["waiting_background"] = total
+        self.runtime["background_labels"] = list(labels)
+
     def close(self, failed: bool) -> list[dict[str, Any]]:
-        """The turn ended: the step ends with it (failed when the turn was cut)."""
-        if self.index is None or self.steps[self.index].get("step_state"):
+        """The step ends: with the last task (done) or with the turn when it was cut (failed)."""
+        if self.index is None:
             return []
         step = self.steps[self.index]
         step["step_state"] = "FAILED" if failed else "DONE"
         step["ended_at"] = datetime.now(UTC).isoformat()
-        self.count = 0
-        return [self._event(step["step_state"])]
+        event = self._event(step["step_state"])
+        self.index = None
+        self._publish(0, [])
+        return [event]
 
 
 def _object(line: str) -> dict[str, Any]:

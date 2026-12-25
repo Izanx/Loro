@@ -54,7 +54,7 @@ object CarNetwork {
             }
             val fallback = elsewhere ?: remembered(hostname)
             LocalDiagnostics.log(
-                "Red",
+                tr("Network"),
                 tr("$hostname not found on the active network (${describeActive()});") +
                     when {
                         elsewhere != null -> tr("resolved on another network")
@@ -77,13 +77,13 @@ object CarNetwork {
         }
 
     private fun describeActive(): String {
-        val cm = manager() ?: return "desconocida"
-        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return "ninguna"
+        val cm = manager() ?: return tr("unknown")
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return tr("none")
         val kind = when {
             caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "VPN"
             caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
             caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> tr("mobile data")
-            else -> "otra"
+            else -> tr("other")
         }
         return if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) "$kind with internet" else "$kind without internet"
     }

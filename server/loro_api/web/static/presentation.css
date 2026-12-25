@@ -276,7 +276,9 @@ html[data-chat-density="compact"] #chat-scroll { padding-block: .75rem; }
 .repo[data-commit-open]:not(.repo--wide) .repo-body > .lo-splitter { display: none; }
 .repo--wide .repo-detail, .repo--wide[data-commit-open] .repo-detail { display: flex; position: static; width: auto; box-shadow: none; border-inline-start: 1px solid rgb(var(--lo-outline-variant)); }
 .repo--wide .repo-detail__back { display: none; }
-.repo--narrow .repo-sections { display: flex; }
+.repo--narrow .repo-sections { display: flex; flex-wrap: wrap; }
+.repo--narrow .repo-filter { flex-wrap: wrap; }
+.repo--narrow .repo-filter label { flex: 1 1 14rem; }
 .repo--narrow .repo-body { grid-template-columns: minmax(0, 1fr); }
 .repo--narrow .repo-side { display: none; }
 .repo--narrow:not([data-section="history"]) .repo-main { display: none; }
@@ -300,7 +302,7 @@ html[data-chat-density="compact"] #chat-scroll { padding-block: .75rem; }
 .repo-graph { flex: none; overflow: visible; }
 .repo-row__text { flex: 1; min-width: 0; }
 .repo-row__line { display: flex; align-items: center; gap: .3rem; min-width: 0; overflow: hidden; }
-.repo-row__subject { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.repo-row__subject { flex: 1 1 8rem; min-width: 7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .repo-row__meta { display: none; align-items: center; gap: .3rem; font-size: 11.5px; color: rgb(var(--lo-on-surface-variant)); white-space: nowrap; overflow: hidden; }
 .repo-row__author { display: inline-flex; align-items: center; gap: .35rem; width: 9rem; flex: none; font-size: 12px; color: rgb(var(--lo-on-surface-variant)); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .repo-row__sha { font: 500 11.5px/1 var(--lo-font-mono, "Source Code Pro", monospace); color: rgb(var(--lo-on-surface-variant)); }
@@ -308,15 +310,15 @@ html[data-chat-density="compact"] #chat-scroll { padding-block: .75rem; }
 .repo-row__date { width: 7rem; flex: none; text-align: end; font-size: 12px; color: rgb(var(--lo-on-surface-variant)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .repo:not(.repo--wide) .repo-row__author, .repo:not(.repo--wide) .repo-row__sha--col { display: none; }
 .repo--narrow .repo-row__meta { display: flex; }
-.repo--narrow .repo-row__date { display: none; }
+.repo--narrow .repo-row__date, .repo:not(.repo--wide) .repo-row__date { display: none; }
 .repo--narrow .repo-row__meta .repo-row__sha { margin-inline-start: auto; }
 /* Etiquetas de rama y de etiqueta: la forma es la de .badge de daisyUI; aquí el color de cada carril y que quepan. */
-.repo-ref.badge { flex: 0 1 auto; min-width: 3.5rem; max-width: 11rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-  border-color: var(--repo-lane); color: var(--repo-lane); background-color: color-mix(in srgb, var(--repo-lane) 14%, transparent); font-weight: 600; }
+.repo-ref.badge { flex: 0 3 auto; min-width: 2.2rem; max-width: 11rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  border-color: var(--repo-lane); color: rgb(var(--lo-on-surface)); background-color: color-mix(in srgb, var(--repo-lane) 14%, transparent); font-weight: 600; }
 .repo-ref .material-symbols-outlined { font-size: 13px; }
-.repo-ref.badge.repo-ref--head { background-color: var(--repo-lane); color: #fff; }
+.repo-ref.badge.repo-ref--head { background-color: color-mix(in srgb, var(--repo-lane) 60%, #000); color: #fff; }
 .repo-ref.badge.repo-ref--remote { border-style: dashed; }
-.repo-ref.badge.repo-ref--tag { border-color: rgb(var(--lo-warning, 232 163 61)); color: rgb(var(--lo-warning, 232 163 61)); background: rgb(var(--lo-warning, 232 163 61) / .12); }
+.repo-ref.badge.repo-ref--tag { border-color: rgb(var(--lo-warning, 232 163 61)); color: rgb(var(--lo-on-surface)); background: rgb(var(--lo-warning, 232 163 61) / .12); }
 .repo-avatar { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 999px; background: var(--repo-avatar); color: #fff; font-weight: 700; }
 .repo-avatar--sm { width: 1.15rem; height: 1.15rem; font-size: 8.5px; }
 .repo-avatar--lg { width: 2.6rem; height: 2.6rem; font-size: 14px; }
@@ -729,7 +731,7 @@ div:has(> #settings-search):focus-within { border-color: rgb(var(--lo-primary));
 /* Pestañas del panel derecho: la forma es la de daisyUI (.tab); aquí solo el contenido propio. */
 #rp-tabs .tab { position: relative; flex-shrink: 0; }
 #rp-tabs .tab .rp-tab-label { display: none; }
-#rp-tabs .tab[aria-selected="true"] .rp-tab-label { display: inline; }
+#rp-tabs .tab[aria-selected="true"] .rp-tab-label { display: inline; white-space: nowrap; }
 #rp-tabs .tab .material-symbols-outlined { font-size: 18px; }
 
 /* «Set up orchestrator» and the loose suggestions icon share one badge: when the button is on screen the icon never is. */

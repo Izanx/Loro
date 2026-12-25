@@ -13,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -47,7 +48,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.sergiomoral.loro.data.EngineNames
@@ -61,7 +61,10 @@ import dev.sergiomoral.loro.ui.KnowledgeTab
 import dev.sergiomoral.loro.data.SkillCandidate
 import dev.sergiomoral.loro.data.SkillDetail
 import dev.sergiomoral.loro.data.SkillSearchResult
+import dev.sergiomoral.loro.ui.LocalMemoryConfirm
 import dev.sergiomoral.loro.ui.MEMORY_CATEGORIES
+import dev.sergiomoral.loro.ui.changedFilesText
+import dev.sergiomoral.loro.ui.memoryCategoryLabel
 import dev.sergiomoral.loro.ui.MemoryEditorState
 import dev.sergiomoral.loro.ui.theme.GeminiBlue
 import dev.sergiomoral.loro.ui.theme.GeminiError
@@ -74,9 +77,11 @@ import dev.sergiomoral.loro.ui.theme.GeminiTextMuted
 import dev.sergiomoral.loro.ui.theme.GeminiWarning
 import dev.sergiomoral.loro.ui.theme.LoroMono
 
-private fun categoryLabel(id: String) = MEMORY_CATEGORIES.firstOrNull { it.first == id }?.second ?: id
-private fun originLabel(e: MemoryEntry) =
-    if (e.origin.startsWith("agent:")) "Proposed by ${EngineNames.of(e.origin.removePrefix("agent:"))}" else "Added by you"
+private fun originLabel(e: MemoryEntry) = when {
+    e.origin == "learned" -> "From your corrections"
+    e.origin.startsWith("agent:") -> "Proposed by ${EngineNames.of(e.origin.removePrefix("agent:"))}"
+    else -> "Added by you"
+}
 
 /**
  * "Knowledge": what every agent knows about the user and their projects (design doc §4.6).
@@ -111,6 +116,9 @@ fun KnowledgeScreen(
 ) {
     var filter by remember { mutableStateOf("") }
     var scopeFilter by remember { mutableStateOf("") }
+    // «To review»: only the memories that may be outdated (it starts on when «Waiting for you» opened it).
+    var reviewOnly by remember { mutableStateOf(state.reviewOnly) }
+    val confirmMemory = LocalMemoryConfirm.current
     var picked by remember { mutableStateOf(emptySet<String>()) }
     var grouping by remember { mutableStateOf(emptyList<MemoryEntry>()) }
     var importing by remember { mutableStateOf<String?>(null) }
@@ -176,7 +184,7 @@ fun KnowledgeScreen(
                 state.tab, onTab,
             )
             Spacer(Modifier.size(12.dp))
-            state.error?.let { Note(it, GeminiError); Spacer(Modifier.size(8.dp)) }
+            state.error?.let { PanelNote(it, GeminiError); Spacer(Modifier.size(8.dp)) }
             if (data == null) {
                 Text("Loading…", style = MaterialTheme.typography.bodyMedium, color = GeminiTextMuted)
                 return@Column
@@ -185,10 +193,10 @@ fun KnowledgeScreen(
                 when (state.tab) {
                     KnowledgeTab.Memories -> {
                         item(key = "hint-ask") {
-                            Note("You can also ask any agent: “update the memory about the build” or “turn the deployment memories into a skill”. What it proposes waits for your approval.", GeminiBlue)
+                            PanelNote("You can also ask any agent: “update the memory about the build” or “turn the deployment memories into a skill”. What it proposes waits for your approval.", GeminiBlue)
                         }
                         item(key = "hint-memories") {
-                            Note("Memories: short notes (1500 characters in total) agents get when a conversation starts (and when they change). For long procedures use Skills; if a memory grows, tap “Turn into skill”.", GeminiBlue)
+                            PanelNote("Memories: short notes (1500 characters in total) agents get when a conversation starts (and when they change). For long procedures use Skills; if a memory grows, tap “Turn into skill”.", GeminiBlue)
                         }
                         data.memoryBudget?.takeIf { it.left.isNotEmpty() }?.let { budget ->
                             item(key = "budget") { MemoryBudgetNotice(budget) }
@@ -210,29 +218,34 @@ fun KnowledgeScreen(
                                     placeholder = { Text("Search…") })
                                 LoroSegmented(listOf("" to "All", "project" to "Project", "general" to "General"),
                                     scopeFilter, { scopeFilter = it })
+                                LoroSegmented(listOf(false to "Everything", true to "To review"), reviewOnly, { reviewOnly = it })
                             }
                         }
                         if (data.memories.isEmpty()) item(key = "empty") {
-                            Note("No memories yet. Save how things are done here, traps that were hard to find or your preferences: every agent gets them.", GeminiBlue)
+                            PanelNote("No memories yet. Save how things are done here, traps that were hard to find or your preferences: every agent gets them.", GeminiBlue)
                         }
                         val shown = data.memories.filter {
-                            (scopeFilter.isEmpty() || it.scope == scopeFilter) &&
+                            (scopeFilter.isEmpty() || it.scope == scopeFilter) && (!reviewOnly || it.stale) &&
                                 (filter.isEmpty() || "${it.title} ${it.text}".contains(filter, ignoreCase = true))
+                        }
+                        if (reviewOnly && data.memories.none { it.stale }) item(key = "nothing-to-review") {
+                            PanelNote("Nothing to review.", GeminiBlue)
                         }
                         items(shown, key = { it.id }) { e ->
                             EntryCard(e) {
                                 LoroCheckbox(e.id in picked, onCheckedChange = { on ->
                                     picked = if (on) picked + e.id else picked - e.id
                                 })
+                                if (e.stale) LoroTextButton(onClick = { confirmMemory(e.id) }, style = LoroButtonStyle.Primary) { Text("Still valid") }
                                 LoroTextButton(onClick = { onEdit(e) }) { Text("Edit") }
                                 LoroTextButton(onClick = { onToSkill(e) }) { Text("Turn into skill") }
-                                LoroTextButton(onClick = { confirmDelete = e }, style = LoroButtonStyle.Danger) { Text("Delete") }
+                                LoroTextButton(onClick = { confirmDelete = e }, style = LoroButtonStyle.Danger) { Text(if (e.stale) "Retire" else "Delete") }
                             }
                         }
                     }
                     KnowledgeTab.Proposals -> {
                         if (data.proposals.isEmpty() && data.skillProposals.isEmpty()) item(key = "empty") {
-                            Note("No pending proposals. When an agent finds something useful it shows up here for you to decide.", GeminiBlue)
+                            PanelNote("No pending proposals. When an agent finds something useful it shows up here for you to decide.", GeminiBlue)
                         }
                         items(data.proposals, key = { it.id }) { e ->
                             val replaces = e.replacesId?.let { id -> data.memories.firstOrNull { it.id == id } }
@@ -257,10 +270,10 @@ fun KnowledgeScreen(
                     }
                     KnowledgeTab.Skills -> {
                         item(key = "hint-skills") {
-                            Note("Skills: guides and long procedures. The agent only gets the name and reads them when a task needs them, without using memory space.", GeminiBlue)
+                            PanelNote("Skills: guides and long procedures. The agent only gets the name and reads them when a task needs them, without using memory space.", GeminiBlue)
                         }
                         if (data.skills.isEmpty()) item(key = "empty") {
-                            Note("No skills. Project ones are read from .agents/skills and .claude/skills; general ones from the Loro folder or those you add on the web.", GeminiBlue)
+                            PanelNote("No skills. Project ones are read from .agents/skills and .claude/skills; general ones from the Loro folder or those you add on the web.", GeminiBlue)
                         }
                         items(data.skills, key = { it.id }) { s -> SkillCard(s, onToggleSkill, onViewSkill) }
                     }
@@ -380,15 +393,18 @@ private fun EntryCard(
             Text(e.text, style = MaterialTheme.typography.bodyMedium, color = GeminiText)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Chip(if (e.scope == "project") "Project" else "General", accent = e.scope == "project")
-                Chip(categoryLabel(e.category))
+                Chip(memoryCategoryLabel(e.category), warn = e.category == "descartado")
+                if (e.stale) Chip("May be outdated", warn = true)
                 Text(
                     originLabel(e) + (if (e.version > 1) " · v${e.version}" else ""),
                     style = MaterialTheme.typography.labelSmall, color = GeminiTextMuted,
                     modifier = Modifier.align(Alignment.CenterVertically),
                 )
             }
+            if (e.stale) PanelNote("Changed since: ${changedFilesText(e.stalePaths)}", GeminiWarning)  // the translation is a pattern: `{}` is the list
+            if (e.origin == "learned" && e.learnedFrom.isNotEmpty()) LearnedFrom(e)
             replaces?.let {
-                Note("It resembles or contradicts this memory (${originLabel(it)}): “${it.text}”. You decide: update it, keep both or discard the proposal.", GeminiWarning)
+                PanelNote("It resembles or contradicts this memory (${originLabel(it)}): “${it.text}”. You decide: update it, keep both or discard the proposal.", GeminiWarning)
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { actions() }
         }
@@ -458,7 +474,7 @@ fun SkillEditorLayer(
                     Text("Nothing is written until you tap Create. An existing skill is never overwritten.",
                         style = MaterialTheme.typography.bodySmall, color = GeminiTextMuted)
                 }
-                editor.error?.let { Note(it, GeminiError) }
+                editor.error?.let { PanelNote(it, GeminiError) }
                 LoroTextButton(
                     onClick = { onSave(name.trim(), description.trim(), content, scope) },
                     style = LoroButtonStyle.Primary,
@@ -542,14 +558,17 @@ fun MemoryEditorLayer(
                 Text("Type", style = MaterialTheme.typography.labelLarge, color = GeminiText)
                 LoroSegmented(MEMORY_CATEGORIES.take(3), category.takeIf { c -> MEMORY_CATEGORIES.take(3).any { it.first == c } } ?: "", { category = it })
                 LoroSegmented(MEMORY_CATEGORIES.drop(3), category.takeIf { c -> MEMORY_CATEGORIES.drop(3).any { it.first == c } } ?: "", { category = it })
+                if (category == "descartado") {
+                    Text("What was tried · Why it failed · What to do instead", style = MaterialTheme.typography.bodySmall, color = GeminiTextMuted)
+                }
                 editor.similar?.let { similar ->
-                    Note("There is a similar memory: “${similar.text}”. Update that one or keep both?", GeminiWarning)
+                    PanelNote("There is a similar memory: “${similar.text}”. Update that one or keep both?", GeminiWarning)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         LoroTextButton(onClick = { onSave(text.trim(), scope, category, false, true) }, style = LoroButtonStyle.Primary, enabled = !editor.saving) { Text("Update the existing one") }
                         LoroTextButton(onClick = { onSave(text.trim(), scope, category, true, false) }, enabled = !editor.saving) { Text("Keep both") }
                     }
                 }
-                editor.error?.let { Note(it, GeminiError) }
+                editor.error?.let { PanelNote(it, GeminiError) }
                 if (editor.similar == null) {
                     LoroTextButton(
                         onClick = { onSave(text.trim(), scope, category, false, false) },
@@ -563,21 +582,29 @@ fun MemoryEditorLayer(
 }
 
 @Composable
-private fun Chip(text: String, accent: Boolean = false) {
+private fun Chip(text: String, accent: Boolean = false, warn: Boolean = false) {
+    // A soft warning colour for a dead end or an outdated memory: it is a notice, not an error.
     Text(
         text,
-        Modifier.background(if (accent) GeminiPrimaryContainer else GeminiSurfaceLow, RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp),
+        Modifier.background(if (warn) GeminiWarning.copy(alpha = 0.15f) else if (accent) GeminiPrimaryContainer else GeminiSurfaceLow, RoundedCornerShape(50))
+            .padding(horizontal = 8.dp, vertical = 2.dp),
         style = MaterialTheme.typography.labelSmall,
-        color = if (accent) GeminiBlue else GeminiTextMuted,
+        color = if (warn) GeminiWarning else if (accent) GeminiBlue else GeminiTextMuted,
     )
 }
 
+/** «Proposed from N of your corrections», folded: the reasons the rule was made from, with their dates. */
 @Composable
-private fun Note(text: String, accent: Color) {
+private fun LearnedFrom(e: MemoryEntry) {
+    var open by androidx.compose.runtime.saveable.rememberSaveable(e.id) { mutableStateOf(false) }
     Text(
-        text,
-        Modifier.fillMaxWidth().background(accent.copy(alpha = 0.12f), RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
-        style = MaterialTheme.typography.bodySmall,
-        color = GeminiText,
+        "Proposed from ${e.learnedFrom.size} of your corrections",  // the translation is a pattern: `{}` is the number
+        style = MaterialTheme.typography.labelMedium, color = GeminiBlue,
+        modifier = Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button) { open = !open }.padding(vertical = 4.dp),
     )
+    if (open) e.learnedFrom.forEach { item ->
+        androidx.compose.material3.Text(  // the owner's own words: never translated
+            "• ${item.reason} · ${item.at.take(10)}", style = MaterialTheme.typography.bodySmall, color = GeminiTextMuted,
+        )
+    }
 }

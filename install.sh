@@ -170,9 +170,19 @@ while [ $# -gt 0 ]; do
   shift
 done
 
+# A relative folder would leave a command that only works from this one.
+case "$LORO_HOME" in /*) ;; *) LORO_HOME="$PWD/$LORO_HOME" ;; esac
+case "$BIN_DIR" in /*) ;; *) BIN_DIR="$PWD/$BIN_DIR" ;; esac
 VENV="$LORO_HOME/venv"
 
 # ---------------------------------------------------------------- uninstall
+
+# Deleting a folder needs proof that it is Loro's: its settings or database, and never a project or the home folder.
+is_loro_data() {
+  [ ! -e "$1/.git" ] || return 1
+  [ "$(cd "$1" && pwd -P)" != "$(cd "$HOME" && pwd -P)" ] || return 1
+  [ -f "$1/knowledge.sqlite3" ] || [ -f "$1/.loro.lock" ] || grep -q '"api_token"' "$1/config.json" 2>/dev/null
+}
 
 uninstall() {
   say "$(t "Removing Loro" "Quitando Loro")"
@@ -185,7 +195,8 @@ uninstall() {
   pid=""
   if [ -n "$data_dir" ] && [ -f "$data_dir/.loro.lock" ]; then pid=$(tr -dc '0-9' < "$data_dir/.loro.lock" 2>/dev/null || true); fi
   # Only this installation's own server: a process number the system gave to something else since must stay alone.
-  if [ -n "$pid" ] && ps -p "$pid" -o args= 2>/dev/null | grep -qF "$VENV/"; then
+  # Homebrew's Python shows its own path instead of the environment's: `-m loro_api` tells it.
+  if [ -n "$pid" ] && ps -ww -p "$pid" -o args= 2>/dev/null | grep -qF -e "$VENV/" -e "-m loro_api"; then
     kill "$pid" 2>/dev/null || true
     i=0; while [ "$i" -lt 20 ] && kill -0 "$pid" 2>/dev/null; do sleep 0.5; i=$((i + 1)); done
     if kill -0 "$pid" 2>/dev/null; then warn "$(t "Loro is still running; quit it from its icon." "Loro sigue abierto; ciérralo desde su icono.")"
@@ -196,7 +207,9 @@ uninstall() {
     */venv) if [ -d "$VENV" ]; then rm -rf "$VENV"; ok "$(t "Program removed" "Programa quitado"): $VENV"; fi ;;
   esac
   rmdir "$LORO_HOME" 2>/dev/null || true
-  if [ "$PURGE" = 1 ] && [ -n "$data_dir" ] && [ -d "$data_dir" ]; then
+  if [ "$PURGE" = 1 ] && [ -n "$data_dir" ] && [ -d "$data_dir" ] && ! is_loro_data "$data_dir"; then
+    warn "$(t "$data_dir does not look like Loro's own data folder. Nothing was deleted: remove it yourself if it is." "$data_dir no parece la carpeta de datos de Loro. No se ha borrado nada: bórrala tú si lo es.")"
+  elif [ "$PURGE" = 1 ] && [ -n "$data_dir" ] && [ -d "$data_dir" ]; then
     if [ "$ASSUME_YES" = 1 ]; then answer=y; else
       printf '  %s ' "$(t "Delete ALL your Loro data in $data_dir? Type yes:" "¿Borrar TODOS tus datos de Loro en $data_dir? Escribe sí:")"
       read -r answer </dev/tty || answer=n
@@ -248,8 +261,10 @@ REQUESTED_PYTHON=$PYTHON_BIN
 if ! PYTHON_BIN=$(find_python); then
   fail "$(t "Python 3.11 or newer was not found." "No se ha encontrado Python 3.11 o más reciente.")"
   OLD_PY=$(command -v "${REQUESTED_PYTHON:-python3}" 2>/dev/null || true)
-  if [ -n "$OLD_PY" ]; then
-    say "    $(t "Found only" "Solo hay") Python $("$OLD_PY" -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null || echo "?")  ${DIM}$OLD_PY${RESET}"
+  # On a clean Mac /usr/bin/python3 is only a stub that offers the developer tools: it gives no version, so say nothing.
+  OLD_VERSION=$([ -n "$OLD_PY" ] && "$OLD_PY" -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null || true)
+  if [ -n "$OLD_VERSION" ]; then
+    say "    $(t "Found only" "Solo hay") Python $OLD_VERSION  ${DIM}$OLD_PY${RESET}"
   fi
   if [ "$OS" = Darwin ]; then
     say "    $(t "Install it with Homebrew:" "Instálalo con Homebrew:")  brew install python@3.12"
@@ -310,7 +325,7 @@ fi
 ok "$(t "Isolated environment" "Entorno aislado")  ${DIM}$VENV${RESET}"
 
 step "$(t "Installing Loro (a minute the first time)" "Instalando Loro (un minuto la primera vez)")" \
-  "$VENV/bin/python" -m pip install --upgrade --disable-pip-version-check "$SOURCE"
+  "$VENV/bin/python" -m pip install --upgrade --prefer-binary --disable-pip-version-check "$SOURCE"
 
 ln -sf "$VENV/bin/loro" "$BIN_DIR/loro"
 ok "$(t "Command" "Comando") loro  ${DIM}$BIN_DIR/loro${RESET}"

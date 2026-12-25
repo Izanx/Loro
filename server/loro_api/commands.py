@@ -10,7 +10,7 @@ import signal
 from pathlib import Path
 from typing import Any
 
-from . import git_workspace, i18n, spoken
+from . import git_workspace, i18n, spoken, system_limits
 from .config import ServerConfig
 from .engine_processes import read_limited
 from .engines import process_group_kwargs, terminate_process_tree
@@ -116,15 +116,25 @@ async def _kill_group(proc: asyncio.subprocess.Process) -> None:
             os.killpg(proc.pid, signal.SIGKILL)
 
 
-async def _run_shell_action(workdir: str, command: str, timeout: float = LOCAL_TIMEOUT_SECONDS) -> tuple[int, str]:
-    proc = await asyncio.create_subprocess_shell(
-        command,
-        cwd=workdir,
-        stdin=asyncio.subprocess.DEVNULL,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.STDOUT,
-        **process_group_kwargs(),
-    )
+async def _run_shell_action(workdir: str, command: str, timeout: float = LOCAL_TIMEOUT_SECONDS,
+                            held_as: str = "") -> tuple[int, str]:
+    """Runs `command` in a shell. `held_as` (an engine) runs it inside the same limits that engine works under: what
+    a held engine could have changed in the folder (a `package.json`, a script) must not run with the owner's rights
+    (REV10-M9)."""
+    if held_as and system_limits.applies(workdir) and os.name != "nt":
+        launch, environment = system_limits.wrap(["/bin/sh", "-c", command], workdir, held_as, dict(os.environ))
+        proc = await asyncio.create_subprocess_exec(
+            *launch, cwd=workdir, env=environment, stdin=asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, **process_group_kwargs())
+    else:
+        proc = await asyncio.create_subprocess_shell(
+            command,
+            cwd=workdir,
+            stdin=asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT,
+            **process_group_kwargs(),
+        )
     try:
         assert proc.stdout is not None
         # Only the end is kept, as it is read: a very verbose run must not fill the memory before being trimmed.

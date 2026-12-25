@@ -43,3 +43,36 @@ def keep_unreadable_copy(path: Path) -> None:
             logger.error("%s is not valid JSON: a copy was kept as %s", path.name, copy.name)
     except OSError:
         logger.exception("Could not keep a copy of %s", path.name)
+
+
+class DictFile:
+    """A small JSON object kept in a file, for stores whose loss would not stop anything: one that cannot be read right
+    now counts as empty for that reading, but is never written over (what was in it would be lost)."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self._blocked = False
+
+    def load(self) -> dict[str, Any]:
+        self._blocked = False
+        try:
+            data = json.loads(self.path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return {}
+        except OSError:
+            self._blocked = True
+            logger.warning("%s could not be read now: nothing is written over it", self.path.name)
+            return {}
+        except ValueError:
+            keep_unreadable_copy(self.path)
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def save(self, data: dict[str, Any], *, mode: int | None = None, indent: int | None = None) -> bool:
+        """False when it was not written, because the last reading failed."""
+        from .config import atomic_write_text
+
+        if self._blocked:
+            return False
+        atomic_write_text(self.path, json.dumps(data, ensure_ascii=False, indent=indent), mode=mode)
+        return True

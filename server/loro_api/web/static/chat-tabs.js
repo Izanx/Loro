@@ -4,11 +4,23 @@ window.LoroTabs = (() => {
   const MAX_TABS = 12;
   let bar = null;
   let signature = '';
-  let host = null; // what the page gives: { active(), workdir(), engine(), title(id), state(id), open(id, engine) }
+  let host = null; // what the page gives: { active(), workdir(), engine(), title(id), state(id), open(id, engine), engineMark(id), engineName(id) }
   let closing = false;
 
-  const key = () => `loro_open_tabs@${host.workdir() || ''}`;
-  const load = () => { try { return JSON.parse(localStorage.getItem(key()) || '[]') || []; } catch (_) { return []; } };
+  // One list per project, whether its path came with a trailing slash or not (they used to be two lists).
+  const project = () => String(host.workdir() || '').replace(/[\\/]+$/, '');
+  const key = () => `loro_open_tabs@${project()}`;
+  const read = (name) => { try { return JSON.parse(localStorage.getItem(name) || '[]') || []; } catch (_) { return []; } };
+  function load() {
+    const tabs = read(key());
+    if (tabs.length || !project()) return tabs;
+    const legacy = read(`${key()}/`);
+    if (legacy.length) {
+      save(legacy);
+      try { localStorage.removeItem(`${key()}/`); } catch (_) { /* private mode */ }
+    }
+    return legacy;
+  }
   const save = (tabs) => { try { localStorage.setItem(key(), JSON.stringify(tabs)); } catch (_) { /* private mode */ } };
   const esc = LoroSafe.esc;  // the one shared escaping (safe.js loads first)
   async function close(id) {
@@ -82,33 +94,35 @@ window.LoroTabs = (() => {
     });
   }
 
+  // A tab of another engine says so: opening it switches engine.
+  const otherEngine = (tab) => Boolean(tab.engine && host.engine() && tab.engine !== host.engine());
+  const tabTitle = (tab) => {
+    const title = tab.title || LoroI18n.t('New conversation');
+    return otherEngine(tab) ? `${title} · ${host.engineName ? host.engineName(tab.engine) : tab.engine}` : title;
+  };
+
   function sync(force = false) {
     if (!host || !bar || closing) return;
     const active = host.active();
     let tabs = load();
-    // The conversation on screen is always one of the tabs; the engine it belongs to travels with it.
+    // The conversation on screen is always one of the tabs; the engine it belongs to travels with it, and is never
+    // changed afterwards: «correcting» it from the engine on screen tied conversations to the wrong engine.
+    // While an engine switch is under way the engine and the conversation on screen may not match yet: wait.
     const switching = host.switching ? host.switching() : false;
-    if (active && !tabs.some((tab) => tab.id === active)) {
+    if (active && !switching && !tabs.some((tab) => tab.id === active)) {
       tabs.push({ id: active, engine: host.engine() });
       if (tabs.length > MAX_TABS) tabs = tabs.slice(tabs.length - MAX_TABS);
       save(tabs);
-    } else if (active && !switching) {
-      // What is on screen is the truth about its engine: a tab saved under another one is put right.
-      const current = tabs.find((tab) => tab.id === active);
-      if (current && host.engine() && current.engine !== host.engine()) {
-        current.engine = host.engine();
-        save(tabs);
-      }
     }
     const shown = tabs.map((tab) => ({ ...tab, title: host.title(tab.id) || tab.title || '', state: host.state(tab.id) }));
-    const next = JSON.stringify([active, shown]);
+    const next = JSON.stringify([active, host.engine(), shown]);
     if (!force && next === signature) return;
     signature = next;
     // Titles travel with the tab, so a conversation of another engine keeps its name while that list is not loaded.
     save(shown.map(({ id, engine, title }) => ({ id, engine, title })));
     bar.classList.toggle('hidden', shown.length < 2);
     bar.innerHTML = shown.map((tab) => `<div role="tab" draggable="true" data-tab-id="${esc(tab.id)}" aria-selected="${tab.id === active}" class="tab h-auto min-h-8 min-w-28 max-w-52 flex-nowrap gap-1 px-1${tab.id === active ? ' tab-active' : ''}">
-        <button type="button" data-open class="flex min-w-0 flex-1 items-center gap-1.5 px-2 text-left" title="${esc(tab.title || LoroI18n.t('New conversation'))}">${tab.state ? host.mark(tab.state) : ''}<span class="truncate">${esc(tab.title || LoroI18n.t('New conversation'))}</span></button>
+        <button type="button" data-open class="flex min-w-0 flex-1 items-center gap-1.5 px-2 text-left" title="${esc(tabTitle(tab))}">${tab.state ? host.mark(tab.state) : ''}${otherEngine(tab) ? `<span data-tab-engine="${esc(tab.engine)}" class="inline-flex shrink-0 opacity-80 [&>svg]:h-3.5 [&>svg]:w-3.5">${host.engineMark ? host.engineMark(tab.engine) : ''}</span>` : ''}<span class="truncate">${esc(tab.title || LoroI18n.t('New conversation'))}</span></button>
         <button type="button" data-close class="btn btn-ghost btn-xs btn-square shrink-0" aria-label="${esc(LoroI18n.t('Close tab'))}"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
       </div>`).join('');
   }
@@ -170,9 +184,10 @@ window.LoroTabs = (() => {
     sync(true);
   }
 
-  /** A conversation that no longer exists leaves its tab. */
-  function forget(id) {
-    save(load().filter((tab) => tab.id !== id));
+  /** A conversation that no longer exists leaves its tab. With `engine`, only when the tab is that engine's: an engine
+   *  that does not know a conversation of another one says it does not exist, and that tab must stay. */
+  function forget(id, engine = '') {
+    save(load().filter((tab) => tab.id !== id || (engine && tab.engine && tab.engine !== engine)));
     sync(true);
   }
 

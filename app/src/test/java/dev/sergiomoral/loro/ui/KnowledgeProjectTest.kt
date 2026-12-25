@@ -9,7 +9,7 @@ import org.junit.Test
  * old direct session (which may no longer exist). */
 class KnowledgeProjectTest {
 
-    private val project = "/Users/owner/AndroidStudioProjects/VoxNode"
+    private val project = "/Users/owner/Projects/Taskly"
     private val deadCopy = "/Users/owner/Library/Application Support/VoxNode/worktrees/867f-e496"
     private val open = "o1" to project
 

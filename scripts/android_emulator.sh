@@ -3,6 +3,7 @@
 # Run it OUTSIDE the restricted shell sandbox: the emulator and adb open local ports.
 #   scripts/android_emulator.sh avd              create the AVD "LoroTest" on the internal disk (once)
 #   scripts/android_emulator.sh start            boot it (about 2 minutes) and wait
+#   scripts/android_emulator.sh snapshot         save the running emulator as the clean base; later `start` loads it (seconds, not minutes)
 #   scripts/android_emulator.sh server           isolated server on 8799 + adb reverse (token: emu-token-0123456789abcdef)
 #   scripts/android_emulator.sh install [apk]    install the playDebug APK and open the app
 #   scripts/android_emulator.sh shot [NAME]      screenshot into interno/capturas/android-emulador/<date>/ (git-ignored; screencap on the device, then pull: exec-out corrupts the PNG)
@@ -16,6 +17,7 @@
 #   LORO_TEST_PROJ   default workdir folder (default /tmp/lo_emu_proj). Same rule as the data folder.
 #   LORO_TEST_AVD    AVD name (default LoroTest, or the older VoxTest if only that one exists, compat), for a second emulator next to another session's one.
 #   LORO_EMU_PORT    emulator console port, even number (e.g. 5556). Empty = emulator default (5554).
+#   LORO_EMU_GPU     emulator GPU mode (default host; swiftshader_indirect if the Mac GPU fails). LORO_EMU_COLD=1 ignores the snapshot.
 #   ANDROID_SERIAL      device serial (e.g. emulator-5556): adb commands go only to that device.
 set -eu
 SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
@@ -32,6 +34,7 @@ EMU_PORT="${LORO_EMU_PORT:-${VOXNODE_EMU_PORT:-}}"  # compat: VOXNODE_ = old nam
 PIDFILE="/tmp/lo_emu_server_${PORT}.pid"
 SERVER_LOG="/tmp/lo_emu_server_${PORT}.log"
 EMU_LOG="/tmp/lo_emu_${AVD}.log"
+SNAPSHOT_NAME=loro-clean
 TOKEN=emu-token-0123456789abcdef
 APK="$HOME/.gradle/builds/Loro/app/outputs/apk/play/debug/app-play-debug.apk"
 . "$REPO/scripts/cache_dir.sh"
@@ -89,12 +92,26 @@ avd)
 start)
   PORT_OPT=""
   if [ -n "$EMU_PORT" ]; then PORT_OPT="-port $EMU_PORT"; fi
+  GPU="${LORO_EMU_GPU:-host}"  # host = the Mac's GPU (Metal), several times faster than swiftshader_indirect (CPU)
+  SNAP="$AVD_HOME/$AVD.avd/snapshots/$SNAPSHOT_NAME"
+  if [ -d "$SNAP" ] && [ "${LORO_EMU_COLD:-}" != 1 ]; then
+    # A clean snapshot (see `snapshot`): boots in seconds, always in the same state, and nothing is written back to it.
+    BOOT_OPTS="-snapshot $SNAPSHOT_NAME -no-snapshot-save"
+  else
+    BOOT_OPTS="-no-snapshot -wipe-data"
+  fi
   # shellcheck disable=SC2086
-  nohup "$SDK/emulator/emulator" -avd "$AVD" $PORT_OPT -no-snapshot -no-audio -no-window -no-boot-anim \
-    -gpu swiftshader_indirect -wipe-data > "$EMU_LOG" 2>&1 &
+  nohup "$SDK/emulator/emulator" -avd "$AVD" $PORT_OPT $BOOT_OPTS -no-audio -no-window -no-boot-anim \
+    -gpu "$GPU" > "$EMU_LOG" 2>&1 &
   i=0
-  while [ "$(adb_ shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != 1 ] && [ $i -lt 90 ]; do sleep 4; i=$((i+1)); done
+  while [ "$(adb_ shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != 1 ] && [ $i -lt 90 ]; do sleep 2; i=$((i+1)); done
+  # No animations: no `sleep` after each tap, and screenshots do not catch half a transition.
+  for K in window_animation_scale transition_animation_scale animator_duration_scale; do adb_ shell settings put global "$K" 0 > /dev/null 2>&1 || true; done
   "$ADB" devices ;;
+snapshot)
+  # Save the running emulator as the clean base: install the APK, skip the welcome, connect it to the server
+  # (`server` token) and grant the permissions first. Later `start` loads it instead of a cold boot (about 2 minutes).
+  adb_ emu avd snapshot save "$SNAPSHOT_NAME" && echo "Snapshot $SNAPSHOT_NAME saved: the next start loads it (LORO_EMU_COLD=1 forces a cold boot)." ;;
 server)
   check_port_free
   check_path_safe "$DATA"; check_path_safe "$PROJ"

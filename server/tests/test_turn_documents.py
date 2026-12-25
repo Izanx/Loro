@@ -3,6 +3,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from loro_api import turn_documents
 from loro_api.artifact_gallery import ArtifactGallery
@@ -62,6 +63,19 @@ class TurnDocumentsTests(unittest.TestCase):
             finally:
                 turn_documents.MAX_ENTRIES = old
             self.assertEqual(turn_documents.created(None, {"a.md": 1}, root), [])
+
+    def test_the_home_folder_is_never_walked(self) -> None:
+        """It is not a project, and on macOS walking it stops at Music or Photos waiting for a permission."""
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(Path, "home", return_value=Path(tmp)):
+            (Path(tmp) / "nota.md").write_text("x", encoding="utf-8")
+            self.assertIsNone(turn_documents.snapshot(tmp))
+
+    def test_many_folders_without_documents_also_run_out_of_time(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            for i in range(30):
+                (Path(tmp) / f"d{i}").mkdir()
+            with mock.patch.object(turn_documents.time, "monotonic", side_effect=[0.0, *([99.0] * 50)]):
+                self.assertIsNone(turn_documents.snapshot(tmp))
 
     def test_the_gallery_keeps_the_reference(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

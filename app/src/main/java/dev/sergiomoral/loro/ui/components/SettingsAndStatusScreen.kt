@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -133,6 +134,11 @@ import dev.sergiomoral.loro.ui.theme.GeminiViolet
 import dev.sergiomoral.loro.qr.QrScannerBridge
 import java.util.Locale
 
+/** Sections whose extra card goes alongside the built-in page instead of replacing it. */
+private val alongsideSections = setOf(
+    SettingsSection.Diagnostic, SettingsSection.Connection, SettingsSection.Engines, SettingsSection.Security,
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SettingsAndStatusScreen(
@@ -179,7 +185,9 @@ internal fun SettingsAndStatusScreen(
     detailContent: (@Composable () -> Unit)? = null,
     onCloseDetail: () -> Unit = {},
 ) {
-    val pages = SettingsSection.tabs
+    // A server that does not know the Automation settings gives that tab no page: it is not shown.
+    val hasAutomation = inlinePage(SettingsSection.Automation) != null
+    val pages = remember(hasAutomation) { SettingsSection.tabs.filter { it != SettingsSection.Automation || hasAutomation } }
     val pagerState = rememberPagerState(initialPage = pages.indexOf(startSection).coerceAtLeast(0)) { pages.size }
     val scope = rememberCoroutineScope()
     val section = pages[pagerState.currentPage]
@@ -198,9 +206,7 @@ internal fun SettingsAndStatusScreen(
     }
     val requireHttps = currentSettings.requireHttps
 
-    var editingNode by remember { mutableStateOf<ServerNode?>(null) }
-    var isNewNode by remember { mutableStateOf(false) }
-    var pendingScan by remember { mutableStateOf<ServerNode?>(null) }
+    val pairing = remember { PairingFlow() }
     var pendingDeleteNode by remember { mutableStateOf<ServerNode?>(null) }
     var fullScreenLog by remember { mutableStateOf<Pair<String, String>?>(null) }
 
@@ -250,7 +256,7 @@ internal fun SettingsAndStatusScreen(
                 val section = pages[page]
                 val scroll = rememberScrollState()
                 val inline = inlinePage(section)
-                if (inline != null && section != SettingsSection.Diagnostic && section != SettingsSection.Connection) {
+                if (inline != null && section !in alongsideSections) {
                     // They scroll by themselves: no second scroll around them.
                     Box(Modifier.fillMaxSize().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) { inline() }
                     return@HorizontalPager
@@ -259,6 +265,8 @@ internal fun SettingsAndStatusScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .navigationBarsPadding()
+                // With the keyboard up, the focused field scrolls above it instead of being typed blind under it.
+                .imePadding()
                 .verticalScroll(scroll)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -279,6 +287,8 @@ internal fun SettingsAndStatusScreen(
                 onDownloadServerLogs = onDownloadServerLogs,
                 onOpenFullScreenLog = { title, text -> fullScreenLog = title to text },
             )
+            // Engines: the ACP catalogue goes under the engines of this phone. Security: the system limits (block 13).
+            if (section == SettingsSection.Engines || section == SettingsSection.Security) inline?.invoke()
             if (section == SettingsSection.Connection) {
             // 1. Saved Server Nodes (Estancias) Card
             Surface(
@@ -318,7 +328,7 @@ internal fun SettingsAndStatusScreen(
                                         context = context,
                                         onScanned = { scanned ->
                                             // A QR can come from anywhere: the owner is shown where it leads before anything is sent (ADR-05).
-                                            pendingScan = mergeScannedNode(currentSettings.nodes, scanned)
+                                            pairing.scan(currentSettings.nodes, scanned)
                                         },
                                         onError = { msg ->
                                             Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
@@ -349,12 +359,7 @@ internal fun SettingsAndStatusScreen(
                                 shape = CircleShape,
                                 color = GeminiPrimaryContainer,
                                 modifier = Modifier.clip(CircleShape).clickable(role = Role.Button) {
-                                    isNewNode = true
-                                    editingNode = ServerNode(
-                                        name = "",
-                                        primaryUrl = if (requireHttps) "https://" else "http://",
-                                        apiToken = ""
-                                    )
+                                    pairing.addByHand(requireHttps)
                                 }
                             ) {
                                 Row(
@@ -424,8 +429,7 @@ internal fun SettingsAndStatusScreen(
                                 NamedIconButton(
                                     name = tr("Edit"),
                                     onClick = {
-                                        isNewNode = false
-                                        editingNode = node
+                                        pairing.edit(node)
                                     },
                                     modifier = Modifier.size(48.dp)
                                 ) {
@@ -695,54 +699,7 @@ internal fun SettingsAndStatusScreen(
         )
     }
 
-    pendingScan?.let { candidate ->
-        val ask = confirmationFor(currentSettings.nodes, candidate)
-        LoroAlertDialog(
-            onDismissRequest = { pendingScan = null },
-            title = { Text("Pair with this server?") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(ask.hostAndPort, fontWeight = FontWeight.Bold)
-                    Text(
-                        if (ask.usesPin) "It will only be trusted with this certificate fingerprint." else "No certificate fingerprint: it relies on the system's.",
-                        style = MaterialTheme.typography.bodySmall, color = GeminiTextMuted,
-                    )
-                    if (ask.pinChanged) {
-                        Text("The certificate fingerprint is different from the one saved.", style = MaterialTheme.typography.bodySmall, color = GeminiError)
-                    }
-                    Text("Everything you write afterwards will be sent there. Scan only QR codes you trust.", style = MaterialTheme.typography.bodySmall, color = GeminiTextMuted)
-                }
-            },
-            dismissButton = { LoroTextButton(onClick = { pendingScan = null }) { Text("Cancel") } },
-            confirmButton = {
-                LoroTextButton(onClick = {
-                    pendingScan = null
-                    if ((requireHttps && !candidate.primaryUrl.startsWith("https://", ignoreCase = true)) ||
-                        !isCleartextAllowed(candidate.primaryUrl, isVpnActive(context))) {
-                        isNewNode = ask.isNew
-                        editingNode = candidate
-                    } else {
-                        onUpsertNode(candidate, true)
-                        Toast.makeText(context, tr("Node '${candidate.name}' paired"), Toast.LENGTH_SHORT).show()
-                    }
-                }) { Text("Pair") }
-            },
-        )
-    }
-
-    val nodeToEdit = editingNode
-    if (nodeToEdit != null) {
-        NodeEditorDialog(
-            initial = nodeToEdit,
-            isNew = isNewNode,
-            requireHttps = requireHttps,
-            onDismiss = { editingNode = null },
-            onSave = { saved ->
-                onUpsertNode(saved, true)
-                editingNode = null
-            }
-        )
-    }
+    PairingDialogs(pairing, currentSettings.nodes, requireHttps, onUpsertNode)
 
     val openedLog = fullScreenLog
     if (openedLog != null) {
@@ -872,7 +829,7 @@ private fun NodeEditorDialog(
     val publicHttp = trimmedUrl.isNotBlank() && !isCleartextAllowed(trimmedUrl, isVpnActive(context))
     val httpsViolation = strictViolation || publicHttp
     val fieldCheck = checkNodeFields(trimmedUrl, apiToken)
-    val malformedUrl = fieldCheck.malformedUrl
+    val malformedUrl = fieldCheck.showsBadUrl(primaryUrl, initial.primaryUrl)  // not in red before writing anything
 
     LoroBottomSheet(
         title = if (isNew) "New node" else tr("Edit ${initial.name}"),
@@ -975,8 +932,8 @@ private fun NodeEditorDialog(
                 value = apiToken,
                 onValueChange = { apiToken = it },
                 label = { Text("API Bearer token") },
-                isError = fieldCheck.badToken,
-                supportingText = { TokenHelp(fieldCheck.badToken) },
+                isError = fieldCheck.showsBadToken(apiToken),
+                supportingText = { TokenHelp(fieldCheck.showsBadToken(apiToken)) },
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 visualTransformation = if (showToken) VisualTransformation.None else PasswordVisualTransformation(),
@@ -1028,7 +985,7 @@ private fun NodeEditorDialog(
                 onClick = {
                     onSave(
                         initial.copy(
-                            name = name.trim().ifBlank { "Node" },
+                            name = name.trim().ifBlank { tr("Node") },
                             icon = icon,
                             primaryUrl = trimmedUrl,
                             apiToken = apiToken.trim(),
@@ -1229,3 +1186,9 @@ private fun TokenHelp(bad: Boolean) {
     if (bad) Text(tr("The key has characters that cannot be sent (spaces or curly quotes). Copy it again."), color = GeminiError)
     else Text("On the computer: Loro → Settings → Security. Scanning the QR is easier.")
 }
+
+/** The node editor sheet for the pairing flow shared with the welcome tour (see PairingFlow). */
+@Composable
+internal fun PairingNodeEditor(
+    initial: ServerNode, isNew: Boolean, requireHttps: Boolean, onDismiss: () -> Unit, onSave: (ServerNode) -> Unit,
+) = NodeEditorDialog(initial, isNew, requireHttps, onDismiss, onSave)

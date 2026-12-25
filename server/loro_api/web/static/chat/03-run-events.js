@@ -92,7 +92,7 @@
         return;
       }
       if (ev.stream_id && ev.stream_id !== shownStream) {  // it belongs to a chat not on screen
-        if (ev.type === 'done' && ev.sandbox && !ev.sandbox.branch) offerChangesReview(ev.conversation_id);
+        if (ev.type === 'done' && ev.sandbox && !ev.sandbox.branch) offerChangesReview(ev.conversation_id, ev.engine || '');
         return;
       }
       if (ev.type === 'done' || ev.type === 'error' || ev.type === 'cancelled') unackedSend = null;
@@ -102,6 +102,7 @@
       }
       const last = messages[messages.length - 1];
       if (ev.type === 'init') {
+        if (ev.task_state_resumed) LoroTaskState.mark(messages);  // the turn began with the saved state of the task
         if (ev.conversation_id) {
           if (!activeConversationId) {
             for (const prompt of queuedPrompts) {
@@ -165,6 +166,12 @@
         // UX-5: the engine waits to retry a request (rate limit, overloaded); cleared when the answer comes.
         if (last && last.role === 'assistant') {
           last.status = ev.active === false ? LoroI18n.t('Thinking…') : retryStatus(ev);
+          renderMessages();
+        }
+      } else if (ev.type === 'loop_suspected') {
+        // The agent repeats the same failure while it edits: a card under its steps (the turn goes on, nothing was stopped).
+        if (last && last.role === 'assistant') {
+          LoroLoop.onEvent(last, ev);
           renderMessages();
         }
       } else if (ev.type === 'checklist') {
@@ -289,6 +296,8 @@
         if (ev.sandbox && ev.sandbox.id && last && last.role === 'assistant') {
           last.sandbox = { ...ev.sandbox, state: null };
         }
+        if (ev.proof && last && last.role === 'assistant') last.proof = ev.proof;
+        if (ev.contract && last && last.role === 'assistant') last.contract = ev.contract;
         renderMessages();
         if (ev.compact_hint && LoroPresentation.get('compact_notice') === 'true') offerCompaction(ev.compact_hint, ev.conversation_id || activeConversationId);
         if (ev.task_suggestion) LoroRelay.suggestTask(ev.task_suggestion, ev.conversation_id || activeConversationId);
@@ -390,53 +399,80 @@
     // The server keeps one session (engine, model, conversation) for everybody. Another device, or another tab
     // of this page, choosing something else moves it; what this page shows must not follow: it puts back
     // the engine and conversation it has open before it reads or changes anything.
+    let modelsListOf = '';
     let contextEverLoaded = false;
     /** The engine this page is looking at, for the requests that would otherwise follow the server's shared session. */
     const myEngine = () => (contextEverLoaded && activeEngine && activeEngine !== LoroOrch.ID ? activeEngine : '');
+    /**
+     * Puts the shared session back on this page's chat. Returns that chat ({engine, conversationId}) when the page has
+     * one to claim, so the context loaded right after can tell the page's own chat from a session another client moved.
+     */
     async function keepMyChat() {
-      if (!contextEverLoaded || !sessionReady || isSwitchingEngine || !activeEngine || LoroOrch.isActive() || LoroOrch.remembered()) return;
+      if (!contextEverLoaded || !sessionReady || isSwitchingEngine || !activeEngine || LoroOrch.isActive() || LoroOrch.remembered()) return null;
+      const mine = { engine: activeEngine, conversationId: activeConversationId || null };
       try {
         const res = await apiFetch('/status');
-        if (!res.ok) return;
+        if (!res.ok) return null;
         const session = (await res.json()).session || {};
-        if (session.engine === activeEngine && (!activeConversationId || session.conversation_id === activeConversationId)) return;
+        if (session.engine === activeEngine && (!activeConversationId || session.conversation_id === activeConversationId)) return mine;
         if (session.engine !== activeEngine && !activeConversationId) {
           await apiFetch('/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ engine: activeEngine }) });
-          return;
+          return mine;
         }
-        await apiFetch('/session', {
+        const set = await apiFetch('/session', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ engine: activeEngine, conversation_id: activeConversationId }),
         });
-      } catch (_) { /* a conversation that no longer exists answers 404: the server's own session stays */ }
+        return set.ok ? mine : null;  // a conversation that no longer exists answers 404: the server's own session stays
+      } catch (_) { return null; }
     }
+
+    /**
+     * The shared session as this page should read it. Another client (the phone on another engine) may move it between
+     * `keepMyChat` and `/status`: then its engine, conversation, model and folder are that client's, and adopting them
+     * switched this page to another engine's conversation. Only the page's own engine and conversation are kept then;
+     * empty fields leave what the page already shows.
+     */
+    function sessionForThisPage(session, mine) {
+      if (!mine || !session) return session;
+      if (session.engine === mine.engine && (!mine.conversationId || session.conversation_id === mine.conversationId)) return session;
+      return { ...session, engine: mine.engine, conversation_id: mine.conversationId, model: '', mode: '', effort: '', workdir: '' };
+    }
+    window.sessionForThisPage = sessionForThisPage;
 
     async function loadServerContext({ restoreChat = true } = {}) {
       if (!sessionReady || (isSwitchingEngine && restoreChat)) return;
       const requestEngineChange = engineChange;
+      const firstLoad = !contextEverLoaded;
       try {
         await resumeMyChat();
-        if (restoreChat) await keepMyChat();
-        const [stRes, prRes, mdRes, enRes] = await Promise.all([
-          apiFetch('/status'),
+        const mine = restoreChat ? await keepMyChat() : null;
+        const askedByFolder = !activeConversationId && Boolean(activeWorkdir);  // what `statusPath()` asks below
+        // The engine may take long to list its models: the page is drawn without them and they are filled in later.
+        const askedModelsOf = myEngine();
+        const modelsAnswer = apiFetch(askedModelsOf ? `/models?engine=${encodeURIComponent(askedModelsOf)}` : '/models')
+          .then((res) => res.json()).catch((err) => { window.LoroReport?.('modelos', err.message); return null; });
+        const [stRes, prRes, enRes] = await Promise.all([
+          // The turn of the conversation on screen: the shared session may point at another client's conversation,
+          // and then `active_run` would be that one's and this page would show its own running turn as finished.
+          apiFetch(statusPath()),
           apiFetch('/projects'),
-          apiFetch(myEngine() ? `/models?engine=${encodeURIComponent(myEngine())}` : '/models'),
           apiFetch('/engines').catch(() => null),
         ]);
         const st = await stRes.json();
+        st.session = sessionForThisPage(st.session, mine);
         const pr = await prRes.json();
-        const md = await mdRes.json();
         const en = enRes && enRes.ok ? await enRes.json() : null;
         if (requestEngineChange !== engineChange) return;
 
         const orchestrating = LoroOrch.remembered();
         // C-79: the session's folder belongs to the direct engines; the orchestrator keeps its orchestration's.
         if (!(orchestrating && activeEngine === LoroOrch.ID && activeWorkdir)) {
-          activeWorkdir = st.session.workdir || pr.active_workdir || '';
+          activeWorkdir = st.session.workdir || activeWorkdir || pr.active_workdir || '';
         }
-        activeModel = st.session.model || md.active_model || '';
-        activeMode = st.session.mode || 'auto';
-        activeEffort = st.session.effort || 'medium';
+        activeModel = st.session.model || (st.session.engine === activeEngine && activeModel) || '';
+        activeMode = st.session.mode || activeMode || 'auto';
+        activeEffort = st.session.effort || activeEffort || 'medium';
         const engine = orchestrating ? LoroOrch.ID : (st.session.engine || (en && en.active_engine) || 'agy');
         if (orchestrating) await LoroOrch.loadProfile();
         if (engine !== activeEngine) {
@@ -455,10 +491,18 @@
         if (st.session.conversation_id && !activeConversationId && !orchestrating) {
           activeConversationId = st.session.conversation_id;
         }
+        if (firstLoad) adoptTypedDraft(activeConversationId);
         restoreDraftForConversation(activeConversationId);
 
         projectsList = pr.projects || [];
-        modelsList = md.models || [];
+        if (engine !== modelsListOf) { modelsListOf = engine; modelsList = []; }  // never the list of another engine
+        modelsAnswer.then((md) => {
+          if (!md || requestEngineChange !== engineChange || (askedModelsOf && askedModelsOf !== activeEngine)) return;
+          modelsList = LoroModels.remember(md.models || []);
+          activeModel = LoroModels.pinned(modelsList, activeModel || md.active_model || '');
+          updateHeaderLabels();
+        });
+        if (!window.loroModelNamesAsked) { window.loroModelNamesAsked = true; LoroModels.load().then(updateHeaderLabels); }
         enginesList = (en?.engines || []).map((e) => ({ ...e, name: ENGINE_SHORT_NAMES[e.id] || e.name }));
         window.voxEngineNames = Object.fromEntries(enginesList.map((e) => [e.id, e.name]));
         if (!window.voxNewsChecked) { window.voxNewsChecked = true; LoroSchedules.news(); }
@@ -479,13 +523,17 @@
           await LoroOrch.resumeOnReconnect(activeConversationId);
         } else if (st.active_run && st.active_run.running) {
           // A new chat only takes over a turn that has no conversation yet; one with an id belongs elsewhere.
+          // Without a conversation, `/status` was asked about this chat's folder: its run is this new chat's.
           if (st.active_run.conversation_id === activeConversationId
-              || (!activeConversationId && !messages.length && !st.active_run.conversation_id && st.busy)) {
+              || (!activeConversationId && !messages.length && (!st.active_run.engine || st.active_run.engine === activeEngine) && (askedByFolder || (!st.active_run.conversation_id && st.busy)))) {
             attachToActiveRun(st.active_run);
           } else if (st.active_run.conversation_id) {
-            offerToFollowRun(LoroI18n.t('A task is running in another conversation.'));
+            const waiting = Number(st.active_run.waiting_background) > 0;  // it already answered: only commands are left
+            offerToFollowRun(waiting ? LoroI18n.t('Waiting for background commands in another conversation')
+              : LoroI18n.t('A task is running in another conversation.'), waiting ? st.active_run.conversation_id : '');
           }
         }
+        sendHeldPrompt();
       } catch (e) {
         setConnectionStatus(e.message || LoroI18n.t('Error'), 'error');
       }

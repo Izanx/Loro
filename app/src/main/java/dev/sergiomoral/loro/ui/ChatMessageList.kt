@@ -258,7 +258,7 @@ private fun ChatListMessage(
             LocalRememberedMessage provides msg.rememberedKey(),
             LocalRichBlockHost provides richHost,
         ) {
-            androidx.compose.runtime.CompositionLocalProvider(LocalShowSuggestedReplies provides client.suggestedReplies, LocalShowMessageTimes provides client.messageTimes) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalShowMessageTimes provides client.messageTimes) {
             Column {
                 if (msg.compacted) CompactedMark()
                 ChatMessageRow(
@@ -318,11 +318,12 @@ private fun ChatListMessage(
                     onRate = if (orchestrating && isLastMessage && !msg.isStreaming) ({ positive ->
                         viewModel.orchestratorConfig.rateOrchestration(positive)
                     }) else null,
+                    onCrossReview = if (!orchestrating && isLastMessage && !msg.isStreaming) ({ viewModel.askCrossReview() }) else null,
                     onRespondPermission = { msgId, reqId, approved, note ->
                         viewModel.respondPermission(msgId, reqId, approved, note)
                     },
-                    onResolveSandbox = { msgId, sandboxId, apply ->
-                        viewModel.resolveSandbox(msgId, sandboxId, apply)
+                    onResolveSandbox = { msgId, sandboxId, apply, reason ->
+                        viewModel.resolveSandbox(msgId, sandboxId, apply, reason)
                     },
                     onOpenDiff = { path -> viewModel.files.openDiffViewer(path) },
                     onPreviewImage = { src, name -> ui.previewImageSourceState.value = src to name },
@@ -396,7 +397,7 @@ internal fun ChatMessageSearch(messages: List<ChatMessage>, listState: LazyListS
                             scope.launch { listState.animateScrollToItem(leading + searchMatches[index]) }
                         }
                     },
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.size(40.dp)
                 ) {
                     Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = tr("Previous"), tint = GeminiTextMuted, modifier = Modifier.size(18.dp))
                 }
@@ -408,7 +409,7 @@ internal fun ChatMessageSearch(messages: List<ChatMessage>, listState: LazyListS
                             scope.launch { listState.animateScrollToItem(leading + searchMatches[index]) }
                         }
                     },
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.size(40.dp)
                 ) {
                     Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = tr("Next"), tint = GeminiTextMuted, modifier = Modifier.size(18.dp))
                 }
@@ -418,7 +419,7 @@ internal fun ChatMessageSearch(messages: List<ChatMessage>, listState: LazyListS
                         ui.showInChatSearchState.value = false
                         query = ""
                     },
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.size(40.dp)
                 ) {
                     Icon(Icons.Rounded.Close, contentDescription = tr("Close"), tint = GeminiTextMuted, modifier = Modifier.size(16.dp))
                 }
@@ -494,6 +495,7 @@ internal fun FollowChatEnd(
     }
 
     // Decided while composing, before the scroll below runs: a saved reading place must not be run over by «follow the end».
+    @android.annotation.SuppressLint("RememberReturnType")
     remember(listState) { autoFollow.value = !hasSavedView }
     val shouldFollow = autoFollow.value
     SideEffect {

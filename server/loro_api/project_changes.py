@@ -5,6 +5,8 @@ from __future__ import annotations
 import subprocess
 import threading
 import time
+from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import wait as futures_wait
 from pathlib import Path
 
 from . import diffstat
@@ -62,7 +64,35 @@ def of(workdir: str) -> dict[str, object] | None:
     value = compute(workdir)
     with _lock:
         _cache[workdir] = (now, value)
+        if len(_last) > 200:
+            _last.clear()
+        _last[workdir] = value
     return value
+
+
+_reading: dict[str, Future[dict[str, object] | None]] = {}
+_last: dict[str, dict[str, object] | None] = {}  # the last value of each folder, kept through `forget`
+_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="project-changes")
+
+
+def of_many(folders: list[str], wait: float = 1.0) -> dict[str, dict[str, object] | None]:
+    """`of` for several folders at once, waiting a moment at most: a slow one gives what was last known and goes on
+    being read, for the next list. Two lists asked together share the reading."""
+    now, found, waiting = time.monotonic(), {}, {}
+    with _lock:
+        for folder in folders:
+            hit = _cache.get(folder)
+            if hit and now - hit[0] < CACHE_SECONDS:
+                found[folder] = hit[1]
+                continue
+            job = _reading.get(folder)
+            if job is None or job.done():
+                job = _reading[folder] = _pool.submit(of, folder)
+            waiting[folder] = job
+    done, _ = futures_wait(waiting.values(), timeout=wait)
+    for folder, job in waiting.items():
+        found[folder] = job.result() if job in done and job.exception() is None else _last.get(folder)
+    return found
 
 
 def forget() -> None:

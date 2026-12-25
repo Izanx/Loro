@@ -15,7 +15,14 @@ from fastapi import FastAPI, HTTPException, Request
 from .. import __version__, app_update, engine_manifests, i18n, self_restart
 from ..context_options import clean_override, resolve
 from ..engine_setup import catalog_entry, resolve_engine_bin
-from ..mcp_config import TOOL_TITLES, clamp_timeout, describe_project, project_root, write_recipes
+from ..mcp_config import (
+    TOOL_TITLES,
+    TOOL_TITLES_EN,
+    clamp_timeout,
+    describe_project,
+    project_root,
+    write_recipes,
+)
 from ..mcp_server import TOOLS as MCP_TOOLS
 from ..mcp_tools import ToolError, conversations_for_project, run_tool
 from ..middleware import is_direct_local_scope
@@ -107,7 +114,7 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
         disabled = set(cfg_mgr.config.mcp_disabled_tools)
         return {
             "tools": [
-                {"name": t["name"], "title": TOOL_TITLES.get(t["name"], t["name"]),
+                {"name": t["name"], "title": i18n.tr(TOOL_TITLES.get(t["name"], t["name"]), TOOL_TITLES_EN.get(t["name"], t["name"])),
                  "description": i18n.localize(t["description"]), "enabled": t["name"] not in disabled}
                 for t in MCP_TOOLS
             ],
@@ -166,13 +173,31 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
         if slots.busy() or queue_waiting():
             raise HTTPException(status_code=409, detail="A task is running; update when it finishes.")
         if app_update.is_packaged():  # the packaged app: the zip of the release, swapped in place (`app_update`)
-            async with slots.maintenance:
-                try:
-                    program = await asyncio.to_thread(app_update.stage_and_swap, repository, tag, latest, cfg_mgr.data_dir / "updates")
-                except app_update.UpdateError as exc:
+            # Held until this process ends: a turn started once the databases are copied would die halfway, and what it wrote
+            # would be lost if the new program does not start.
+            await slots.maintenance.acquire()
+            program: Path | None = None
+            try:
+                program = await asyncio.to_thread(app_update.stage_and_swap, repository, tag, latest, cfg_mgr.data_dir / "updates",
+                                                  before_swap=lambda: app_update.snapshot_databases(cfg_mgr.data_dir))
+                await asyncio.to_thread(app_update.record_attempt, cfg_mgr.data_dir, latest)
+            except BaseException as exc:
+                if program is not None:
+                    await asyncio.to_thread(app_update.undo_swap, program)
+                slots.maintenance.release()
+                if isinstance(exc, (app_update.UpdateError, OSError)):
                     return {"ok": False, "output": str(exc), "version": latest, "restarting": False}
+                raise
             logger.info("Loro %s put in place; starting it", latest)
-            asyncio.get_running_loop().call_later(1.5, lambda: app_update.relaunch_and_exit(program))
+
+            def leave(placed: Path = program) -> None:
+                try:
+                    app_update.relaunch_and_exit(placed, cfg_mgr.data_dir)
+                except Exception:  # noqa: BLE001 - it could not leave: it goes on as it was, with its own program
+                    logger.exception("Loro could not restart into the new version")
+                    app_update.undo_swap(placed)
+                    slots.maintenance.release()
+            asyncio.get_running_loop().call_later(1.5, leave)
             return {"ok": True, "output": "", "version": latest, "restarting": True}
         async with slots.maintenance:  # no agent turn may start while the code is being replaced
             ok, output = await asyncio.to_thread(run_server_update, url)
@@ -185,6 +210,11 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
         """The daily check of the automatic update: it only goes ahead when the server is idle."""
         if not cfg_mgr.config.auto_update or not can_self_update() or slots.busy() or queue_waiting():
             return False
+        failed = await asyncio.to_thread(app_update.failed_update, cfg_mgr.data_dir)
+        if failed:  # that version did not start here: only the owner may try it again, by hand
+            releases, _, _ = await asyncio.to_thread(read_releases, update_repository())
+            if releases.get("server", "") == failed:
+                return False
         try:
             return bool((await install_server_update())["ok"])
         except HTTPException:
@@ -318,6 +348,7 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
                 grant, tool, args, knowledge, read_messages, (cfg_mgr.config.api_token,),
                 orchestrations=orchestrations,
                 download_registry=download_registry,
+                task_state=ctx.task_state,
                 search_conversations=_search_convs,
                 server_status=_server_status,
                 on_progress=_on_progress,

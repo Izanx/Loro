@@ -16,6 +16,7 @@ import androidx.compose.material.icons.automirrored.rounded.CallSplit
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BookmarkAdd
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DataUsage
 import androidx.compose.material.icons.rounded.Description
@@ -64,6 +65,7 @@ internal fun AssistantActionsRow(
     onBranch: () -> Unit,
     onRate: ((Boolean) -> Unit)?,
     onRetryWithModel: (String) -> Unit,
+    onCrossReview: (() -> Unit)? = null,
 ) {
 val clipboard = loroClipboard()
     val tokensShown = showTokens && msg.tokensUsed != null && msg.tokensUsed > 0
@@ -96,6 +98,8 @@ val clipboard = loroClipboard()
                     onRate?.let { rate -> MessageMenuEntry("Good result", Icons.Rounded.ThumbUp) { rate(true) } },
                     onRate?.let { rate -> MessageMenuEntry("Bad result", Icons.Rounded.ThumbDown) { rate(false) } },
                     if (hasModels) MessageMenuEntry("Retry with another model", Icons.Rounded.Tune) { onRetryWithModel("") } else null,
+                    // A plain chat's last answer: another engine tries to break its change (read only, in a copy).
+                    onCrossReview?.let { ask -> MessageMenuEntry("Ask another engine to try to break it", Icons.Rounded.BugReport, onClick = ask) },
                 )
             )
         }

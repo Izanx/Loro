@@ -15,7 +15,7 @@ from unittest import mock
 from fakes import JsonBody
 from starlette.requests import Request
 
-from loro_api import server, team_reviews, team_versions, worktrees
+from loro_api import i18n, server, team_reviews, team_versions, worktrees
 from loro_api.config import ConfigManager
 from loro_api.orchestrator import (
     ChildTurn,
@@ -49,6 +49,11 @@ def profile(*engines: str, read_only: bool = False) -> OrchestratorProfile:
 
 
 class PrepareTests(unittest.TestCase):
+    def setUp(self) -> None:
+        # These tests read the Spanish texts: another module may have left the language in English (review 1.0).
+        self.addCleanup(i18n.set_language, i18n.language())
+        i18n.set_language("es")
+
     def test_two_engines_are_needed(self) -> None:
         with self.assertRaisesRegex(ValueError, "dos motores"):
             team_reviews.prepare_versions("haz x", profile("codex", "codex"), 2)
@@ -75,6 +80,8 @@ class PrepareTests(unittest.TestCase):
 
 class RunTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
+        self.addCleanup(i18n.set_language, i18n.language())
+        i18n.set_language("es")
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name).resolve()
@@ -186,6 +193,30 @@ class RunTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(worktrees.repo_root(self.project), self.project)
         self.assertNotIn("copies", git(self.project, "worktree", "list"))
 
+    async def test_what_the_check_changes_is_in_the_diff_that_is_shown(self) -> None:
+        async def check(_text: str, workdir: str) -> str:
+            (Path(workdir) / "app.py").write_text("print('updated by check')\n", encoding="utf-8")
+            return "ok"
+
+        tools = team_versions.tools_for(str(self.project), self.root / "copies", 30)
+        with mock.patch.object(team_versions, "tools_for", lambda *_a: team_versions.VersionTools(
+                tools.create, tools.collect, tools.remove, check)):
+            await self.run_set(verification="test")
+        found = self.versions()
+        self.assertIn("updated by check", found["items"][0]["diff"], "the owner sees what will be applied")
+        team_versions.resolve(found, 1, self.root / "parches")
+        self.assertEqual((self.project / "app.py").read_text(encoding="utf-8"), "print('updated by check')\n")
+
+    async def test_a_version_that_changed_after_it_was_shown_is_not_applied(self) -> None:
+        await self.run_set()
+        found = self.versions()
+        copy = Path(found["items"][0]["copy"]["workdir"])
+        (copy / "app.py").write_text("print('never shown')\n", encoding="utf-8")
+        with self.assertRaises(team_versions.VersionsError):
+            team_versions.resolve(found, 1, self.root / "parches")
+        self.assertEqual((self.project / "app.py").read_text(encoding="utf-8"), "print('hola')\n")
+        self.assertTrue(copy.is_dir(), "nothing is removed: the owner can look again")
+
     async def test_a_version_that_no_longer_applies_leaves_everything_as_it_was(self) -> None:
         await self.run_set()
         (self.project / "app.py").write_text("print('otro')\n", encoding="utf-8")
@@ -254,6 +285,8 @@ class Registry:
 
 class EndpointTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
+        self.addCleanup(i18n.set_language, i18n.language())
+        i18n.set_language("es")
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name).resolve()

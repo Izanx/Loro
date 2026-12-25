@@ -182,6 +182,7 @@
     function renderMessages(autoScroll = true) {
       // Another conversation is on screen: which queued messages are «here» changed with it.
       if (queueDrawnFor !== queueChatKey()) renderQueue();
+      showConversationTags();
       renderPlanBar();
       renderRunBar();
       if (window.LoroTabs) syncChatTabs();
@@ -262,6 +263,7 @@
               <div class="lo-user-message rounded-2xl rounded-tr-md bg-surface-container-high px-4 py-3">
                 ${userTextHtml(m.text)}
               </div>
+              ${LoroTaskState.chipHtml(m, idx)}
               <div class="flex items-center gap-1.5">
                 ${messageTime(m)}
                 ${messageAction('content_copy', LoroI18n.t('Copy message'), `copyMsg(${idx}, this)`)}
@@ -397,6 +399,7 @@
                 ${messageAction('refresh', LoroI18n.t('Regenerate'), `retryAssistantMsg(${idx})`)}
                 ${messageAction('alt_route', LoroI18n.t('Branch from here'), `branchFrom(${idx})`)}
                 ${messageAction('bookmark_add', LoroI18n.t('Save as memory'), `LoroKnowledge.saveText(messages[${idx}].text)`)}
+                ${!LoroOrch.isActive() && activeConversationId && idx === messages.length - 1 ? messageAction('bug_report', LoroI18n.t('Ask another engine to try to break it'), 'LoroCrossReview.ask()') : ''}
                 ${LoroOrch.isActive() && idx === messages.length - 1 ? `${messageAction('thumb_up', LoroI18n.t('Good result'), `LoroOrch.rate(true, this)`)}${messageAction('thumb_down', LoroI18n.t('Bad result'), `LoroOrch.rate(false, this)`)}` : ''}
                 ${modelsList && modelsList.length && !LoroOrch.isActive() ? `<div class="btn btn-ghost btn-sm btn-square lo-action-picker" title="${esc(LoroI18n.t('Retry with another model'))}">
                   <span class="material-symbols-outlined" aria-hidden="true">tune</span>
@@ -450,15 +453,15 @@
 
         // The files the agent changed in this turn, collapsed under its answer: open one or see its diff.
         const editedPaths = editedPathsOf(m);
-        const editedFilesHtml = editedPaths.length ? `<div class="collapse collapse-arrow border border-base-300 bg-base-200 ${m.filesExpanded ? 'collapse-open' : ''}">
+        const editedFilesHtml = editedPaths.length ? `<div class="collapse collapse-arrow min-w-0 max-w-full border border-base-300 bg-base-200 ${m.filesExpanded ? 'collapse-open' : ''}">
               <button type="button" onclick="toggleEditedFiles(${idx})" aria-expanded="${Boolean(m.filesExpanded)}" class="collapse-title flex min-h-0 w-full items-center gap-2.5 py-2 text-left">
                 <span class="material-symbols-outlined text-[18px] text-primary shrink-0" aria-hidden="true">code</span>
                 <span class="min-w-0 flex-1"><span class="block font-label text-[13px] font-medium text-on-surface">${editedPaths.length === 1 ? LoroI18n.t('Changed file') : `${LoroI18n.t('Changed files')} (${editedPaths.length})`}</span>
-                  <span class="block truncate font-code text-[11px] text-on-surface-variant">${esc(editedPaths.map(path => path.split('/').pop()).join(', '))}</span></span>
+                  <span class="block truncate font-code text-[11px] text-on-surface-variant">${esc(editedPaths.map(pathBase).join(', '))}</span></span>
               </button>
               ${m.filesExpanded ? `<div class="collapse-content flex flex-col gap-1.5">${editedPaths.map(path => { const stat = turnFileStat(m, path); return `<div class="rounded-lg border border-outline-variant/60 bg-surface-container-low px-2.5 py-1.5"><div class="flex items-center gap-1">
-                <span class="min-w-0 flex-1"><span class="block truncate font-label text-[12px] text-on-surface">${esc(path.split('/').pop())}${stat ? ` <span class="tabular-nums text-success">+${stat.additions}</span> <span class="tabular-nums text-error">−${stat.deletions}</span>` : ''}</span>
-                  <span class="block truncate font-code text-[10.5px] text-on-surface-variant" title="${esc(path)}">${esc(path.split('/').slice(0, -1).join('/'))}</span></span>
+                <span class="min-w-0 flex-1"><span class="block truncate font-label text-[12px] text-on-surface">${esc(pathBase(path))}${stat ? ` <span class="tabular-nums text-success">+${stat.additions}</span> <span class="tabular-nums text-error">−${stat.deletions}</span>` : ''}</span>
+                  <span class="block truncate font-code text-[10.5px] text-on-surface-variant" title="${esc(path)}">${esc(pathFolder(path))}</span></span>
                 <button type="button" class="btn btn-ghost btn-sm text-primary" data-chat-file="${esc(path)}">${LoroI18n.t('Open')}</button>
                 ${stat ? `<button type="button" onclick="toggleTurnDiff(${idx}, ${jsArg(path)})" aria-expanded="${Boolean(m.openTurnDiffs?.[path])}" class="btn btn-ghost btn-sm text-primary">${esc(LoroI18n.t(m.openTurnDiffs?.[path] ? 'Hide changes' : 'See changes'))}</button>` : ''}
                 <button type="button" class="btn btn-ghost btn-sm text-primary" data-chat-diff="${esc(path)}">Diff</button>
@@ -500,6 +503,8 @@
               ${checklistHtml}
               ${subagentsHtml}
               ${stepsHtml}
+              ${LoroLoop.cardHtml(m, idx)}
+              ${LoroCrossReview.badgeHtml(m)}
               ${eventLinesHtml(m, idx)}
               ${(() => {
                 const rawText = String(m.text || '').trim();
@@ -513,6 +518,8 @@
                 }
                 return `<div class="lo-response-text font-body text-[15px] leading-relaxed text-on-surface break-words space-y-2">${formatSimpleMd(withoutInternalBlocks(m.text || ''))}</div>`;
               })()}
+              ${LoroProofBook.html(m)}
+              ${LoroContract.html(m)}
               ${editedFilesHtml}
               ${artifactsHtml}
               ${questionsHtml}
@@ -557,11 +564,12 @@
               })() : ''}
               ${outAttsHtml}
               ${actionsHtml}
-              ${idx === messages.length - 1 && !m.streaming ? suggestedRepliesHtml(m) : ''}
             </div>
           </div>`;
       });
+      const keepTyping = LoroLoop.keepTyping();  // the card «repeating itself» may have its field in use
       updateChatNodes(box, rendered, messages);
+      keepTyping();
       messages.forEach((message, index) => {
         if (message.role !== 'user') renderMessageAvatar(box.children[index], message, index === messages.length - 1);
       });
@@ -596,7 +604,7 @@
         }
         const nodes = rootEl.querySelectorAll('.mermaid:not([data-processed])');
         nodes.forEach((node) => { if (!node.dataset.src) node.dataset.src = node.textContent; });
-        if (nodes.length) window.mermaid.run({ nodes });
+        if (nodes.length) window.mermaid.run({ nodes })?.catch?.(() => {});  // a badly written diagram shows its own error
       } catch (_) {}
     }
     new MutationObserver(() => renderMermaidBlocks(document.body))
@@ -606,7 +614,7 @@
       const dlg = document.getElementById('artifact-dialog');
       const titleEl = document.getElementById('artifact-dialog-title');
       const bodyEl = document.getElementById('artifact-dialog-body');
-      titleEl.textContent = path.split('/').pop() || LoroI18n.t('Artifact');
+      titleEl.textContent = pathBase(path) || LoroI18n.t('Artifact');
       bodyEl.innerHTML = LoroLoading.block();
       dlg.showModal();
       try {
@@ -803,6 +811,13 @@
 
     const EDIT_TOOLS = new Set(['edit_file', 'write_file', 'replace_file_content', 'multi_replace_file_content',
       'write_to_file', 'edit', 'write', 'patch', 'apply_patch', 'create_file']);
+    /** The file name and the folder of a path from any system: a Windows one uses `\\` and the card showed it whole. */
+    function pathBase(path) {
+      return String(path).split(/[\\/]/).pop();
+    }
+    function pathFolder(path) {
+      return String(path).split(/[\\/]/).slice(0, -1).join(String(path).includes('\\') ? '\\' : '/');
+    }
     /** Paths the agent wrote in a turn (same rule as the app), leaving out temporary files. */
     function editedPathsOf(m) {
       const found = [];
@@ -811,31 +826,10 @@
         const title = String(step.label || '').toLowerCase();
         if (!EDIT_TOOLS.has(tool) && !/^(edit|escrib|crea|modif|parche)/.test(title)) continue;
         const raw = String(step.rawDetail || '').trim();
-        const paths = step.paths?.length ? step.paths : (raw.includes('/') && !/\s/.test(raw) ? [raw] : []);
+        const paths = step.paths?.length ? step.paths : (/[\\/]/.test(raw) && !/\s/.test(raw) ? [raw] : []);
         for (const path of paths) if (path && !/^\/(var\/folders|tmp|private\/var)\//.test(path)) found.push(path);
       }
       return [...new Set(found)];
-    }
-
-    /** UX-19: what you might ask next, as chips under the last answer; a tap fills the box (it does not send). */
-    function suggestedReplies(m) {
-      if (LoroPresentation.get('suggested_replies') !== 'true') return [];
-      if (!m || m.role !== 'assistant' || !m.text || (m.turnOutcome && m.turnOutcome !== 'done')) return [];
-      if (editedPathsOf(m).length) return [LoroI18n.t('Run the tests'), LoroI18n.t('Review these changes for bugs')];
-      if (m.text.length > 1500) return [LoroI18n.t('Summarize it in three lines')];
-      return [];
-    }
-    function suggestedRepliesHtml(m) {
-      const list = suggestedReplies(m);
-      return list.length
-        ? `<div class="flex flex-nowrap gap-1.5 pt-1 overflow-x-auto scrollable" data-suggested-replies>${list.map(text => `<button type="button" onclick="useSuggestedReply(${jsArg(text)})" class="btn btn-sm shrink-0 whitespace-nowrap text-on-surface-variant">${esc(text)}</button>`).join('')}</div>`
-        : '';
-    }
-    function useSuggestedReply(text) {
-      const field = document.getElementById('prompt-input');
-      field.value = text;
-      field.dispatchEvent(new Event('input', { bubbles: true }));
-      field.focus();
     }
 
     function toggleEditedFiles(idx) {

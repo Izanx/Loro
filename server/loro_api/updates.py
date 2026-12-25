@@ -7,6 +7,7 @@ with `git ls-remote`, which works with any host (a private server today, GitHub 
 from __future__ import annotations
 
 import json
+import locale
 import os
 import re
 import shutil
@@ -118,9 +119,11 @@ def can_self_update() -> bool:
 
 def run_server_update(archive_url: str, timeout: int = 900) -> tuple[bool, str]:
     """`pip install --upgrade` of the new version into the environment Loro runs from. (ok, last lines of the output)."""
-    command = [sys.executable, "-m", "pip", "install", "--upgrade", "--disable-pip-version-check", archive_url]
+    command = [sys.executable, "-m", "pip", "install", "--upgrade", "--prefer-binary", "--disable-pip-version-check", archive_url]
     try:
-        done = subprocess.run(command, capture_output=True, text=True, timeout=timeout)
+        # pip writes in its own locale (the console's on Windows): read it the same way, never failing on a byte.
+        done = subprocess.run(command, capture_output=True, text=True, encoding=locale.getpreferredencoding(False),
+                              errors="replace", timeout=timeout)
     except (OSError, subprocess.TimeoutExpired) as exc:
         return False, str(exc)
     tail = "\n".join((done.stdout + done.stderr).strip().splitlines()[-12:])
@@ -146,7 +149,7 @@ def read_releases(repository: str) -> tuple[dict[str, str], str, str]:
     try:
         proc = subprocess.run(
             ["git", "-c", "protocol.ext.allow=never", "ls-remote", "--tags", "--", repository],
-            capture_output=True, text=True, timeout=30, env=env,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30, env=env,
         )
     except (OSError, subprocess.TimeoutExpired):
         return {}, i18n.t("Could not query the repository (is Git installed and is there a connection?)."), "network"
@@ -206,7 +209,8 @@ def latest_engine_version(engine: str, binary: str, fetch: Callable[[str], dict[
 
 def installed_version(binary: str) -> str:
     try:
-        proc = subprocess.run([binary, "--version"], capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL)
+        proc = subprocess.run([binary, "--version"], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                              timeout=30, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.TimeoutExpired):
         return ""
     return version_text(proc.stdout or proc.stderr)
@@ -224,13 +228,15 @@ def engine_status(engine: str, binary: str | None) -> dict[str, Any]:
 
 def update_command(engine: str, binary: str, target: str = "", major: bool = False) -> list[str]:
     """Fixed by the server: a client only chooses which engine. OpenCode is asked for the exact version found,
-    because its own idea of "the latest" can be older than the release published."""
+    because its own idea of "the latest" can be older than the release published. `major` changes nothing in the
+    command: no `opencode upgrade` knows a `--major` flag (1.x on Windows printed its help and failed, 21-dic); the
+    major-version check is Loro's, before running anything."""
     cask = _PACKAGES.get(engine, ("", ""))[0]
     brew = next((path for path in _BREW if Path(path).is_file()), None)
     if cask and brew and _from_homebrew(binary):
         return [brew, "upgrade", "--cask", cask]
     if engine == "opencode":
-        return [binary, "upgrade", *([f"v{target}"] if parse_version(target) else []), *(["--major"] if major else [])]
+        return [binary, "upgrade", *([f"v{target}"] if parse_version(target) else [])]
     return [binary, "update"]
 
 
@@ -239,7 +245,9 @@ def run_engine_update(engine: str, binary: str, target: str = "", major: bool = 
     env = {**os.environ, "PATH": f"{os.environ.get('PATH', '')}{os.pathsep}{extra}"}
     try:
         proc = subprocess.run(
-            update_command(engine, binary, target, major), capture_output=True, text=True, timeout=600,
+            # The CLIs write UTF-8 (an emoji in Codex's «Update ran successfully!»): never the Windows code page.
+            update_command(engine, binary, target, major), capture_output=True, text=True, encoding="utf-8",
+            errors="replace", timeout=600,
             env=env, stdin=subprocess.DEVNULL,
         )
     except subprocess.TimeoutExpired:
@@ -252,4 +260,8 @@ def run_engine_update(engine: str, binary: str, target: str = "", major: bool = 
     lines = [line for line in output.splitlines() if line.strip() and not re.search(r"[\u2580-\u259f]{3}", line)]
     # Some CLIs print "failed" and still exit with 0: the text decides, not only the exit code.
     failed = proc.returncode != 0 or any(re.search(r"\b(upgrade|update) failed\b", line, re.I) for line in lines)
+    if not failed:
+        # npm's warnings after a good update (on Windows it cannot delete the old .exe while a Codex runs) read like an
+        # error and hide the result: they are left out, and a failure keeps them.
+        lines = [line for line in lines if not re.match(r"\s*npm (warn|WARN)\b", line)] or lines
     return not failed, "\n".join(lines[-12:])

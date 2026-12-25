@@ -27,7 +27,7 @@ def dns_name() -> str:
     if not binary:
         return ""
     try:
-        out = subprocess.run([binary, "status", "--json"], capture_output=True, text=True, timeout=5, check=True)
+        out = subprocess.run([binary, "status", "--json"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5, check=True)
         data = json.loads(out.stdout)
         if data.get("BackendState") != "Running":
             return ""
@@ -58,7 +58,7 @@ def fetch_certificate(data_dir: Path, name: str) -> tuple[Path, Path]:
     try:
         subprocess.run(
             [binary, "cert", "--cert-file", str(cert), "--key-file", str(key), name],
-            capture_output=True, text=True, timeout=90, check=True,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90, check=True,
         )
     except subprocess.CalledProcessError as exc:
         raise RuntimeError(i18n.t("Tailscale could not create the certificate: {}", exc.stderr.strip()[:200])) from exc

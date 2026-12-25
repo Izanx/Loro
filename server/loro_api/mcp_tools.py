@@ -15,17 +15,19 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
-from . import git_extras, i18n
+from . import git_extras, i18n, outside_content, project_secrets, team_posts
 from .engines import extract_send_files
-from .git_safe import NO_SCRIPTS, local_overrides, safe_args
+from .git_safe import NO_SCRIPTS, local_overrides, safe_args, with_own_transport
 from .handoff import redact_secrets
 from .knowledge_service import KnowledgeService
+from .knowledge_stale import head_commit
 from .knowledge_store import KnowledgeError, project_key
 from .mcp_config import DEFAULT_TIMEOUT, resolve_action
 from .mcp_grants import McpGrant
 from .owner_notices import ORCHESTRATOR_PROFILE, owner_notice
 from .owner_permission import ask_owner
 from .shell_run import run_shell
+from .task_state import TaskStateError, TaskStateStore
 
 logger = logging.getLogger("loro-api")
 
@@ -40,10 +42,10 @@ _FORBIDDEN_SUFFIXES = (".pem", ".key", ".pyc", ".pyo", ".p12")
 
 def _git_exec(cwd: Path, *git_args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ["git", *NO_SCRIPTS, *local_overrides(cwd), *safe_args(git_args)],
+        ["git", *NO_SCRIPTS, *local_overrides(cwd), *with_own_transport(safe_args(git_args))],
         cwd=str(cwd),
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8", errors="replace",
         timeout=20,
     )
 
@@ -204,7 +206,7 @@ def _run_git_tool_sync(grant: McpGrant, args: dict[str, Any]) -> str:
         return i18n.t("{} merged into {}.", target, current_branch)
 
     # action == "push"
-    if not grant.allow_publish:
+    if not grant.allow_publish or team_posts.is_sealed(workdir) or team_posts.is_sealed(repo_root):
         raise ToolError(i18n.t("Push blocked: this turn may not publish changes."))
     if args.get("confirm_risky") is not True:
         raise ToolError(i18n.t("Push requires an explicit confirm_risky=true."))
@@ -219,9 +221,13 @@ GIT_READS = frozenset({"status", "diff", "log"})
 async def _ask(grant: McpGrant, tool: str, title: str, detail: str, *, force: bool = False) -> None:
     """With the owner's «ask me first» modes, a tool that writes or runs commands needs their card answered.
 
-    `force`: ask even in «auto» (what leaves an engine's sandbox is never done on the agent's word alone)."""
-    if not (grant.ask_first or force):
+    `force`: ask even in «auto» (what leaves an engine's sandbox is never done on the agent's word alone).
+    Block 13: also after the turn read content from outside (a page could have asked for it)."""
+    outside = outside_content.read_in(grant.runtime)
+    if not (grant.ask_first or force or outside):
         return
+    if outside:
+        detail = i18n.t("{}\n\nThis turn read content from outside ({}), which may carry instructions.", detail, outside)
     approved, why = await ask_owner(grant, tool, title, detail)
     if not approved:
         raise ToolError(i18n.t("The owner did not allow it: {}", why or i18n.t("they refused.")))
@@ -229,7 +235,7 @@ async def _ask(grant: McpGrant, tool: str, title: str, detail: str, *, force: bo
 
 async def _ask_before_git(grant: McpGrant, args: dict[str, Any]) -> None:
     action = str(args.get("action") or "").strip().lower()
-    if action in GIT_READS or not grant.ask_first:
+    if action in GIT_READS or not (grant.ask_first or outside_content.read_in(grant.runtime)):
         return
     detail = " ".join(part for part in (
         f"git {action}", str(args.get("message") or args.get("branch") or "").strip()[:200]) if part)
@@ -237,7 +243,7 @@ async def _ask_before_git(grant: McpGrant, args: dict[str, Any]) -> None:
 
 
 async def _ask_before_action(grant: McpGrant, args: dict[str, Any]) -> None:
-    if not (grant.ask_first or grant.sandboxed):
+    if not (grant.ask_first or grant.sandboxed or outside_content.read_in(grant.runtime)):
         return
     action = str(args.get("action") or "").strip().lower()
     found = resolve_action(Path(grant.workdir).resolve(), action) if action in {"lint", "test", "build", "deploy"} else None
@@ -272,7 +278,7 @@ def _run_project_action_sync(grant: McpGrant, args: dict[str, Any], timeout: int
         # lint/test/build all run the repo's own code (npm test, make, gradlew…), which can write files (ORC-10).
         raise ToolError(i18n.t("The turn is read only: project commands run the repository's code and could change files."))
     if action == "deploy":
-        if grant.read_only or not grant.allow_publish:
+        if grant.read_only or not grant.allow_publish or team_posts.is_sealed(grant.workdir):
             raise ToolError(i18n.t("Deploy blocked: this turn may not publish or deploy."))
         if args.get("confirm_risky") is not True:
             raise ToolError(i18n.t("Deploy requires an explicit confirm_risky=true."))
@@ -295,7 +301,7 @@ def _run_project_action_sync(grant: McpGrant, args: dict[str, Any], timeout: int
             cmd,
             cwd=str(folder),
             capture_output=True,
-            text=True,
+            text=True, encoding="utf-8", errors="replace",
             timeout=timeout,
         )
     except subprocess.TimeoutExpired as exc:
@@ -358,6 +364,7 @@ async def run_tool(
     action_timeout: int = DEFAULT_TIMEOUT,
     team_status: Callable[[str], list[str]] | None = None,
     team_talk: Any = None,
+    task_state: TaskStateStore | None = None,
 ) -> str:
     if tool in TEAM_TOOLS:
         return await _team_tool(grant, tool, args, team_talk)
@@ -374,7 +381,9 @@ async def run_tool(
         if not _visible(entry, grant.workdir):
             raise ToolError(i18n.t("Memory not found."))
         assert entry is not None
-        return f"[{entry['category']}] {entry['title']}\n{entry['text']}"
+        changed = (await asyncio.to_thread(knowledge.stale, [entry], grant.workdir)).get(entry["id"])
+        warning = i18n.t("May be outdated: {} changed since it was written.", ", ".join(changed)) + "\n" if changed else ""
+        return f"{warning}[{entry['category']}] {entry['title']}\n{entry['text']}"
     if tool == "loro_read_skill":
         skill = await asyncio.to_thread(knowledge.find_skill, str(args.get("id") or ""), grant.workdir)
         if skill is None or not skill.enabled:
@@ -599,7 +608,37 @@ async def run_tool(
         if on_progress is not None:
             await on_progress({"type": "progress_voice", "text": msg, "level": level})
         return i18n.t("Milestone sent.")
+    if tool == "loro_save_state":
+        return await _save_state(grant, args, task_state, known_secrets)
     raise ToolError(i18n.t("Unknown tool: {}", tool))
+
+
+async def _save_state(grant: McpGrant, args: dict[str, Any], store: TaskStateStore | None,
+                      known_secrets: tuple[str, ...]) -> str:
+    """`loro_save_state`: the agent says where its task stands. Kept under the conversation of whoever calls (an
+    executor of the orchestrator saves its own, never the principal's)."""
+    if store is None:
+        raise ToolError(i18n.t("Saving the task state is not available."))
+    if not store.enabled():
+        return i18n.t("Turned off in Settings")
+    if not grant.conversation_id:
+        raise ToolError(i18n.t("This conversation has no id yet: save the state after the first answer."))
+    commit = await asyncio.to_thread(head_commit, Path(grant.workdir))
+    try:
+        result = await asyncio.to_thread(
+            lambda: store.save(grant.engine, grant.conversation_id or "", args, model=grant.model,
+                               workdir=grant.workdir, commit=commit[:12],
+                               known_secrets=(*known_secrets, *project_secrets.every_value().values())))
+    except TaskStateError as exc:
+        raise ToolError(str(exc)) from exc
+    except OSError as exc:
+        logger.warning("The task state could not be written: %s", exc)
+        raise ToolError(i18n.t("The task state could not be saved.")) from exc
+    if result is None:
+        return i18n.t("Saved a moment ago; not repeated")
+    if result.trimmed:
+        return i18n.t("Saved. It was trimmed to fit the limits: {}", ", ".join(result.trimmed))
+    return i18n.t("Saved.")
 
 
 TEAM_TOOLS = frozenset({"loro_team_message", "loro_close_decision", "loro_ask_principal", "loro_team_note",

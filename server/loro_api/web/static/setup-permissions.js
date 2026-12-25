@@ -23,10 +23,10 @@
       const button = $('mac-permissions-refresh');
       if (button.disabled) return;
       button.disabled = true;
-      $('mac-permissions-status').textContent = 'Comprobando permisos…';
+      $('mac-permissions-status').textContent = LoroI18n.t('Checking permissions…');
       try {
         const data = await api('/api/setup/permissions');
-        const extList = data?.external_volumes?.length ? ` (veo ${data.external_volumes.map(esc).join(', ')})` : '';
+        const extList = data?.external_volumes?.length ? ` (${LoroI18n.t('I can see')} ${data.external_volumes.map(esc).join(', ')})` : '';
         $('mac-permissions-cards').innerHTML =
           permCard(
             data.disk_access_ok,

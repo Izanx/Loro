@@ -268,7 +268,7 @@ fun MainViewModel.runLocalSlashCommand(rawCommand: String) {
                 files.openDiffViewer()
                 return@launch
             }
-            val reply = res.text.ifBlank { "Hecho." }
+            val reply = res.text.ifBlank { tr("Done.") }
             answer(reply)
             // Said out loud when the order came by voice or Live is open: one sentence, not the output.
             if (state.isLiveMode || lastTurnWasVoice) {
@@ -295,6 +295,7 @@ fun MainViewModel.attachPrompt(content: String) {
         val merged = if (current.isEmpty()) addition else "$current\n\n$addition"
         st.copy(inputText = merged)
     }
+    saveDraft(_uiState.value.activeConversationId, _uiState.value.inputText)
 }
 
 fun MainViewModel.refreshServerLogs() {

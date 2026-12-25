@@ -7,6 +7,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from posix_only import needs_symlinks
+
 from loro_api import i18n, worktree_include, worktrees
 from loro_api.conversation_copies import CopyStore
 from loro_api.turn_copies import included_lines
@@ -17,6 +19,7 @@ def git(cwd: Path, *args: str) -> str:
                           check=True, capture_output=True, text=True).stdout
 
 
+@needs_symlinks()
 class WorktreeIncludeTests(unittest.TestCase):
     """Task 63: a copy carries the ignored files it needs to build, and nothing else."""
 

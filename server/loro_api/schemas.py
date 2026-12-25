@@ -99,6 +99,14 @@ class ScheduleRequest(BaseModel):
     every: int = 1
     same_conversation: bool = False  # every run goes on in the conversation the first one started
     only_if_changed: bool = False  # 66: skipped (no quota) while the project is as it was at the last run
+    # «Bots»: a name makes the task a post. None keeps what the task had (an older client editing it).
+    name: str | None = Field(default=None, max_length=200)
+    template: str | None = Field(default=None, max_length=32)
+    mandate: dict[str, Any] | None = None
+    report: dict[str, Any] | None = None
+    events: list[str] | None = Field(default=None, max_length=12)  # what wakes the post besides its time
+    avatar: str | None = Field(default=None, max_length=32)  # its face in «Bots» (team_posts.AVATARS)
+    enabled: bool | None = None  # False creates it paused (a template); ignored when editing
 
 
 class QuotaResumeRequest(BaseModel):
@@ -148,6 +156,7 @@ class ChatRequest(BaseModel):
     conversation_id: str | None = None
     image_ids: list[str] = []
     engine: str | None = None
+    contract_id: str = Field(default="", max_length=64)  # the task contract the owner approved for this request
 
 
 class TtsRequest(BaseModel):
@@ -196,6 +205,7 @@ class GitWorkdirRequest(BaseModel):
 class TurnRestoreRequest(GitWorkdirRequest):
     conversation_id: str = Field(min_length=1, max_length=128)
     index: int = Field(ge=0)
+    reason: str = Field(default="", max_length=300)  # «Why?» (optional): kept only with «Propose rules from my corrections»
 
 
 class PullRequestCreate(GitWorkdirRequest):

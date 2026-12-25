@@ -17,6 +17,7 @@ val keystoreProperties = Properties().apply {
 android {
     // The code editor is the same file the web client uses.
     sourceSets.getByName("main").assets.srcDir("../server/loro_api/web/static/vendor/editor")
+    sourceSets.getByName("main").assets.srcDir("../licenses")  // the texts of the fonts and icons travel with the app
     namespace = "dev.sergiomoral.loro"
     compileSdk = 35
 
@@ -24,8 +25,8 @@ android {
         applicationId = "dev.sergiomoral.loro"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.8.5"
+        versionCode = 6
+        versionName = "0.9.0"
     }
 
     flavorDimensions += "distribution"

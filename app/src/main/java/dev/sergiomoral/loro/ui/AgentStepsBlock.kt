@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Error
+import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.CircularProgressIndicator
@@ -59,6 +60,7 @@ import dev.sergiomoral.loro.ui.theme.GeminiViolet
 import dev.sergiomoral.loro.ui.theme.LoroMono
 
 /** The pill of the steps of a turn, and the list that opens under it. */
+@android.annotation.SuppressLint("ProduceStateDoesNotAssignValue")  // it does, inside the loop
 @Composable
 internal fun AgentStepsBlock(
     msg: ChatMessage,
@@ -80,13 +82,14 @@ internal fun AgentStepsBlock(
     }
     val pillLabel = when {
         isActive -> msg.statusHint!!
+        // «Worked …» only for a finished turn: a running one with no status yet still says how many steps it has.
+        msg.isStreaming -> "${workSteps.size} ${if (workSteps.size == 1) tr("step") else tr("steps")}"
         dur != null && dur > 0 -> {
             val durStr = formatElapsed(dur.toLong())
             val summary = stepsSummaryText(workSteps)
                 .ifEmpty { "${workSteps.size} ${if (workSteps.size == 1) tr("step") else tr("steps")}" }
             "Worked $durStr • $summary"
         }
-        msg.isStreaming -> "${workSteps.size} ${if (workSteps.size == 1) tr("step") else tr("steps")}"
         workSteps.size == 1 -> "1 step completed"
         else -> "${workSteps.size} steps completed"
     }
@@ -275,41 +278,41 @@ val nonZeroExitCode = step.exitCode?.takeIf { it != 0 }
 @Composable
 internal fun StepDetailPanel(step: AgentStep, nonZeroExitCode: Int?, onUseOutput: (String) -> Unit) {
     val clipboard = loroClipboard()
-        Surface(
-            shape = RoundedCornerShape(10.dp),
-            color = GeminiBg,
-            border = BorderStroke(1.dp, GeminiOutlineVariant),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 22.dp, top = 4.dp, bottom = 4.dp)
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = GeminiBg,
+        border = BorderStroke(1.dp, GeminiOutlineVariant),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 22.dp, top = 4.dp, bottom = 4.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Column(
-                modifier = Modifier.padding(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
+            if (step.rawDetail.isNotBlank()) {
+                StepBlock("Input", step.rawDetail, GeminiText) { clipboard.setText(AnnotatedString(step.rawDetail)) }
+            }
+            if (step.output.isNotBlank()) {
                 if (step.rawDetail.isNotBlank()) {
-                    StepBlock("Input", step.rawDetail, GeminiText) { clipboard.setText(AnnotatedString(step.rawDetail)) }
+                    androidx.compose.material3.HorizontalDivider(color = GeminiOutlineVariant)
                 }
+                StepBlock("Output", step.output, GeminiTextMuted) { clipboard.setText(AnnotatedString(step.output)) }
+            }
+            if (nonZeroExitCode != null) {
+                Text(
+                    "Exit code: $nonZeroExitCode",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = GeminiTextMuted,
+                )
                 if (step.output.isNotBlank()) {
-                    if (step.rawDetail.isNotBlank()) {
-                        androidx.compose.material3.HorizontalDivider(color = GeminiOutlineVariant)
-                    }
-                    StepBlock("Output", step.output, GeminiTextMuted) { clipboard.setText(AnnotatedString(step.output)) }
-                }
-                if (nonZeroExitCode != null) {
-                    Text(
-                        "Exit code: $nonZeroExitCode",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = GeminiTextMuted,
-                    )
-                    if (step.output.isNotBlank()) {
-                        LoroTextButton(onClick = { onUseOutput(step.output) }) {
-                            Text("Add output to draft")
-                        }
+                    LoroTextButton(onClick = { onUseOutput(step.output) }) {
+                        Text("Add output to draft")
                     }
                 }
             }
         }
+    }
 }
 
 @Composable
@@ -422,6 +425,7 @@ internal fun RowScope.StepSummary(
 
 private fun stepIconOf(step: AgentStep): androidx.compose.ui.graphics.vector.ImageVector = when {
     step.isDone -> Icons.Rounded.CheckCircle
+    step.toolName == BACKGROUND_WAIT_TOOL -> Icons.Rounded.HourglassTop
     step.toolName == "run_command" -> Icons.Rounded.Terminal
     step.toolName == "read_file" || step.toolName == "view_file" -> Icons.Rounded.Description
     step.toolName == "edit_file" || step.toolName == "write_file" -> Icons.Rounded.Code

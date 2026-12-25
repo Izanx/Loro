@@ -11,10 +11,11 @@
       if (needsApproval) text = LoroI18n.t('Changes waiting for your approval');
       if (document.hidden && window.LoroToast) {
         const cid = activeConversationId;
+        const engine = activeEngine;
         window.LoroToast.record({
           message: text ? `${LoroI18n.t('Answer ready')}${took}: ${text.slice(0, 120)}` : `${LoroI18n.t('Answer ready in Loro')}${took}`,
           icon: 'check_circle',
-          action: cid ? { label: LoroI18n.t('Open'), run: () => openConversation(cid) } : null,
+          action: cid ? { label: LoroI18n.t('Open'), run: () => openSearchResult(cid, engine) } : null,
         });
       }
       if (!desktopNotifOn() || !('Notification' in window) || Notification.permission !== 'granted') return;
@@ -656,6 +657,7 @@
       return [
         { icon: 'graphic_eq', label: 'Loro Live', run: () => openLiveModal() },
         { icon: 'search', label: LoroI18n.t('Search in this conversation'), run: () => toggleChatSearch(true), divider: true },
+        { icon: 'volume_up', label: LoroI18n.t('Auto read aloud (TTS)'), run: () => toggleAutoTts() },
         { icon: 'swap_horiz', label: LoroI18n.t('Continue with another agent'), run: () => LoroRelay.open() },
         { icon: 'tune', label: LoroI18n.t('What is sent to the agent'), run: () => LoroContext.edit() },
         { icon: 'download', label: LoroI18n.t('Export conversation (.md)'), run: () => exportChatMarkdown(), divider: true },
@@ -757,6 +759,14 @@
           localStorage.removeItem(_draftKey(cid));
         }
       } catch (_) {}
+    }
+
+    /** What was typed before the page knew its conversation belongs to the one that has just loaded. */
+    function adoptTypedDraft(cid) {
+      const typed = document.getElementById('prompt-input')?.value || '';
+      if (!cid || !typed.trim()) return;
+      clearDraftForConversation(null);
+      saveDraftForConversation(cid, typed);
     }
 
     function restoreDraftForConversation(cid) {
@@ -892,4 +902,8 @@
       if (getUiPreference('rp_open', 'false') === 'true' && !rightPanelOpen) toggleRightPanel(true);
       LoroRelay.resume();  // re-attach to a relay that was running when the page closed
       LoroRelay.showInterrupted();
+      if (location.hash === '#orchestrator-settings') {  // the link of Settings › Automation (adversarial cross review)
+        history.replaceState(null, '', location.pathname + location.search);
+        LoroOrch.openSettings();
+      }
     });

@@ -31,7 +31,7 @@ def _prune_old_backups(backup_dir: Path, db_name: str, keep: int) -> None:
         return
     matches = sorted(
         (p for p in backup_dir.iterdir() if p.is_file() and p.name.startswith(f"{db_name}.v") and p.name.endswith(".sqlite3")),
-        key=lambda p: p.stat().st_mtime,
+        key=lambda p: (p.stat().st_mtime_ns, len(p.name), p.name),  # same tick: the suffixed name is the later one
         reverse=True,
     )
     for old in matches[keep:]:
@@ -63,13 +63,17 @@ def backup_before_migration(
 
     stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S-%f")
     dest = backup_dir / f"{db_path.name}.v{current_version}-to-v{target_version}.{stamp}.sqlite3"
+    taken = 0
+    while dest.exists():  # Windows' clock ticks every few milliseconds: two copies in one tick would overwrite each other
+        taken += 1
+        dest = backup_dir / f"{db_path.name}.v{current_version}-to-v{target_version}.{stamp}-{taken}.sqlite3"
     fd, tmp_name = tempfile.mkstemp(prefix=f".{db_path.name}.", suffix=".tmp", dir=backup_dir)
     os.close(fd)
     tmp_path = Path(tmp_name)
     try:
         with suppress(OSError):
             os.chmod(tmp_path, 0o600)
-        src_conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+        src_conn = sqlite3.connect(f"{db_path.absolute().as_uri()}?mode=ro", uri=True)  # the path escaped: `?` or `#` in it
         dst_conn = sqlite3.connect(tmp_path)
         try:
             src_conn.backup(dst_conn)

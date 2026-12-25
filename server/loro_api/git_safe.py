@@ -36,7 +36,11 @@ READ_ONLY = frozenset({"status", "diff", "show", "log", "ls-files", "ls-tree", "
                        "for-each-ref", "show-ref", "diff-index", "diff-files", "describe", "shortlog", "grep", "add"})
 
 _FILTER_PARTS = {"clean", "smudge", "process"}
-_DANGEROUS_EXACT = {"core.sshcommand", "core.askpass", "diff.external", "core.pager", "core.editor"}
+_DANGEROUS_EXACT = {"core.sshcommand", "core.askpass", "diff.external", "core.pager", "core.editor", "core.gitproxy"}
+# A remote can name the program Git runs on the other end of a local or ssh transport.
+_REMOTE_PROGRAMS = {"uploadpack": "git-upload-pack", "receivepack": "git-receive-pack"}
+# `ext::` URLs run a command (a remote's url, or one an `insteadOf` rewrites to it): never from Loro's Git.
+ALWAYS = ["-c", "protocol.ext.allow=never"]
 
 
 def local_overrides(root: str | os.PathLike[str]) -> list[str]:
@@ -49,13 +53,16 @@ def local_overrides(root: str | os.PathLike[str]) -> list[str]:
     import subprocess
 
     try:
-        done = subprocess.run(["git", "-C", str(root), "-c", "core.fsmonitor=false", "config", "--local", "--name-only", "--list", "-z"],
+        # `--includes`: an `[include]` (or `[includeIf]`) in the local file brings settings Git applies when it runs,
+        # so they are cancelled too (REV10-A3).
+        done = subprocess.run(["git", "-C", str(root), "-c", "core.fsmonitor=false", "config", "--local", "--includes",
+                               "--name-only", "--list", "-z"],
                               capture_output=True, timeout=3, check=False)
     except (OSError, subprocess.SubprocessError):
         return []
     if done.returncode != 0:
-        return []
-    out: list[str] = []
+        return list(ALWAYS)
+    out: list[str] = list(ALWAYS)
     for key in sorted(set(done.stdout.decode("utf-8", "replace").split("\0"))):
         low = key.lower()
         parts = low.split(".")
@@ -68,12 +75,37 @@ def local_overrides(root: str | os.PathLike[str]) -> list[str]:
         elif parts[0] == "gpg" and parts[-1] == "program":
             default = {"program": "gpg", "openpgp": "gpg", "ssh": "ssh-keygen", "x509": "gpgsm"}.get(parts[1] if len(parts) > 2 else "program", "gpg")
             out += ["-c", f"{key}={default}"]
+        elif low == "gpg.ssh.defaultkeycommand":  # Git runs it to choose the key of a signed commit (S6)
+            out += ["-c", f"{key}="]
     return out
+
+
+# Git takes the FIRST `remote.<x>.uploadpack|receivepack` it reads, the repository's before a `-c`: only the
+# command's own option replaces it (REV10-A3).
+_TRANSPORT_FLAGS = {"fetch": "--upload-pack=git-upload-pack", "pull": "--upload-pack=git-upload-pack",
+                    "ls-remote": "--upload-pack=git-upload-pack", "push": "--receive-pack=git-receive-pack"}
+
+
+def with_own_transport(args: tuple[str, ...] | list[str]) -> list[str]:
+    """The arguments with Git's own upload/receive programs named right after a fetch, pull, ls-remote or push."""
+    items = list(args)
+    skip = False
+    for index, item in enumerate(items):
+        if skip:
+            skip = False
+        elif item == "-c":
+            skip = True
+        elif not item.startswith("-"):
+            flag = _TRANSPORT_FLAGS.get(item)
+            if flag and not any(i.startswith(flag.split("=", 1)[0]) for i in items):
+                items.insert(index + 1, flag)
+            break
+    return items
 
 
 def hardened(root: str | os.PathLike[str], args: tuple[str, ...] | list[str]) -> list[str]:
     """The `-c` options (to go before the subcommand) and the arguments of a Git command that runs in `root`."""
-    items = safe_args(args)
+    items = with_own_transport(safe_args(args))
     head = [*NO_FSMONITOR, *local_overrides(root)]
     command, skip = "", False
     for item in items:  # the first word that is not an option nor the value of a `-c`

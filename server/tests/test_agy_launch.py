@@ -51,6 +51,42 @@ class AgyLaunchTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((events[-1]["type"], events[-1]["message"]), ("error", limit))
         self.assertFalse(any(e["type"] == "done" for e in events))
 
+    async def test_a_stopped_turn_is_cancelled_whatever_agy_says_on_its_way_out(self) -> None:
+        """agy tells its own Stop as an error («interrupted»), or as an answer when it had already written something."""
+        for said in ("", "Empiezo…"):
+            lines = [{"event": "init", "conversation_id": "c1"},
+                     {"event": "result", "result": {"status": "ERROR", "error": "interrupted", "response": said}}]
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp).resolve()
+                body = "import time\n" + "time.sleep(0.5)\n".join(f"print({json.dumps(json.dumps(line))}, flush=True)\n" for line in lines)
+                cfg = ConfigManager(root / "data")
+                cfg.config.engine("agy").bin = str(python_program(root, "agy", body))
+                events = []
+                ctx = context(cfg, {"engine": "agy", "workdir": str(root), "safe_mode": False}, {})
+                async for event in AgyAdapter().stream_prompt(ctx=ctx, prompt="hola", mode="auto"):
+                    events.append(event["type"])
+                    ctx.runtime["cancel_requested"] = True
+            self.assertEqual(events, ["init", "cancelled"])
+
+    async def test_a_line_that_is_json_but_not_an_event_does_not_break_the_turn(self) -> None:
+        """REV10-B4: a number or a list on its own line raised an error inside the reader."""
+        lines = ["42", "[1, 2]", "null", json.dumps({"event": "init", "conversation_id": "c1"}),
+                 json.dumps({"event": "result", "result": {"status": "DONE", "response": "hecho"}})]
+        with tempfile.TemporaryDirectory() as tmp:
+            body = "".join(f"print({json.dumps(line)}, flush=True)\n" for line in lines)
+            script = python_program(Path(tmp).resolve(), "agy", body)
+            events, _ = await asyncio.wait_for(self.run_agy(str(script)), 20)
+        self.assertEqual(events[-1]["type"], "done", events)
+
+    async def test_a_line_over_64_kib_does_not_end_the_turn(self) -> None:
+        big = {"event": "step_update", "step_update": {"step_type": "tool", "tool_name": "view_file", "tool_info": {"output": "x" * 200_000}}}
+        lines = [{"event": "init", "conversation_id": "c1"}, big, {"event": "result", "result": {"status": "DONE", "response": "hecho"}}]
+        with tempfile.TemporaryDirectory() as tmp:
+            body = "import json\n" + "".join(f"print(json.dumps({line!r}), flush=True)\n" for line in lines)
+            script = python_program(Path(tmp).resolve(), "agy", body)
+            events, _ = await asyncio.wait_for(self.run_agy(str(script)), 20)
+        self.assertEqual(events[-1]["type"], "done", events)
+
 
 if __name__ == "__main__":
     unittest.main()

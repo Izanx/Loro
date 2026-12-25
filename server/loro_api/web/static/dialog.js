@@ -11,11 +11,31 @@ window.LoroDialog = (() => {
     preview: 'w-11/12 max-w-6xl h-[85dvh] flex flex-col',
   };
 
+  /* Enter in a one-line field would press the first submit button, which is Cancel: it accepts instead. */
+  function enterAccepts(dialog) {
+    dialog.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' || event.isComposing || event.defaultPrevented) return;
+      const field = event.target;
+      if (field.tagName !== 'INPUT' || !field.form || field.form.method !== 'dialog') return;
+      const accept = field.form.querySelector('button[value="ok"]');
+      if (!accept) return;
+      event.preventDefault();
+      if (!accept.disabled) field.form.requestSubmit(accept);
+    });
+  }
+
+  /* A click outside closes a dialog, but never one where something was already written. */
+  function keepWhenEdited(dialog, form) {
+    const edited = () => dialog.setAttribute('closedby', 'closerequest');
+    form.addEventListener('input', edited, { once: true });
+  }
+
   /** A modal dialog. Put the content in `box` (the modal-box); `dialog` is what opens and closes. */
   function create(title, variant = '') {
     const dialog = document.createElement('dialog');
     dialog.className = 'modal';
     dialog.setAttribute('closedby', 'any');
+    enterAccepts(dialog);
     const box = document.createElement('div');
     box.className = `modal-box ${BOX_WIDTH[variant] || ''}`;
     dialog.append(box);
@@ -34,6 +54,7 @@ window.LoroDialog = (() => {
       form.method = 'dialog';
       form.append(heading);
       build(form);
+      keepWhenEdited(dialog, form);
       box.append(form);
       document.body.append(dialog);
       dialog.addEventListener('close', () => { const value = dialog.returnValue; dialog.remove(); resolve(value); }, { once: true });
@@ -52,33 +73,49 @@ window.LoroDialog = (() => {
         <input name="v" value="${escapeHtml(value)}" placeholder="${escapeHtml(placeholder)}" autocomplete="off" autofocus
           class="input input-bordered input-sm w-full font-code"></label>${buttons(ok)}`);
       field = form.querySelector('input');
-      field.addEventListener('keydown', (event) => {
-        if (event.key !== 'Enter' || event.isComposing) return;
-        event.preventDefault();
-        form.requestSubmit(form.querySelector('button[value="ok"]'));
-      });
+      setTimeout(() => field.select(), 0);  // typing replaces the proposed value instead of mixing with it
     });
     if (result !== 'ok') return null;
     return allowEmpty ? field.value : field.value.trim() || null;
   }
 
-  /** Several fields at once (`text`, `textarea`, `checkbox` or `select`): an object with their values, or null. */
-  async function form({ title, fields, ok = LoroI18n.t('Save') }) {
+  /** Several fields at once (`text`, `textarea`, `checkbox` or `select`): an object with their values, or null.
+   *  A field with `showIf(values)` appears only while it returns true, with what is chosen in the other fields.
+   *  `save(values)` runs with the dialog still open: what it throws is shown there, and nothing written is lost. */
+  async function form({ title, fields, ok = LoroI18n.t('Save'), save = null }) {
     let element;
     const input = 'input input-bordered input-sm w-full';
     const area = 'textarea textarea-bordered w-full resize-y';
     const pick = 'select select-bordered select-sm w-full';
+    const valuesOf = (node) => Object.fromEntries(fields.filter((f) => f.type !== 'note').map((f) => {
+      const control = node.querySelector(`[name="${f.name}"]`);
+      if (f.type === 'tiles') return [f.name, node.querySelector(`[name="${f.name}"]:checked`)?.value || ''];
+      return [f.name, control ? (f.type === 'checkbox' ? control.checked : control.value) : ''];
+    }));
+    const applyShowIf = (node) => {
+      const now = valuesOf(node);
+      fields.filter((f) => f.showIf).forEach((f) => {
+        const holder = node.querySelector(`[data-field="${f.name}"]`);
+        if (holder) holder.style.display = f.showIf(now) ? '' : 'none';
+      });
+    };
     const result = await open(title, (node) => {
       element = node;
       node.addEventListener('change', (event) => {
         const field = fields.find((f) => f.name === event.target.name);
         if (field && field.onChange) field.onChange(event.target.value, node);
+        applyShowIf(node);
       });
       node.insertAdjacentHTML('beforeend', fields.map((f) => {
         const name = escapeHtml(f.name);
-        if (f.type === 'note') return `<p class="lo-modal__help mt-2 text-sm text-on-surface-variant break-words whitespace-pre-line">${escapeHtml(f.label)}</p>`;
+        if (f.type === 'note') return `<p data-field="${name}" class="lo-modal__help mt-2 text-sm text-on-surface-variant break-words whitespace-pre-line">${escapeHtml(f.label)}</p>`;
+        if (f.type === 'tiles') {  // one choice among pictures: options are [value, html, label]
+          return `<fieldset data-field="${name}" class="mt-4"><legend class="label-text mb-1">${escapeHtml(f.label)}</legend>
+            <div class="flex flex-wrap gap-1.5">${f.options.map(([value, html, label]) => `<label title="${escapeHtml(label)}" class="lo-tile cursor-pointer rounded-xl p-1">
+              <input type="radio" name="${name}" value="${escapeHtml(value)}" ${value === f.value ? 'checked' : ''} class="sr-only" aria-label="${escapeHtml(label)}">${html}</label>`).join('')}</div></fieldset>`;
+        }
         if (f.type === 'checkbox') {
-          return `<label class="label mt-4 cursor-pointer justify-start gap-2">
+          return `<label data-field="${name}" class="label mt-4 cursor-pointer justify-start gap-2">
             <input type="checkbox" name="${name}" ${f.checked ? 'checked' : ''} class="checkbox checkbox-sm"><span class="label-text">${escapeHtml(f.label)}</span></label>`;
         }
         const control = f.type === 'textarea'
@@ -86,15 +123,39 @@ window.LoroDialog = (() => {
           : f.type === 'select'
             ? `<select name="${name}" class="${pick}">${f.options.map(([value, label]) => `<option value="${escapeHtml(value)}" ${value === f.value ? 'selected' : ''}>${escapeHtml(label)}</option>`).join('')}</select>`
             : `<input name="${name}" type="${escapeHtml(f.inputType || 'text')}" value="${escapeHtml(f.value || '')}" placeholder="${escapeHtml(f.placeholder || '')}" autocomplete="off" class="${input}">`;
-        return `<label class="form-control mt-4 w-full"><span class="label-text mb-1">${escapeHtml(f.label)}</span>${control}</label>`;
-      }).join('') + buttons(ok));
+        return `<label data-field="${name}" class="form-control mt-4 w-full"><span class="label-text mb-1">${escapeHtml(f.label)}</span>${control}</label>`;
+      }).join('') + `<p data-form-error role="alert" class="mt-3 hidden text-sm text-error break-words"></p>` + buttons(ok));
+      applyShowIf(node);
+      if (save) saveBeforeClosing(node, () => save(collect(node)));
     });
     if (result !== 'ok') return null;
-    return Object.fromEntries(fields.map((f) => {
-      if (f.type === 'note') return [f.name, null];
-      const control = element.querySelector(`[name="${f.name}"]`);
-      return [f.name, f.type === 'checkbox' ? control.checked : control.value];
-    }));
+    return collect(element);
+
+    function collect(node) {
+      return { ...Object.fromEntries(fields.filter((f) => f.type === 'note').map((f) => [f.name, null])), ...valuesOf(node) };
+    }
+  }
+
+  function saveBeforeClosing(node, save) {
+    let saved = false;
+    node.addEventListener('submit', async (event) => {
+      if (saved || event.submitter?.value !== 'ok') return;
+      event.preventDefault();
+      const accept = event.submitter;
+      const problem = node.querySelector('[data-form-error]');
+      accept.disabled = true;
+      problem.classList.add('hidden');
+      try {
+        await save();
+        saved = true;
+      } catch (err) {
+        problem.textContent = readable(err.message);
+        problem.classList.remove('hidden');
+        problem.scrollIntoView({ block: 'nearest' });
+      }
+      accept.disabled = false;
+      if (saved && node.isConnected) node.requestSubmit(accept);
+    });
   }
 
   async function confirm({ title, message = '', ok = LoroI18n.t('OK'), danger = false, cancel = LoroI18n.t('Cancel') }) {
@@ -156,7 +217,15 @@ window.LoroDialog = (() => {
     segments: 'tabs tabs-boxed grid gap-1',
     segment: (on) => `tab h-auto min-h-8 min-w-0 whitespace-normal px-1 text-xs ${on ? 'tab-active' : ''}`,
     option: (on) => `btn h-auto min-h-0 flex-col flex-nowrap items-start gap-1 py-3 text-left font-normal normal-case ${on ? 'btn-secondary' : ''}`,
-    note: (tone) => `alert text-sm ${tone === 'error' ? 'alert-error' : tone === 'warning' ? 'alert-warning' : ''}`,
+    note: (tone) => (tone === 'error' || tone === 'warning' ? `alert text-sm alert-${tone}` : 'lo-explain'),
+    // Design rule of the tools panel: every action button carries an icon before its word, and a section opens with
+    // its title on the left and its main action on the right, on one line; the explanation goes under them.
+    icon: (name, size = 18) => `<span class="material-symbols-outlined text-[${size}px]" aria-hidden="true">${name}</span>`,
+    button: (cls, icon, label, attrs = '') =>
+      `<button type="button" ${attrs} class="${cls} gap-1.5">${ui.icon(icon)}<span>${escapeHtml(label)}</span></button>`,
+    sectionHead: (title, icon, action = '') => `<div class="flex items-center justify-between gap-2">
+      <h3 class="flex min-w-0 items-center gap-1.5 font-semibold text-on-surface">${icon ? `<span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">${icon}</span>` : ''}<span class="min-w-0 break-words">${escapeHtml(title)}</span></h3>
+      ${action ? `<div class="flex shrink-0 items-center gap-1">${action}</div>` : ''}</div>`,
   };
 
 

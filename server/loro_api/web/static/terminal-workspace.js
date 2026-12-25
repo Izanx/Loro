@@ -74,23 +74,22 @@ const LoroTerminal = (() => {
 
   function renderTabs() {
     const bar = panel.querySelector('[data-terminal-tabs]');
-    if (bar) bar.innerHTML = `<button type="button" class="btn btn-ghost btn-sm shrink-0" data-terminal="new">+ Terminal</button>${sessions.map(tab).join('')}`;
+    if (bar) bar.innerHTML = `<button type="button" class="btn btn-ghost btn-sm shrink-0" data-terminal="new"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">add</span>Terminal</button>${sessions.map(tab).join('')}`;
   }
 
   function render() {
-    const btn = (label, action, attrs = '') => `<button type="button" class="btn btn-ghost btn-sm shrink-0" data-terminal="${action}" ${attrs}>${esc(label)}</button>`;
+    const btn = (icon, label, action, attrs = '') => `<button type="button" class="btn btn-ghost btn-sm shrink-0 gap-1.5" data-terminal="${action}" ${attrs}><span class="material-symbols-outlined text-[16px]" aria-hidden="true">${icon}</span>${esc(label)}</button>`;
     const tool = (icon, label, action, pressed = null) => `<button type="button" class="btn btn-ghost btn-sm btn-square shrink-0 ${pressed ? 'text-primary' : ''}"
       data-terminal="${action}" title="${esc(LoroI18n.t(label))}" aria-label="${esc(LoroI18n.t(label))}" ${pressed === null ? '' : `aria-pressed="${pressed}"`}>
       <span class="material-symbols-outlined" aria-hidden="true">${icon}</span></button>`;
     panel.innerHTML = `
       <div data-terminal-tabs class="shrink-0 flex gap-1 overflow-x-auto border-b border-outline-variant px-3 py-2"></div>
       <div class="shrink-0 flex items-center gap-1 overflow-x-auto px-3 py-2">
-        ${btn(LoroI18n.t('Save command'), 'profile')}${btn(LoroI18n.t('Preview'), 'preview')}${profiles.map(profile => {
-          const label = profile.confirm ? `⚠ ${profile.name}` : profile.name;
+        ${btn('bookmark_add', LoroI18n.t('Save command'), 'profile')}${btn('preview', LoroI18n.t('Preview'), 'preview')}${profiles.map(profile => {
           const del = profile.source === 'saved'
             ? `<button type="button" class="btn btn-ghost btn-sm text-error" data-terminal="delete-profile" data-name="${esc(profile.name)}" aria-label="${LoroI18n.t('Delete')} ${esc(profile.name)}" title="Delete command">×</button>`
             : '';
-          return `<span class="inline-flex items-center gap-0.5 shrink-0">${btn(label, 'run', `data-name="${esc(profile.name)}" title="${esc(profile.command)}"`)}${del}</span>`;
+          return `<span class="inline-flex items-center gap-0.5 shrink-0">${btn(profile.confirm ? 'warning' : 'play_arrow', profile.name, 'run', `data-name="${esc(profile.name)}" title="${esc(profile.command)}"`)}${del}</span>`;
         }).join('')}
       </div>
       ${selected ? `<div class="shrink-0 flex items-center gap-1 overflow-x-auto px-3 pb-2">

@@ -54,7 +54,7 @@ class WebParrotSourceTests(unittest.TestCase):
     def test_chat_mounts_a_separate_avatar_on_messages_and_welcome(self) -> None:
         self.assertIn('data-chat-avatar="welcome" aria-hidden="true"', CHAT)
         self.assertIn('data-chat-avatar="message" aria-hidden="true"', CHAT)
-        self.assertIn("row.lastElementChild.replaceWith(next.lastElementChild)", CHAT)
+        self.assertIn("old.replaceWith(next.lastElementChild)", CHAT)
 
     def test_the_avatar_is_the_colour_logo_and_not_the_silhouette(self) -> None:
         parrot = _web_parrot()

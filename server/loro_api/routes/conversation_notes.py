@@ -26,6 +26,7 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
     notes = ctx.conversation_notes
     save_state = ctx.save_state
     state_lock = ctx.state_lock
+    helper = getattr(ctx, "helper", None)
 
     async def history(safe_id: str, engine: str | None) -> tuple[dict[str, Any], str, list[dict[str, Any]]]:
         """(state, engine used, messages) of the conversation, without Loro's hidden blocks."""
@@ -42,8 +43,10 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
         return state, adapter.engine_id, clean
 
     async def ask_model(state: dict[str, Any], engine: str, instruction: str, text: str) -> str:
-        """One small read-only turn of the conversation's own engine; "" if it cannot run that way."""
+        """One small read-only turn of the helper engine or else the conversation's own; "" if it cannot run that way."""
         _, model = one_shot.session_engine_model({**state, "engine": engine, "model": ""}, cfg_mgr.config)
+        if helper is not None:  # the helper engine, when the owner set one and it can work now
+            engine, model = await helper.pick(engine, model)
         return await one_shot.ask_without_tools(
             cfg_mgr.config, engine, model, instruction + "\n\n" + one_shot.data_block(text), timeout=60,
         )

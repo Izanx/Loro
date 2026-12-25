@@ -120,7 +120,7 @@ window.LoroOrchLive = (() => {
     return id || t('Executor');
   }
   const laneOf = (id, data) => participantsById(data)[id]?.lane ?? 0;
-  const modelLine = (p) => [engineName(p.engine), p.model].filter(Boolean).join(' · ');
+  const modelLine = (p) => [engineName(p.engine), LoroModels.current(p.model)].filter(Boolean).join(' · ');
   /**
    * Newest first by a time field (C-67: every list of the tab goes like the graph). The server sends its lists
    * oldest first and its times to the second, so the list is turned round before sorting: equal times stay newest

@@ -33,11 +33,19 @@ class SharedSettingTests(unittest.TestCase):
             cfg = ConfigManager(Path(tmp))
             app = create_app(cfg_mgr=cfg)
             token = cfg.config.api_token
-            self.assertEqual({k: v for k, v in request(app, "GET", "/config", token=token)[1].items() if not k.startswith("keep_awake")},
-                             {"sandbox_turns": False, "language": "es", "copy_changes": "approve", "artifact_kinds": ["md", "html", "txt"]})
+            self.assertEqual({k: v for k, v in request(app, "GET", "/config", token=token)[1].items() if not k.startswith(("keep_awake", "automation_status"))},
+                             {"sandbox_turns": False, "language": "es", "copy_changes": "approve", "artifact_kinds": ["md", "html", "txt"],
+                              "automation": {"case_bank": True, "stale_memories": True, "loop_watch": True, "loop_attempts": 3, "task_state": True,
+                                             "day_after": False, "day_after_engine": "", "day_after_model": "", "cross_review": False, "learn_corrections": False,
+                                             "engine_canary": False, "helper_engine": "", "helper_model": "", "compare_new_models": False,
+                                                           "big_change_files": 5, "big_change_lines": 150, "quota_floor": 20, "night_from": 2, "night_to": 6}})
             status, data, _ = request(app, "PUT", "/config", token=token, body={"language": "en", "sandbox_turns": True})
-            self.assertEqual((status, {k: v for k, v in data.items() if not k.startswith("keep_awake")}),
-                             (200, {"sandbox_turns": True, "language": "en", "copy_changes": "approve", "artifact_kinds": ["md", "html", "txt"]}))
+            self.assertEqual((status, {k: v for k, v in data.items() if not k.startswith(("keep_awake", "automation_status"))}),
+                             (200, {"sandbox_turns": True, "language": "en", "copy_changes": "approve", "artifact_kinds": ["md", "html", "txt"],
+                                    "automation": {"case_bank": True, "stale_memories": True, "loop_watch": True, "loop_attempts": 3, "task_state": True,
+                                             "day_after": False, "day_after_engine": "", "day_after_model": "", "cross_review": False, "learn_corrections": False,
+                                             "engine_canary": False, "helper_engine": "", "helper_model": "", "compare_new_models": False,
+                                                           "big_change_files": 5, "big_change_lines": 150, "quota_floor": 20, "night_from": 2, "night_to": 6}}))
             self.assertEqual(request(app, "PUT", "/config", token=token, body={"copy_changes": "solo"})[0], 400)
             self.assertEqual(request(app, "PUT", "/config", token=token, body={"copy_changes": "branch"})[1]["copy_changes"],
                              "branch")

@@ -9,6 +9,6 @@ class EngineNamesTest {
         EngineNames.learn(listOf(EngineItem("eco", "Eco"), EngineItem("claude", "Otro nombre")))
         assertEquals("Eco", EngineNames.of("eco"))
         assertEquals("Claude", EngineNames.of("claude"))
-        assertEquals("desconocido", EngineNames.of("desconocido"))
+        assertEquals("Desconocido", EngineNames.of("desconocido"))
     }
 }

@@ -99,6 +99,16 @@ class TerminalScreenTests(unittest.TestCase):
         """), ["rgb(10, 11, 14)", "rgb(230, 230, 240)", "#000101", "#000115", "rgb(230, 230, 240)",
                "Source Code Pro, monospace", True, "11"])
 
+    def test_the_addons_also_work_when_they_arrive_as_their_bundle_modules(self) -> None:
+        # The xterm addon bundles set window.FitAddon = {FitAddon: class}; the screen must take the class inside.
+        self.assertEqual(self.run_js("""
+            const screen = LoroTerminalScreen.create(host, on, {
+              Terminal: FakeTerminal, FitAddon: { FitAddon: FakeFit }, SearchAddon: { SearchAddon: FakeSearch },
+              Unicode11Addon: { Unicode11Addon: FakeUnicode }, observe: false,
+            });
+            console.log(JSON.stringify([screen.term instanceof FakeTerminal, screen.term.unicode.activeVersion]));
+        """), [True, "11"])
+
     def test_what_is_typed_and_the_size_reach_the_session_within_what_the_server_accepts(self) -> None:
         self.assertEqual(self.run_js("""
             const screen = make();

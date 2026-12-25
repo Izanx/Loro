@@ -1,5 +1,6 @@
 package dev.sergiomoral.loro.ui.components
 
+import dev.sergiomoral.loro.util.ModelNames
 import dev.sergiomoral.loro.ui.rememberPersistentBoolean
 import androidx.compose.ui.semantics.Role
 
@@ -43,7 +44,7 @@ internal data class QuotaBarEntry(val label: String, val quota: ParticipantQuota
 
 /** The principal first, then every executor of the profile, each with the quota the server gave it. */
 internal fun quotaBarEntries(profile: OrchestratorProfile, quotas: ParticipantQuotas?): List<QuotaBarEntry> {
-    fun name(engine: String, model: String) = model.ifBlank { engine }
+    fun name(engine: String, model: String) = ModelNames.current(model).ifBlank { engine }
     val principal = QuotaBarEntry(name(profile.principal.engine, profile.principal.model), quotas?.principal)
     val executors = profile.executors.map { QuotaBarEntry(name(it.engine, it.model), quotas?.executors?.get(it.id)) }
     return listOf(principal) + executors

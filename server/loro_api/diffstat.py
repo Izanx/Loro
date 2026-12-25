@@ -8,6 +8,7 @@ from typing import Any
 
 from .worktrees import _header_path, _unquote
 
+TOTAL_BYTES = 32_000_000
 _HUNK = re.compile(r"^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@")
 
 
@@ -77,14 +78,16 @@ def annotate(files: list[dict[str, Any]], diff: str) -> list[dict[str, Any]]:
 def count_untracked(files: list[dict[str, Any]], root: str | Path, limit: int = 1_000_000) -> list[dict[str, Any]]:
     """`git diff` leaves untracked files out: their lines all count as added (a binary or huge file is left unmeasured)."""
     out = []
+    left = TOTAL_BYTES  # a folder with thousands of new files is not read whole each time
     for item in files:
         if not item.get("untracked") or "additions" in item:
             out.append(item)
             continue
         target = Path(root) / str(item.get("path") or "")
         try:
-            if target.is_file() and not target.is_symlink() and target.stat().st_size <= limit:  # FSG-26: a link may lead outside the project
+            if left > 0 and target.is_file() and not target.is_symlink() and target.stat().st_size <= limit:  # FSG-26: a link may lead outside the project
                 data = target.read_bytes()
+                left -= max(len(data), 4096)  # opening each one costs too
                 if b"\0" not in data:
                     lines = data.count(b"\n") + (1 if data and not data.endswith(b"\n") else 0)
                     out.append({**item, "additions": lines, "deletions": 0})

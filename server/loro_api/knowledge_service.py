@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import re
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +26,7 @@ from .knowledge_context import (
     fit_memories,
     memory_text,
 )
+from .knowledge_stale import stale_paths
 from .knowledge_store import TURN_MEMORY_LIMIT, KnowledgeError, KnowledgeStore, project_key
 from .skills import Skill, discover
 
@@ -37,6 +39,33 @@ class KnowledgeService:
         self.store = store
         self.data_dir = data_dir
         self._delivered: dict[tuple[str, str], str] = {}
+        # Whether memories whose files changed are flagged (Automation → stale_memories); the server wires the setting.
+        self.stale_enabled: Callable[[], bool] = lambda: True
+
+    def stale(self, entries: list[dict[str, Any]], project: str | None) -> dict[str, list[str]]:
+        """entry id -> the files that changed since it was written, for the project memories in `entries`. Nothing when
+        the switch is off, the project is not a folder, or Git does not answer (it never costs a turn)."""
+        root = Path(project_key(project) or "") if project else None
+        if root is None or not self.stale_enabled() or not root.is_dir():
+            return {}
+        try:
+            return stale_paths(root, [e for e in entries if e.get("scope") == "project"])
+        except Exception:  # noqa: BLE001 - this is a hint: it must never break a turn
+            logger.exception("Could not tell which memories are outdated")
+            return {}
+
+    def stale_summary(self, project: str | None) -> dict[str, Any] | None:
+        """The single «Waiting for you» row: how many active memories of the project may be outdated, or None."""
+        key = project_key(project)
+        if not key:
+            return None
+        found = self.stale(self.store.entries(status="active", project=key), key)
+        titles = [e["title"] for e in self.store.entries(status="active", project=key) if e["id"] in found]
+        if not found:
+            return None
+        return {"kind": "memories", "count": len(found), "project": key,
+                "title": i18n.t("{} memories may be outdated", len(found)), "detail": "; ".join(titles)[:120],
+                "conversation_id": None, "engine": None}
 
     def general_skill_dirs(self) -> list[Path]:
         return [self.data_dir / "skills", *(Path(p) for p in self.store.skill_sources())]
@@ -72,11 +101,13 @@ class KnowledgeService:
         """Return (block to prepend, delivery key to confirm with `delivered()` on success)."""
         try:
             entries = self.store.applicable(workdir, query)
+            outdated = self.stale(entries, workdir)
             skills = [s.as_dict() for s in self.skills(workdir)]
         except Exception:  # knowledge must never break a turn
             logger.exception("Could not prepare the memory for the turn")
             return "", ""
-        template = build_context(entries, skills, turn_id=_PLACEHOLDER_TURN, mcp=mcp, knowledge=knowledge, proposals=proposals)
+        template = build_context(entries, skills, turn_id=_PLACEHOLDER_TURN, mcp=mcp, knowledge=knowledge, proposals=proposals,
+                                 stale=outdated)
         if not template:
             return "", ""
         key = hashlib.sha256(template.encode()).hexdigest()
@@ -85,7 +116,8 @@ class KnowledgeService:
                 i18n.t("{}\nTurn {}: the Loro context has not changed; use this id in memory proposals.\n{}\n\n", CONTEXT_OPEN, turn_id, CONTEXT_CLOSE)
             )
             return reminder, key
-        return build_context(entries, skills, turn_id=turn_id, mcp=mcp, knowledge=knowledge, proposals=proposals), key
+        return build_context(entries, skills, turn_id=turn_id, mcp=mcp, knowledge=knowledge, proposals=proposals,
+                             stale=outdated), key
 
     def delivered(self, engine: str, conversation_id: str, key: str) -> None:
         if key:

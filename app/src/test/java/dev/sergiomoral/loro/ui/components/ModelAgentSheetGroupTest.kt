@@ -23,6 +23,17 @@ class ModelAgentSheetGroupTest {
     }
 
     @Test
+    fun theNamesOfTheEngineAreShownWhole() {
+        val names = groupBaseModels(listOf(
+            ModelItem("default", "Default (recommended) · Opus 5.5"),
+            ModelItem("claude-opus-5-6@high", "Opus 5.6 (high)", alias = "opus@high"),
+            ModelItem("gemini-pro-orchestrator", "Orchestrator (Carbon)"),
+        ), engineId = "claude").map { it.baseName to it.family }
+        assertEquals(listOf("Default (recommended) · Opus 5.5" to "Claude", "Opus 5.6" to "Claude",
+            "Orchestrator (Carbon)" to "Orchestrator"), names)
+    }
+
+    @Test
     fun theLevelsAreThoseOfTheActiveModel() {
         assertEquals("Model B", activeBaseGroupOf(groups, "gpt-b-high")?.baseName)
         assertEquals("Model A", activeBaseGroupOf(groups, "gpt-a-low")?.baseName)

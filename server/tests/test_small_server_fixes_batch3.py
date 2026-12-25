@@ -5,6 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from posix_only import needs_symlinks
+
 from loro_api import i18n, preview, turn_changes
 
 
@@ -13,6 +15,7 @@ def git(root: Path, *args: str) -> None:
 
 
 class RestoreSymlinkTest(unittest.TestCase):
+    @needs_symlinks()
     def test_restoring_a_deleted_link_removes_the_link_not_its_target(self) -> None:
         with tempfile.TemporaryDirectory() as data_dir, tempfile.TemporaryDirectory() as folder:
             root = Path(folder).resolve()

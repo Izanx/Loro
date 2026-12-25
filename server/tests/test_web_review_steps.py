@@ -14,7 +14,7 @@ STATIC = WEB / "static"
 
 def run_js(expression: str):
     script = f"const R = require({json.dumps(str(STATIC / 'review-steps.js'))}); console.log(JSON.stringify({expression}));"
-    out = subprocess.run([NODE, "-e", script], capture_output=True, text=True, check=True)
+    out = subprocess.run([NODE, "-e", script], capture_output=True, text=True, encoding="utf-8", check=True)
     return json.loads(out.stdout)
 
 

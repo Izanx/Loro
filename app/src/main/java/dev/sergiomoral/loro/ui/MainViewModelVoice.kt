@@ -44,12 +44,20 @@ fun MainViewModel.toggleDictation(onSystemSpeechFallback: (() -> Unit)? = null) 
                     onSystemSpeechFallback()
                 } else {
                     _uiState.update {
-                        it.copy(bannerMessage = if (err == "FALLBACK_STT_11") tr("Voice service disconnected (check Google Speech Services)") else err)
+                        it.copy(bannerMessage = dictationProblem(err))
                     }
                 }
             }
         )
     }
+}
+
+/** What the owner reads when a dictation ends without text. Silence is not a slow server, which is what its «timed out» read as. */
+internal fun dictationProblem(error: String): String = when (error) {
+    "FALLBACK_STT_11" -> tr("Voice service disconnected (check Google Speech Services)")
+    VoiceManager.SILENCE_TIMEOUT -> tr("No voice was heard. Tap the microphone and speak.")
+    VoiceManager.NOT_UNDERSTOOD -> tr("Your voice was heard, but not the words. Try again.")
+    else -> error
 }
 
 fun MainViewModel.onSystemSpeechResult(text: String) {
@@ -236,13 +244,13 @@ fun MainViewModel.setCopyChangesInBranch(inBranch: Boolean) {
     }
 }
 
-fun MainViewModel.resolveSandbox(msgId: String, sandboxId: String, apply: Boolean) {
+fun MainViewModel.resolveSandbox(msgId: String, sandboxId: String, apply: Boolean, reason: String = "") {
     val s = _uiState.value.settings
     val base = activeBaseUrl(s)
     viewModelScope.launch {
         catchingNonCancellation {
             if (apply) api.applySandbox(base, s.apiToken, sandboxId)
-            else api.discardSandbox(base, s.apiToken, sandboxId)
+            else api.discardSandbox(base, s.apiToken, sandboxId, reason)
         }.onSuccess {
             _uiState.update { st ->
                 st.copy(

@@ -116,7 +116,7 @@ fun SortButton(
 ) {
     var open by remember { mutableStateOf(false) }
     androidx.compose.foundation.layout.Box(modifier) {
-        NamedIconButton(name = tr("Sort by"), onClick = { open = true }, modifier = Modifier.size(28.dp)) {
+        NamedIconButton(name = tr("Sort by"), onClick = { open = true }, modifier = Modifier.size(40.dp)) {
             Icon(Icons.Rounded.SwapVert, contentDescription = tr("Sort by"), tint = GeminiTextMuted, modifier = Modifier.size(18.dp))
         }
         LoroDropdownMenu(expanded = open, onDismissRequest = { open = false }) {

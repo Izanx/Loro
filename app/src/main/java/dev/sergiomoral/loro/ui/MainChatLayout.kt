@@ -6,6 +6,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -145,19 +146,26 @@ internal fun MainChatLayout(
                     }
                     androidx.compose.foundation.layout.Box(
                         Modifier.align(androidx.compose.ui.Alignment.TopCenter)
-                            .onSizeChanged { stripHeightPx = it.height }
-                            .background(androidx.compose.ui.graphics.Brush.verticalGradient(
-                                // Solid behind the last row of chips: the text only fades out under the bottom edge.
-                                0f to GeminiBg.copy(alpha = 0.96f), 0.88f to GeminiBg.copy(alpha = 0.96f),
-                                1f to androidx.compose.ui.graphics.Color.Transparent)),
+                            .onSizeChanged { stripHeightPx = it.height },
                     ) {
-                        // A little air under the chips, so the soft fade starts below them, not across them.
-                        if (state.settings.client.topStrip) {
-                            androidx.compose.foundation.layout.Box(Modifier.padding(bottom = 10.dp)) { MainTopStrip(state, viewModel) }
+                        // A little air under the chips, so the soft fade starts below them. With no chips, no air either.
+                        androidx.compose.foundation.layout.Column(Modifier.airBelowIfAny(10.dp)) {
+                            ConversationMarks(
+                                reviewLabel = state.activeConversationId?.let { state.reviewLabels[it] }.orEmpty(),
+                                inCopy = state.activeConversationId?.let { it in state.copyConversations } == true,
+                            )
+                            if (state.settings.client.topStrip) MainTopStrip(state, viewModel)
                         }
                     }
                 }
             }
         }
     }
+}
+
+/** Leaves [air] under the content, but only when there is content: an empty strip takes no room at all. */
+private fun Modifier.airBelowIfAny(air: androidx.compose.ui.unit.Dp): Modifier = layout { measurable, constraints ->
+    val content = measurable.measure(constraints)
+    val extra = if (content.height > 0) air.roundToPx() else 0
+    layout(content.width, content.height + extra) { content.placeRelative(0, 0) }
 }

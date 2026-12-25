@@ -1,5 +1,6 @@
 package dev.sergiomoral.loro.ui
 
+import dev.sergiomoral.loro.voice.VoiceManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -19,6 +20,15 @@ class ErrorTextTest {
     fun missingFileInFilesIsJustTheDetail() {
         val raw = "HTTP 404: {\"detail\":\"El archivo o la carpeta no está en esta copia del proyecto.\"}"
         assertEquals("El archivo o la carpeta no está en esta copia del proyecto.", readableError(raw))
+    }
+
+    @Test
+    fun aDictationWithoutVoiceIsNotASlowServer() {
+        for (error in listOf(VoiceManager.SILENCE_TIMEOUT, VoiceManager.NOT_UNDERSTOOD)) {
+            val shown = dictationProblem(error)
+            assertTrue(shown != error)
+            assertEquals(shown, readableError(shown))
+        }
     }
 
     @Test

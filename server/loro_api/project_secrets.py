@@ -14,8 +14,10 @@ from pathlib import Path
 from typing import Any
 
 from . import i18n
+from .config import atomic_write_text
 from .json_store import StoreUnreadable, read_store
 from .protected_paths import protect
+from .team_posts import sealed_environment
 
 logger = logging.getLogger(__name__)
 
@@ -93,11 +95,7 @@ def set_secret(project: str, name: str, value: str) -> None:
             values.pop(name, None)
         if not values:
             data.pop(root)
-        tmp = _path.with_suffix(".tmp")
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(data, handle)
-        os.replace(tmp, _path)
+        atomic_write_text(_path, json.dumps(data), mode=0o600)
 
 
 def names() -> dict[str, list[str]]:
@@ -126,7 +124,19 @@ def values_for(project: str | Path) -> dict[str, str]:
 
 
 def every_value() -> dict[str, str]:
-    return {name: value for values in _read().values() for name, value in values.items()}
+    """Every project's secrets, to hide them anywhere. The same name in two projects keeps both values (the second one
+    as «NAME (project)»): a dictionary by name alone would forget one of them and leave it in clear."""
+    found: dict[str, str] = {}
+    for root, values in _read().items():
+        for name, value in values.items():
+            key = name
+            if key in found and found[key] != value:
+                key = f"{name} ({Path(root).name})"
+                n = 2
+                while key in found and found[key] != value:
+                    key, n = f"{name} ({Path(root).name} {n})", n + 1
+            found[key] = value
+    return found
 
 
 def known_with(token: str) -> tuple[str, ...]:
@@ -135,7 +145,8 @@ def known_with(token: str) -> tuple[str, ...]:
 
 
 def environment(project: str | Path, base: dict[str, str] | None = None) -> dict[str, str]:
-    return {**(os.environ if base is None else base), **values_for(project)}
+    """Every engine process is started with this: the project's secrets and, in the copy of a post at work, no push."""
+    return {**(os.environ if base is None else base), **values_for(project), **sealed_environment(project)}
 
 
 def hide(value: Any, secrets: dict[str, str]) -> Any:

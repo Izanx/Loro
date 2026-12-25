@@ -32,10 +32,14 @@ internal fun quotaNoticeText(engineName: String, resetAt: String, now: ZonedDate
  * The turn the background monitor watched, if it ended out of quota: the newest ended run of [conversationId] (any,
  * when blank) that ended after [sinceMs]. Null when it finished some other way.
  */
-internal fun endedOutOfQuota(runs: List<EndedRun>, conversationId: String, sinceMs: Long): EndedRun? {
-    val ended = runs.firstOrNull { run ->
-        (conversationId.isBlank() || run.conversationId == conversationId) &&
-            (runCatching { OffsetDateTime.parse(run.endedAt).toInstant().toEpochMilli() }.getOrDefault(0L) >= sinceMs)
-    }
-    return ended?.takeIf { it.errorKind == QUOTA_NOTICE }
+internal fun endedOutOfQuota(runs: List<EndedRun>, conversationId: String, sinceMs: Long): EndedRun? =
+    lastEnded(runs, conversationId, sinceMs)?.takeIf { it.errorKind == QUOTA_NOTICE }
+
+/** How the last turn of a conversation ended: «done», «error», «cancelled»… or "" when the server does not say. */
+internal fun lastOutcome(runs: List<EndedRun>, conversationId: String, sinceMs: Long): String =
+    lastEnded(runs, conversationId, sinceMs)?.outcome.orEmpty()
+
+private fun lastEnded(runs: List<EndedRun>, conversationId: String, sinceMs: Long): EndedRun? = runs.firstOrNull { run ->
+    (conversationId.isBlank() || run.conversationId == conversationId) &&
+        (runCatching { OffsetDateTime.parse(run.endedAt).toInstant().toEpochMilli() }.getOrDefault(0L) >= sinceMs)
 }

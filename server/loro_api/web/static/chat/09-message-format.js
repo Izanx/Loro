@@ -272,7 +272,7 @@
           <div class="flex items-center gap-3 min-w-0">
             <span class="material-symbols-outlined text-[20px] ${active ? 'text-primary' : 'text-on-surface-variant'}" style="${active ? "font-variation-settings: 'FILL' 1;" : ''}" aria-hidden="true">auto_awesome</span>
             <div class="flex flex-col min-w-0">
-              <span class="font-title text-[14px] font-semibold text-on-surface truncate">${esc(g.baseName)}</span>
+              <span class="font-title text-[14px] font-semibold text-on-surface truncate">${esc(g.baseName)}${g.variants.some(v => v.item.local) ? ` <span class="rounded-full bg-success-container px-2 font-body text-[11px] font-normal text-on-success-container" title="${esc(LoroI18n.t('Runs on this computer: no quota.'))}" data-local-model>${esc(LoroI18n.t('Local'))}</span>` : ''}</span>
               ${levelsSummary ? `<span class="font-code text-[11px] text-on-surface-variant truncate">${esc(levelsSummary)}</span>` : ''}
             </div>
           </div>

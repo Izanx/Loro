@@ -15,9 +15,20 @@ class SendLedger:
     def __init__(self, limit: int = MAX_REMEMBERED) -> None:
         self._ids: OrderedDict[str, None] = OrderedDict()
         self._limit = limit
+        self._reserving: set[str] = set()
 
     def seen(self, send_id: str) -> bool:
-        return send_id in self._ids
+        return send_id in self._ids or send_id in self._reserving
+
+    def reserving(self, send_id: str) -> bool:
+        """Take the id while its turn is being reserved; False if another socket already holds it (REV10-M12)."""
+        if self.seen(send_id):
+            return False
+        self._reserving.add(send_id)
+        return True
+
+    def done_reserving(self, send_id: str) -> None:
+        self._reserving.discard(send_id)
 
     def claim(self, send_id: str) -> bool:
         """True the first time an id is seen (run it); False if it was already accepted."""

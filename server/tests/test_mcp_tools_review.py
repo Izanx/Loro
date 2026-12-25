@@ -113,6 +113,23 @@ class PermissionTests(unittest.TestCase):
         with env.tmp, self.assertRaises(ToolError):
             _run_git_tool_sync(env.grant(allow_publish=False), {"action": "push", "confirm_risky": True})
 
+    def test_a_posts_copy_never_pushes_or_deploys_through_loro(self) -> None:
+        """REV10-A1: the seal lived only in the engine's environment; Loro's own push ran outside it."""
+        from loro_api import team_posts
+
+        env = Env()
+        remote = env.root / "remoto.git"
+        subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
+        git(env.repo, "remote", "add", "origin", str(remote))
+        team_posts.seal(env.repo)
+        self.addCleanup(team_posts.unseal, env.repo)
+        with env.tmp:
+            with self.assertRaises(ToolError):
+                _run_git_tool_sync(env.grant(allow_publish=True), {"action": "push", "confirm_risky": True})
+            with self.assertRaises(ToolError):
+                _run_project_action_sync(env.grant(allow_publish=True), {"action": "deploy", "confirm_risky": True})
+            self.assertEqual(git(remote, "branch", "--list"), "")
+
 
 if __name__ == "__main__":
     unittest.main()

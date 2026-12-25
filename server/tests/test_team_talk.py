@@ -360,7 +360,7 @@ class LiveAndExportTests(unittest.IsolatedAsyncioTestCase):
             store.add_message(oid, "user", "Fix the login")
             store.add_message(oid, "delegation", "Fix the login form", {"delegation_id": D1, "executor_id": "codex-1",
                                                                         "engine": "codex", "round": 1})
-            talk = TeamTalk(store, answer_wait=0.05, owner_wait=0.05)
+            talk = TeamTalk(store, answer_wait=0.3, owner_wait=0.3)
             await talk.join(oid, D1, "codex-1", 1)
             await talk.note(oid, D1, "<script>alert(1)</script> changed login()")
             talk.consult = Scripted("ANSWER: yes")

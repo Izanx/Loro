@@ -1,5 +1,6 @@
 package dev.sergiomoral.loro.ui
 
+import dev.sergiomoral.loro.util.ModelNames
 import android.app.Application
 import androidx.lifecycle.viewModelScope
 import dev.sergiomoral.loro.data.AgentStep
@@ -104,7 +105,8 @@ internal class OrchestratorController(private val vm: MainViewModel) {
                 loadOrchestratorProfile()
                 val list = loadOrchestrations()
                 val cid = state.value.activeConversationId
-                if (cid != null && list.none { it.id == cid }) state.update { it.copy(activeConversationId = null) }
+                // The one remembered may be gone; the one asked for is opened even beyond the first page of the list.
+                if (cid != null && openId == null && list.none { it.id == cid }) state.update { it.copy(activeConversationId = null) }
                 else if (cid != null) openOrchestration(cid, activate = false).join()
             } finally {
                 state.update { it.copy(isSwitchingEngine = false) }
@@ -148,7 +150,7 @@ internal class OrchestratorController(private val vm: MainViewModel) {
     private val eventLines = OrchestratorEventLines { orchestrationStepIndex++ }
 
     private fun usageNote(model: String, usage: UsageInfo?): String =
-        listOf(model, formatUsageTag(usage).removePrefix(" · ")).filter(String::isNotBlank).joinToString(" · ")
+        listOf(ModelNames.of(model), formatUsageTag(usage).removePrefix(" · ")).filter(String::isNotBlank).joinToString(" · ")
 
     private fun engineLabel(id: String): String =
         if (id == ORCHESTRATOR) tr("Orchestrator") else state.value.engines.firstOrNull { it.id == id }?.name ?: id
@@ -163,11 +165,14 @@ internal class OrchestratorController(private val vm: MainViewModel) {
         var plan: OrchestrationPlan? = null
         var versions: OrchestrationVersions? = null
         var outcome: ChatTurnOutcome? = null
+        var reviewState = ""
         var open = false
         fun flush() {
             if (open) out += ChatMessage(id = UUID.randomUUID().toString(), role = MessageRole.ASSISTANT, text = text, steps = steps,
-                questions = questions, downloadableFiles = files, plan = plan, versions = versions, turnOutcome = outcome)
+                questions = questions, downloadableFiles = files, plan = plan, versions = versions, turnOutcome = outcome,
+                reviewState = reviewState)
             text = ""; steps = mutableListOf(); questions = emptyList(); files = emptyList(); plan = null; versions = null; open = false
+            reviewState = ""
             outcome = null
         }
         for (m in list) {
@@ -192,6 +197,7 @@ internal class OrchestratorController(private val vm: MainViewModel) {
                     if (m.meta.questions.isNotEmpty()) questions = m.meta.questions
                     m.meta.plan?.let { plan = it }  // 73: the plan, with its status
                     m.meta.versions?.let { versions = it }  // 67: the versions, with their status
+                    if (m.meta.reviewState.isNotBlank()) reviewState = m.meta.reviewState  // the adversarial review's badge
                     files = withSentFiles(files, m.meta.attachments)  // C-47: what the principal sent
                 }
                 "delegation" -> {
@@ -588,7 +594,8 @@ internal class OrchestratorController(private val vm: MainViewModel) {
                 state.update { it.copy(principalGauge = null, principalHint = null) }
             }
             "done" -> {
-                updateActiveAssistant { it.copy(steps = finishReviewSteps(it.steps)) }  // a review that could not run leaves no verdict
+                // A review that could not run leaves no verdict; the adversarial review leaves its badge.
+                updateActiveAssistant { it.copy(steps = finishReviewSteps(it.steps), reviewState = ev.reviewState.ifBlank { it.reviewState }) }
                 // The orchestrator has its own meter and notice (C-48): the chat's ones stay out of it.
                 wev?.let { vm.handleWsEvent(it.copy(conversationId = ev.orchestrationId.ifBlank { state.value.activeConversationId },
                     compactHint = null, contextUsage = null)) }
@@ -612,7 +619,7 @@ internal class OrchestratorController(private val vm: MainViewModel) {
         // Parallel tasks interleave their steps (even two of the same executor): the key is the task and the step.
         val step = formatted.copy(
             key = executorStepKey(ev.delegationId, ev.executorId, ev.round, ev.attempt, ev.stepIndex ?: msg.steps.size),
-            title = "${ev.executorId.ifBlank { "Ejecutor" }} · ${formatted.title}", paths = ev.paths, command = ev.command,
+            title = "${ev.executorId.ifBlank { tr("Executor") }} · ${formatted.title}", paths = ev.paths, command = ev.command,
             exitCode = ev.exitCode, phase = ev.stepState)
         if (isReviewEvent(ev.review, ev.executorId)) {  // the reviewer's steps fold into one «Final review · <engine>» step
             val engine = engineLabel(ev.executorEngine)

@@ -23,6 +23,10 @@ from ..schemas import ChatRequest
 from ..server_shared import BUSY_MESSAGE, RELAY_RUN_RETENTION_SECONDS, logger
 from .context import ServerContext
 
+# Events only an engine that got the message sends.
+ENGINE_WORKED = frozenset({"init", "delta", "status", "permission_request", "question", "checklist", "subagent",
+                           "artifact"})
+
 
 def register(app: FastAPI, ctx: ServerContext) -> dict[str, Any]:
     cfg_mgr = ctx.cfg_mgr
@@ -214,7 +218,8 @@ def register(app: FastAPI, ctx: ServerContext) -> dict[str, Any]:
                 conversation_id_override=req.conversation_id,
                 image_ids=req.image_ids,
                 engine_override=req.engine,
-            ), "chat", refusal)
+                contract_id=req.contract_id,
+            ), "chat", refusal, prompt=req.prompt)
             async for ev in run.follow():
                 yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
 
@@ -236,7 +241,7 @@ def register(app: FastAPI, ctx: ServerContext) -> dict[str, Any]:
                 conversation_id_override=item["conversation_id"] or "",
                 image_ids=[a["id"] for a in item["attachments"]],
                 engine_override=item["engine"],
-            )), "queue")
+            )), "queue", prompt=item["prompt"])
         except Exception:
             slots.release(slot)  # the queue puts the message back; the project must not stay taken
             raise
@@ -245,12 +250,13 @@ def register(app: FastAPI, ctx: ServerContext) -> dict[str, Any]:
         item: dict[str, Any], events: AsyncIterator[dict[str, Any]],
     ) -> AsyncIterator[dict[str, Any]]:
         """A queued turn that fails before its engine takes the message (no `init`) left it nowhere: it goes
-        back to the queue, before the turn's end pauses it, and the error says so (C-32)."""
+        back to the queue, before the turn's end pauses it, and the error says so (C-32). Anything the engine
+        said or did also means it got the message: then it never goes back (it would run twice, REV10-A7)."""
         started = False
         try:
             async for event in events:
                 kind = event.get("type")
-                if kind == "init":
+                if kind in ENGINE_WORKED:
                     started = True
                 elif kind == "error" and not started and not event.get("agent_role"):
                     prompt_queue.requeue(item)

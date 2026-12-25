@@ -6,6 +6,7 @@ import os
 import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 
 from cryptography.exceptions import InvalidTag
@@ -29,6 +30,24 @@ class DbBackupTests(unittest.TestCase):
         KnowledgeStore(db).initialize()
         backup_dir = self.root / "db_backups"
         self.assertFalse(backup_dir.exists())
+
+    def test_a_folder_with_a_question_mark_or_hash_is_still_backed_up(self) -> None:
+        """FAB84-21: the path went unescaped into a SQLite URI, so `?` or `#` in it opened another file."""
+        folder = self.root / ("mi carpeta #1" if os.name == "nt" else "mi carpeta #1?")  # Windows has no `?` in names
+        folder.mkdir()
+        db = folder / "x.sqlite3"
+        with closing(sqlite3.connect(db)) as setup:  # closed, not just committed: Windows cannot delete an open file
+            setup.execute("CREATE TABLE t (v INTEGER)")
+            setup.execute("INSERT INTO t VALUES (7)")
+            setup.commit()
+        conn = sqlite3.connect(db)
+        try:
+            made = backup_before_migration(conn, db, current_version=1, target_version=2)
+        finally:
+            conn.close()
+        assert made is not None
+        with closing(sqlite3.connect(made)) as copy:
+            self.assertEqual(copy.execute("SELECT v FROM t").fetchone(), (7,))
 
     def test_up_to_date_database_does_not_create_backup(self) -> None:
         db = self.root / "knowledge.sqlite3"

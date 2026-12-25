@@ -103,9 +103,10 @@
       <span class="grid place-items-center w-14 h-14 rounded-2xl bg-primary-container text-on-primary-container"><span class="material-symbols-outlined text-[30px]" aria-hidden="true">${icon}</span></span>
       <h1 class="font-headline text-[26px] md:text-[30px] leading-tight text-on-surface">${text}</h1>
       <p class="max-w-xl text-[15px] leading-relaxed text-on-surface-variant">${intro}</p></div>`;
-    const tip = (icon, text) => `<div class="alert flex gap-3 p-3.5 text-left">
-      <span class="material-symbols-outlined shrink-0 text-[20px] text-tertiary" aria-hidden="true">${icon}</span>
-      <p class="text-[13.5px] leading-relaxed text-on-surface-variant">${text}</p></div>`;
+    // An explanation wears no card (design rule); only a warning keeps its alert.
+    const tip = (icon, text) => `<div class="${icon === 'warning' ? 'alert alert-warning p-3.5' : 'lo-explain'} flex gap-3 text-left">
+      <span class="material-symbols-outlined shrink-0 text-[20px]" aria-hidden="true">${icon}</span>
+      <p class="text-[13.5px] leading-relaxed">${text}</p></div>`;
     const choice = (name, value, icon, head, text, selected, badge = '') => `<label class="card card-bordered bg-base-100 flex-row gap-3.5 cursor-pointer p-4 transition-colors ${selected ? '!border-primary !bg-surface-container' : 'hover:bg-surface-container'}">
       <input type="radio" name="${name}" value="${value}" ${selected ? 'checked' : ''} class="radio radio-sm mt-1 shrink-0" />
       <span class="material-symbols-outlined shrink-0 text-[26px] text-primary" aria-hidden="true">${icon}</span>
@@ -275,7 +276,7 @@
       pair: {
         caption: LoroI18n.t('Pair the phone'), next: LoroI18n.t('I have paired it'),
         render: () => title('qr_code_scanner', LoroI18n.t('Pair your phone'),
-          LoroI18n.t('Scan this code with the Loro app. It holds this computer\'s address and your access key, so you type nothing.')) + `
+          LoroI18n.t('Scan this code with the Loro app. It holds this computer\'s address and a code for one use, so you type nothing.')) + `
           <div class="card card-bordered bg-base-100 grid md:grid-cols-[auto,1fr] gap-6 items-center p-5 md:p-7 mb-5">
             <div class="flex flex-col items-center gap-2">
               <img id="pair-qr" alt="QR code to pair the app" class="w-56 h-56 rounded-md bg-white p-2" />
@@ -283,8 +284,8 @@
             </div>
             <ol class="flex flex-col gap-3">${[
               ['download', LoroI18n.t('Install the <strong>Loro</strong> app on your Android.')],
-              ['add_circle', LoroI18n.t('Open it and go to <strong>Settings → Nodes and connection</strong>.')],
-              ['qr_code_scanner', LoroI18n.t('Choose <strong>Scan QR</strong> and point at this code.')],
+              ['add_circle', LoroI18n.t('Open it: the welcome asks you to link the phone. Choose <strong>Scan the QR</strong> (later, it is in <strong>Settings → Nodes and connection</strong>).')],
+              ['qr_code_scanner', LoroI18n.t('Point the camera at this code. Without a camera, choose <strong>Type the address by hand</strong> and enter the address below and your access key.')],
               ['check_circle', LoroI18n.t('When you see your projects in the app, you are done!')],
             ].map(([icon, text], i) => `<li class="flex items-start gap-3"><span class="grid place-items-center shrink-0 w-7 h-7 rounded-full bg-primary-container text-on-primary-container font-title text-[13px] font-bold">${i + 1}</span><span class="pt-0.5 text-[14px] leading-relaxed">${text}</span></li>`).join('')}</ol>
           </div>

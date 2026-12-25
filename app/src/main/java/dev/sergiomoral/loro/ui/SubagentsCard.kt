@@ -55,6 +55,7 @@ import androidx.compose.material3.Text as RawText
  */
 
 /** The clock of a card with subagents at work: one tick a second while any runs, none otherwise. */
+@android.annotation.SuppressLint("ProduceStateDoesNotAssignValue")  // it does, inside the loop
 @Composable
 internal fun rememberSubagentClock(running: Boolean): Long {
     val now by produceState(System.currentTimeMillis(), running) {

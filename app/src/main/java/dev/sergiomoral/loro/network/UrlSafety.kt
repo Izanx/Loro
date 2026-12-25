@@ -24,6 +24,11 @@ fun isHeaderSafeToken(token: String): Boolean = token.all { it.code in 0x21..0x7
 /** What is wrong with the address and key typed in the node editor (nothing, when both could be used). */
 data class NodeFieldCheck(val malformedUrl: Boolean, val badToken: Boolean) {
     val blocksSave: Boolean get() = malformedUrl || badToken
+
+    /** Not in red before anything is written. */
+    fun showsBadUrl(url: String, atStart: String): Boolean = malformedUrl && url != atStart
+
+    fun showsBadToken(token: String): Boolean = badToken && token.isNotBlank()
 }
 
 fun checkNodeFields(url: String, token: String): NodeFieldCheck =

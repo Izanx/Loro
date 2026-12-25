@@ -28,14 +28,22 @@ internal data class OfflineStep(
     val endedMs: Long = 0L,
 )
 
-/** What the copy keeps of a message: text and essential steps, never binary attachments, images or secrets. */
+/** What the copy keeps of a message: text, essential steps and the cards under it, never binary attachments, images or
+ *  secrets. What waits for an answer (questions, changes to apply) is not kept: only the server knows if it still does. */
 @Serializable
 internal data class OfflineMessage(
     val role: String = "ASSISTANT",
     val text: String = "",
     val steps: List<OfflineStep> = emptyList(),
-    /** Names only: the files themselves stay on the Mac. */
+    /** Images and files of the owner, names only: the files themselves stay on the Mac. */
     val fileNames: List<String> = emptyList(),
+    /** Files the agent sent: their card, which downloads from the Mac. */
+    val files: List<DownloadableFile> = emptyList(),
+    val checklist: List<ChecklistStep> = emptyList(),
+    val subagents: List<SubagentBadge> = emptyList(),
+    val artifacts: List<ArtifactRef> = emptyList(),
+    val proof: ProofBook? = null,
+    val contract: TaskContract? = null,
     val tokensUsed: Long? = null,
     val processedTokensUsed: Long? = null,
     val durationSeconds: Int? = null,
@@ -67,7 +75,9 @@ internal fun encodeOfflineChat(messages: List<ChatMessage>): ByteArray {
     val stored = offlineWorthKeeping(messages).map { m ->
         OfflineMessage(
             role = m.role.name, text = m.text, steps = m.steps.map { it.toOffline() },
-            fileNames = m.imageNames + m.remoteImageUrls.map { it.second } + m.downloadableFiles.map { it.displayName },
+            fileNames = m.imageNames + m.remoteImageUrls.map { it.second },
+            files = m.downloadableFiles, checklist = m.checklist, subagents = m.subagents, artifacts = m.artifacts,
+            proof = m.proof, contract = m.contract,
             tokensUsed = m.tokensUsed, processedTokensUsed = m.processedTokensUsed,
             durationSeconds = m.durationSeconds, createdMs = m.createdMs, compacted = m.compacted,
             turnOutcome = m.turnOutcome, errorKind = m.errorKind,
@@ -81,6 +91,8 @@ internal fun decodeOfflineChat(raw: ByteArray, newId: () -> String): List<ChatMe
         ChatMessage(
             id = newId(), role = MessageRole.entries.firstOrNull { it.name == m.role } ?: MessageRole.ASSISTANT,
             text = m.text, steps = m.steps.map { it.toStep() }, imageNames = m.fileNames, restoredFromHistory = true,
+            downloadableFiles = m.files, checklist = m.checklist, subagents = m.subagents, artifacts = m.artifacts,
+            proof = m.proof, contract = m.contract,
             tokensUsed = m.tokensUsed, processedTokensUsed = m.processedTokensUsed,
             durationSeconds = m.durationSeconds, createdMs = m.createdMs, compacted = m.compacted,
             turnOutcome = m.turnOutcome, errorKind = m.errorKind,

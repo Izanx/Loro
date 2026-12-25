@@ -38,7 +38,7 @@ class SelfSignedCertificateTests(unittest.TestCase):
             self.assertEqual(tls.resolve_tls_materials(tls_mode="raro", data_dir=Path(tmp)), (None, None, ""))
 
 
-@unittest.skipUnless(terminal_workspace.supported(), "needs a POSIX pseudo-terminal")
+@unittest.skipUnless(os.name == "posix" and terminal_workspace.supported(), "needs a POSIX pseudo-terminal")
 class TerminalTests(unittest.TestCase):
     def setUp(self) -> None:
         # The shell may still be saving its history while the folder is removed.

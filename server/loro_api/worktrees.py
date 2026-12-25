@@ -69,6 +69,7 @@ class Worktree:
     project_root: Path
     base_commit: str = ""   # executor copy: the project's HEAD it started from
     branch: str = ""        # executor copy: its temporary branch, removed with the copy
+    started_on: str | None = None  # the project's branch it started from («» = none checked out; None = not known)
     # What `.worktreeinclude` and `copy.shared` brought in (ignored, so never part of the baseline or a patch).
     included: worktree_include.Included = field(default_factory=worktree_include.Included)
 
@@ -77,14 +78,64 @@ def _has_head(project_root: Path) -> bool:
     return _git(project_root, "rev-parse", "--verify", "HEAD", check=False).returncode == 0
 
 
+def current_branch(project_root: Path) -> str:
+    """The branch open in that folder; «» when none is (a commit checked out by itself)."""
+    return _git(project_root, "symbolic-ref", "-q", "--short", "HEAD", check=False).stdout.decode(errors="replace").strip()
+
+
+def moved(tree: Worktree) -> bool:
+    """The owner opened another branch since the work started: it must not go in there by itself (ORQ-4)."""
+    return tree.started_on is not None and current_branch(tree.project_root) != tree.started_on
+
+
 def _take_state(project_root: Path, root: Path) -> str:
     """Put the project's uncommitted work into a clean copy and record it as the baseline."""
     _copy_uncommitted(project_root, root)
     return accept_state(root, "estado inicial")
 
 
+def _nested_files(root: Path, nested: str) -> list[str]:
+    """The files of a repository made inside the copy, as paths from the copy's top (its own ignore rules count)."""
+    found: list[str] = []
+    waiting = [nested.rstrip("/")]
+    while waiting:
+        folder = waiting.pop()
+        listed = _git(root / folder, "ls-files", "--cached", "--others", "--exclude-standard", "-z").stdout
+        for name in filter(None, listed.decode(errors="surrogateescape").split("\0")):
+            path = f"{folder}/{name.rstrip('/')}"
+            if _is_noise(path):
+                continue
+            place = root / path
+            if place.is_dir() and not place.is_symlink():
+                if (place / ".git").is_dir():  # one more inside this one
+                    waiting.append(path)
+            elif place.is_symlink() or place.is_file():
+                found.append(path)
+    return found
+
+
+def _stage_all(root: Path, index: str | None = None) -> None:
+    """`git add -A`, with the files of any repository the agent made inside the copy (`git init` in a subfolder, as many
+    project generators do). Git alone fails on one without commits, and of one with commits it records only a pointer:
+    either way its work was lost with the copy (review 0.9.0, ORQ-2)."""
+    others = _git(root, "ls-files", "--others", "--exclude-standard", "-z", index=index).stdout
+    nested = [name for name in others.decode(errors="surrogateescape").split("\0")
+              if name.endswith("/") and not _is_noise(name.rstrip("/")) and (root / name / ".git").is_dir()]
+    # The agent may have added one itself: its pointer gives way to its files. A real submodule has a `.git` file.
+    staged = _git(root, "ls-files", "--stage", "-z", index=index).stdout.decode(errors="surrogateescape")
+    pointers = [entry.split("\t", 1)[1] for entry in staged.split("\0") if entry.startswith("160000 ")]
+    pointers = [name for name in pointers if (root / name / ".git").is_dir()]
+    if pointers:
+        _git(root, "update-index", "--force-remove", "--", *pointers, index=index)
+    files = [path for name in [*nested, *pointers] for path in _nested_files(root, name)]
+    if files:
+        _git(root, "update-index", "--add", "-z", "--stdin", index=index,
+             stdin="\0".join(files).encode(errors="surrogateescape") + b"\0")
+    _git(root, "add", "-A", index=index)
+
+
 def accept_state(root: Path, message: str) -> str:
-    _git(root, "add", "-A")
+    _stage_all(root)
     _git(root, *_IDENTITY, "commit", "-q", "--allow-empty", "--no-verify", "-m", f"Loro: {message}")
     return _git(root, "rev-parse", "HEAD").stdout.decode().strip()
 
@@ -97,7 +148,7 @@ def accept(tree: Worktree) -> str:
 def reset(tree: Worktree) -> None:
     """Throw away the pending changes (ignored files, like build caches, stay)."""
     _git(tree.root, "reset", "-q", "--hard", tree.baseline)
-    _git(tree.root, "clean", "-q", "-fd")
+    _git(tree.root, "clean", "-q", "-ffd")  # twice: a repository made inside the copy goes too
 
 
 def sync(tree: Worktree) -> str:
@@ -105,7 +156,7 @@ def sync(tree: Worktree) -> str:
     head = "HEAD" if not _has_head(tree.project_root) else _git(
         tree.project_root, "rev-parse", "HEAD").stdout.decode().strip()
     _git(tree.root, "reset", "-q", "--hard", head)
-    _git(tree.root, "clean", "-q", "-fd")
+    _git(tree.root, "clean", "-q", "-ffd")
     baseline = _take_state(tree.project_root, tree.root)
     _bring_included(tree.project_root, tree.root, only_missing=True)  # a file listed since then arrives too
     return baseline
@@ -137,12 +188,23 @@ def _copy_uncommitted(project_root: Path, root: Path) -> None:
             shutil.copy2(source, target)
 
 
+def snapshot(root: Path) -> str:
+    """What the copy holds now, to measure later only what came after (`collect` with it as the baseline)."""
+    return _snapshot_tree(root)
+
+
+def back_to(root: Path, tree_id: str) -> None:
+    """Leave the copy's files as they were in that snapshot (what was pending then is pending again)."""
+    _git(root, "read-tree", "-u", "--reset", tree_id)
+    _git(root, "clean", "-q", "-ffd")
+
+
 def _snapshot_tree(root: Path) -> str:
     """The copy's whole current state (committed or not) as a tree object, leaving its index and HEAD alone."""
     with tempfile.TemporaryDirectory() as folder:
         index = os.path.join(folder, "index")
         _git(root, "read-tree", "HEAD", index=index)
-        _git(root, "add", "-A", index=index)
+        _stage_all(root, index)
         return _git(root, "write-tree", index=index).stdout.decode().strip()
 
 
@@ -162,6 +224,7 @@ def create(workdir: str | Path, base_dir: Path, name: str, *, branch: str | None
         worktree_include.release_links(root)
         shutil.rmtree(root, ignore_errors=True)
     relative = Path(workdir).resolve().relative_to(project_root.resolve())
+    started_on = current_branch(project_root)
     if branch and _has_head(project_root):
         base_commit = _git(project_root, "rev-parse", "HEAD").stdout.decode().strip()
         _git(project_root, "branch", "-D", branch, check=False)  # a leftover of a copy that was not removed
@@ -180,7 +243,7 @@ def create(workdir: str | Path, base_dir: Path, name: str, *, branch: str | None
     included = _bring_included(project_root, root)  # after the baseline, which must never hold them
     (root / relative).mkdir(parents=True, exist_ok=True)  # an ignored or empty folder is not in the copy
     return Worktree(root=root, workdir=root / relative, baseline=baseline, project_root=project_root,
-                    base_commit=base_commit, branch=branch, included=included)
+                    base_commit=base_commit, branch=branch, started_on=started_on, included=included)
 
 
 def collect(tree: Worktree) -> bytes:
@@ -189,9 +252,17 @@ def collect(tree: Worktree) -> bytes:
     Tool leftovers (`__pycache__`, `node_modules`, `.DS_Store`…) are left out of the patch itself, so they are
     neither checked against the scope nor applied to the real project.
     """
-    _git(tree.root, "add", "-A")
-    return _git(tree.root, "diff", "--cached", "--binary", "--no-renames", "--no-ext-diff", "--no-textconv", tree.baseline, "--", ".",
-                *_NOISE_PATHSPECS).stdout
+    shape = ["--binary", "--no-renames", "--no-ext-diff", "--no-textconv"]
+    if _git(tree.root, "add", "-A", check=False).returncode == 0:
+        patch = _git(tree.root, "diff", "--cached", *shape, tree.baseline, "--", ".", *_NOISE_PATHSPECS).stdout
+        if b"\nnew file mode 160000\n" not in patch:  # the usual case: two calls (C-21 counts them)
+            return patch
+    try:
+        _stage_all(tree.root)
+    except WorktreeError:
+        # The copy's index cannot be written (a Git killed halfway leaves its `index.lock`): read it through another.
+        return _git(tree.root, "diff", *shape, tree.baseline, _snapshot_tree(tree.root), "--", ".", *_NOISE_PATHSPECS).stdout
+    return _git(tree.root, "diff", "--cached", *shape, tree.baseline, "--", ".", *_NOISE_PATHSPECS).stdout
 
 
 _DIFF_HEADER = b"diff --git "
@@ -424,6 +495,23 @@ def _names(cwd: Path, *diff_args: str) -> set[str]:
     return set(filter(None, out.split("\0")))
 
 
+# What Git leaves in its folder while the owner has something half done.
+_HALF_DONE = ("CHERRY_PICK_HEAD", "REVERT_HEAD", "MERGE_HEAD", "sequencer", "rebase-merge", "rebase-apply")
+
+
+def half_done(project_root: Path) -> bool:
+    """The owner is in the middle of a merge, a rebase, a cherry-pick or a revert in that folder."""
+    git_dir = Path(_git(project_root, "rev-parse", "--absolute-git-dir").stdout.decode(errors="replace").strip())
+    return any((git_dir / name).exists() for name in _HALF_DONE)
+
+
+def _adds_pointers(root: Path, start: str, end: str) -> bool:
+    """Those commits add a repository as a pointer (`git add` of a folder with its own `.git`), which brings no files."""
+    raw = _git(root, "diff", "--raw", "--no-renames", "--no-ext-diff", start, end).stdout.decode(errors="replace")
+    return any(line.split()[1] == "160000" and line.split()[0] != ":160000" and
+               (root / line.split("\t", 1)[1] / ".git").is_dir() for line in raw.splitlines() if "\t" in line)
+
+
 def _bring_commits(
     tree: Worktree, kept_files: Sequence[str], before_write: Callable[[], None],
 ) -> tuple[int, str, bytes | None]:
@@ -440,6 +528,8 @@ def _bring_commits(
     head = commits[-1]
     if kept_files:
         return 0, i18n.t("its commits came in as uncommitted changes because part of them stays in the patch"), None
+    if _adds_pointers(tree.root, tree.base_commit, head):
+        return 0, i18n.t("its commits came in as uncommitted changes because they hold a repository inside another"), None
     committed = _names(tree.root, tree.base_commit, head)
     users = _names(tree.root, tree.base_commit, tree.baseline)  # the folder's uncommitted work when it started
     dirty = uncommitted_paths(tree.project_root)
@@ -462,8 +552,12 @@ def _bring_commits(
     if project_head == tree.base_commit:
         moved = _git(tree.project_root, "merge", "--ff-only", "-q", head, check=False)
     else:
-        moved = _git(tree.project_root, "cherry-pick", "--allow-empty", *commits, check=False)
-        if moved.returncode != 0:
+        try:
+            moved = _git(tree.project_root, "cherry-pick", "--allow-empty", *commits, check=False)
+        except subprocess.TimeoutExpired as exc:  # e.g. a signature waiting for its password: this one is Loro's to undo
+            _git(tree.project_root, "cherry-pick", "--abort", check=False)
+            raise WorktreeError(i18n.t("git {} failed", "cherry-pick")) from exc
+        if moved.returncode != 0:  # nothing of the owner's was under way (`merge` looked): what is undone is Loro's
             _git(tree.project_root, "cherry-pick", "--abort", check=False)
     if moved.returncode != 0:
         reason = moved.stderr.decode(errors="replace").strip().splitlines()
@@ -519,6 +613,13 @@ def _merge_patch(
 ) -> MergeResult:
     if patch.strip() and not files:  # a patch whose files cannot be read must never count as applied
         return MergeResult(False, i18n.t("the changes could not be read"), files, patch)
+    if half_done(tree.project_root):  # undoing a failed cherry-pick would undo the owner's (review 0.9.0, ORQ-1)
+        return MergeResult(False, i18n.t("you have a merge, rebase, cherry-pick or revert half done in the project: "
+                                         "finish it and apply the saved patch"), files, patch)
+    if moved(tree):
+        return MergeResult(False, i18n.t("the project is on another branch now and this work started on {}: go back to it "
+                                         "and apply the saved patch", tree.started_on or i18n.t("a commit without a branch")),
+                           files, patch)
     outside = files_outside_scope(files, rooted(tree, scope))
     dirty = uncommitted_paths(tree.project_root) if outside else set()
     kept_files = [f for f in outside if f in dirty or _under(f, busy)]
@@ -603,21 +704,48 @@ def remove(tree: Worktree) -> None:
         _git(tree.project_root, "branch", "-D", tree.branch, check=False)
 
 
-def _rescue_patch(folder: Path, dest_dir: Path) -> bool:
+def set_aside(root: Path, project_root: Path | None, dest_dir: Path) -> Path | None:
+    """Move a copy whose changes could not be read out of the way, whole, instead of deleting it. Returns where it is
+    (its own place when it could not be moved), or None when there was nothing there."""
+    if not root.is_dir():
+        return None
+    worktree_include.release_links(root)
+    target = dest_dir / root.name
+    number = 2
+    while target.exists():
+        target = dest_dir / f"{root.name}-{number}"
+        number += 1
+    try:
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(root), str(target))
+    except OSError:
+        logging.getLogger("loro-api").warning("Could not move the copy %s; it stays where it is", root, exc_info=True)
+        return root
+    if project_root is not None:
+        try:
+            _git(project_root, "worktree", "repair", str(target), check=False)  # it goes on being a working copy
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return target
+
+
+def _rescue(folder: Path, project_root: Path, dest_dir: Path) -> Path | None:
     """SRV84-02: save what a copy changed without committing before it is thrown away, as `<name>.patch` in `dest_dir`.
 
-    The branch of a copy keeps its commits, but the work still in the folder was lost with a restart or an update."""
+    The branch of a copy keeps its commits, but the work still in the folder was lost with a restart or an update.
+    When it cannot be read or written the whole copy is kept there instead (review 0.9.0). None: nothing to save."""
     try:
-        _git(folder, "add", "-A", check=False)
-        patch = _git(folder, "diff", "--cached", "--binary", "--no-renames", "--no-ext-diff", "--no-textconv", "HEAD", "--", ".",
-                     *_NOISE_PATHSPECS, check=False).stdout
+        state = _snapshot_tree(folder)  # through its own index: a Git killed halfway leaves the copy's one locked
+        patch = _git(folder, "diff", "--binary", "--no-renames", "--no-ext-diff", "--no-textconv", "HEAD", state, "--", ".",
+                     *_NOISE_PATHSPECS).stdout
         if not patch.strip():
-            return False
+            return None
         dest_dir.mkdir(parents=True, exist_ok=True)
-        (dest_dir / f"{folder.name}.patch").write_bytes(patch)
-        return True
+        saved = dest_dir / f"{folder.name}.patch"
+        saved.write_bytes(patch)
+        return saved
     except (OSError, subprocess.SubprocessError, WorktreeError):
-        return False
+        return set_aside(folder, project_root, dest_dir)
 
 
 def discard_orphans(base_dir: Path, keep: Iterable[str | Path] = (), rescue_dir: Path | None = None) -> int:
@@ -641,9 +769,13 @@ def discard_orphans(base_dir: Path, keep: Iterable[str | Path] = (), rescue_dir:
         project_root, branch = _owner_of(folder) if folder.is_dir() else (None, "")
         if folder.is_dir():
             worktree_include.release_links(folder)  # first: the patch must not follow a link into the owner's folders
-            if rescue_dir is not None and project_root is not None and _rescue_patch(folder, rescue_dir):
-                logging.getLogger("loro-api").warning(
-                    "A restart left work without committing in %s: saved as %s", folder.name, rescue_dir / f"{folder.name}.patch")
+            if rescue_dir is not None and project_root is not None:
+                saved = _rescue(folder, project_root, rescue_dir)
+                if saved is not None:
+                    logging.getLogger("loro-api").warning(
+                        "A restart left work without committing in %s: saved as %s", folder.name, saved)
+                if saved == folder:  # neither read nor moved: better there than lost
+                    continue
         if project_root is not None:
             _git(project_root, "worktree", "remove", "--force", str(folder), check=False)
         if folder.is_dir() and not folder.is_symlink():

@@ -2,7 +2,7 @@
 const LoroPresentation = (() => {
   const defaults = Object.freeze({
     theme: 'dark', palette: 'loro', font: 'loro', brand: 'loro', chat_size: 'normal', chat_density: 'normal', chat_width: 'medium',
-    activity_display: 'summary', show_tokens: 'true', show_quota: 'true', review_images: 'true', compact_notice: 'true', suggested_replies: 'true', queue_start_folded: 'true', stats_days: '30', stats_day_chart: 'true', stats_by_model: 'true', hidden_engines: '[]',
+    activity_display: 'summary', show_tokens: 'true', show_quota: 'true', review_images: 'true', compact_notice: 'true', queue_start_folded: 'true', stats_days: '30', stats_day_chart: 'true', stats_by_model: 'true', hidden_engines: '[]',
   });
   const sizes = { small: '.9', normal: '1', large: '1.15' };
   const widths = { narrow: '48rem', medium: '60rem', wide: '75rem' };

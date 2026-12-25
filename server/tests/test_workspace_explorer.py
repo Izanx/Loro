@@ -6,6 +6,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from posix_only import needs_symlinks
+
 from loro_api import i18n, workspace
 
 
@@ -24,6 +26,8 @@ class WorkspaceExplorerTests(unittest.TestCase):
     def test_folders_stay_first_in_every_order(self) -> None:
         self.assertEqual(self.names("name"), ["dir", "a.txt", "b.txt"])
         self.assertEqual(self.names("size"), ["dir", "b.txt", "a.txt"])
+
+    @needs_symlinks()
 
     def test_duplicating_never_follows_links_or_overwrites(self) -> None:
         label = i18n.t("copy")

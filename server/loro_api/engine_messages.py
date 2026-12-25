@@ -84,7 +84,7 @@ def extract_send_files(text_out: str, download_registry: dict[str, Path]) -> tup
     visible: list[str] = []
     fence: str | None = None
     # A marker is a command only on its own line outside Markdown code. Examples in prose stay visible.
-    for line in _MEMORY_BLOCK_RE.sub("", text_out).splitlines(keepends=True):
+    for line in _without_final_proposals(text_out).splitlines(keepends=True):
         content = line.rstrip("\r\n")
         ending = line[len(content):]
         opening = _CODE_FENCE_RE.match(content)
@@ -135,6 +135,13 @@ _TITLE_BLOCK_RE = re.compile(
 )
 
 
+# The task state an agent without MCP ends its answer with (read once, when the turn ends).
+_STATE_BLOCK_RE = re.compile(
+    r"^[ \t]*\[\[LORO:state turn=[0-9A-Za-z-]+\]\][ \t]*\n[\s\S]{1,6000}?\n[ \t]*\[\[/LORO\]\][ \t]*(?:\n|\Z)",
+    re.MULTILINE,
+)
+
+
 # A read-only turn said it needs to change files (C-32): the clients already offered what to do back then.
 _NEEDS_WRITE_RE = re.compile(
     r"^[ \t]*\[\[LORO:needs_write turn=[0-9A-Za-z-]+\]\][ \t]*(?:\n[ \t]*\[\[/LORO\]\][ \t]*)?(?:\n|\Z)",
@@ -148,18 +155,37 @@ def strip_title_blocks(text: str) -> str:
     text = legacy_markers.normalize(text)
     if "LORO:title" in text:
         text = _TITLE_BLOCK_RE.sub("", text).rstrip()
+    if "LORO:state" in text:
+        text = _STATE_BLOCK_RE.sub("", text).rstrip()
     if "LORO:needs_write" in text:
         text = _NEEDS_WRITE_RE.sub("", text).rstrip()
     return text
 
 
-_MEMORY_BLOCK_RE = re.compile(r"(?:\n?\[\[LORO:(?:memory|skill) [^\]\n]*\]\]\n[\s\S]*?\n\[\[/LORO\]\]\s*)+\Z")
+_PROPOSAL_OPEN_RE = re.compile(r"\n?\[\[LORO:(?:memory|skill) [^\]\n]*\]\]\n")
+_BLOCK_CLOSE_RE = re.compile(r"\n\[\[/LORO\]\]")
+
+
+def _without_final_proposals(text: str) -> str:
+    """The text without the memory and skill blocks it ends with, read from the end, each part of the text once.
+    One regular expression for all of them took seconds with 16 blocks and froze the server (review 0.9.0)."""
+    closes = [match.span() for match in _BLOCK_CLOSE_RE.finditer(text)]
+    cut = len(text)
+    for index in range(len(closes) - 1, -1, -1):
+        start, end = closes[index]
+        if text[end:cut].strip():  # something else after this block: it is not at the end
+            break
+        opening = _PROPOSAL_OPEN_RE.search(text, closes[index - 1][1] if index else 0, start + 1)
+        if opening is None:  # a block of another kind
+            break
+        cut = opening.start()
+    return text[:cut]
 
 
 def strip_proposal_blocks(text: str) -> str:
     """The answer without the memory and skill proposals an agent ends it with (read apart, at the end of the turn)."""
     text = legacy_markers.normalize(text)
-    return _MEMORY_BLOCK_RE.sub("", text) if "[[LORO:" in text else text
+    return _without_final_proposals(text) if "[[LORO:" in text else text
 
 
 _ATTACHED_FILES_RE = re.compile(

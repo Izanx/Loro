@@ -1,5 +1,7 @@
 package dev.sergiomoral.loro.ui
 
+import dev.sergiomoral.loro.util.ModelNames
+import dev.sergiomoral.loro.network.branchContext
 import dev.sergiomoral.loro.ui.i18n.tr
 import dev.sergiomoral.loro.ui.i18n.AppLanguage
 import dev.sergiomoral.loro.ui.components.WorkspaceToolTab
@@ -86,6 +88,10 @@ data class ContextEditor(val general: Boolean, val conversationId: String?, val 
 
 data class MainUiState(
     val settings: AppSettings = AppSettings(),
+    /** True once the saved settings were read (before that `settings` holds only the defaults). */
+    val settingsLoaded: Boolean = false,
+    /** The welcome tour is on screen. */
+    val welcomeTourOpen: Boolean = false,
     val isConnected: Boolean = false,
     /** This device was paired read-only: it can look but not send; it has no socket and refreshes by itself. */
     val readOnlyDevice: Boolean = false,
@@ -94,6 +100,8 @@ data class MainUiState(
     val connectionError: String? = null,
     val messages: List<ChatMessage> = emptyList(),
     val inputText: String = "",
+    /** The task contract being prepared or edited before the message goes out; null when none. */
+    val contractEditor: ContractEditor? = null,
     /** CAP-10: the agent's question the composer is answering («Replying to»); only valid while it waits. */
     val replyTo: QuestionReply? = null,
     /** A message quoted for the next one: shown over the composer and sent as «> » lines before the text. */
@@ -170,6 +178,9 @@ data class MainUiState(
     val updates: dev.sergiomoral.loro.data.UpdatesInfo? = null,
     val updatesMessage: String? = null,
     val updatesBusy: Boolean = false,
+    /** The engine the server is updating now, and how each update ended: shown in that engine's row. */
+    val updatingEngine: String? = null,
+    val engineUpdates: Map<String, dev.sergiomoral.loro.data.EngineUpdateOutcome> = emptyMap(),
     val mcpConfig: dev.sergiomoral.loro.data.McpConfig? = null,
     val mcpMessage: String? = null,
     val metricsError: String? = null,
@@ -201,6 +212,10 @@ data class MainUiState(
     val copyOffer: CopyOffer? = null,
     /** A message for the orchestration on screen whose «Send now» waits for the user to agree to stop it (C-32). */
     val stopOrchestrationFor: String? = null,
+    /** The turn on screen already answered and only waits for background commands: Stop asks before ending them. */
+    val confirmStopBackground: Boolean = false,
+    /** The queued message whose «Send now» waits for that same answer; null when the composer's Stop asked. */
+    val stopBackgroundFor: String? = null,
     val projectSharing: ProjectSharing? = null,
     val serverStatus: StatusResponse? = null,
     val activeWorkdir: String = "~",
@@ -218,6 +233,10 @@ data class MainUiState(
     val loadingHistory: Boolean = false,
     /** UX-8: the messages on screen come from the copy on the phone, not from the server (yet). */
     val offlineCopyShown: Boolean = false,
+    /** Conversations of a review (Loro's own or one the owner asked for): id → what their top bar says. */
+    val reviewLabels: Map<String, String> = emptyMap(),
+    /** Conversations that work in a copy of the project apart (the top bar says «Separate copy»). */
+    val copyConversations: Set<String> = emptySet(),
     val bannerMessage: String? = null,
     /** What the server does not have: messages written offline, until they reach it, and the orchestrator's. */
     val queuedPrompts: List<QueuedPrompt> = emptyList(),
@@ -280,6 +299,14 @@ data class MainUiState(
     val artifactViewerLoading: Boolean = false,
     internal val performance: PerformanceState = PerformanceState(),
     internal val keepAwake: dev.sergiomoral.loro.data.KeepAwakeSetting? = null,
+    /** The gallery's file kinds and the backup interval; null with a server that does not have them. */
+    internal val serverPrefs: dev.sergiomoral.loro.data.ServerPrefs? = null,
+    /** The «Automation» settings; null with a server that does not have them (the tab is hidden). */
+    internal val automation: dev.sergiomoral.loro.data.AutomationSetting? = null,
+    /** The last compatibility check of the engines; null until read, or with a server without it. */
+    internal val engineCanary: dev.sergiomoral.loro.data.CanaryStatus? = null,
+    /** Tasks the record keeps for the project on screen; null while unknown or without a project. */
+    internal val caseCount: Int? = null,
     val serverLogs: ServerLogsResponse? = null,
     val serverLogsLoading: Boolean = false
 )
@@ -345,6 +372,8 @@ data class KnowledgeState(
     val error: String? = null,
     /** Skill whose content is being shown. */
     val skill: dev.sergiomoral.loro.data.SkillInfo? = null,
+    /** Opened from «Waiting for you» on the memories that may be outdated: the list starts with that filter. */
+    val reviewOnly: Boolean = false,
 )
 
 data class MemoryEditorState(
@@ -444,7 +473,7 @@ data class SkillEditorState(
 
 val MEMORY_CATEGORIES = listOf(
     "entorno" to tr("Environment"), "trampa" to tr("Pitfall"), "preferencia" to tr("Preference"),
-    "decision" to tr("Decision"), "ubicacion" to tr("Location"), "otro" to tr("Other"),
+    "decision" to tr("Decision"), "ubicacion" to tr("Location"), "descartado" to tr("Dead end"), "otro" to tr("Other"),
 )
 
 /** Pseudo-engine id of the orchestrator in the chat (it is not a server session engine). */
@@ -471,6 +500,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     internal val networkMonitor = NetworkMonitor(application)
     internal val draftsPrefs = application.getSharedPreferences("loro_drafts", android.content.Context.MODE_PRIVATE)
     val voice = VoiceManager(application)
+    /** «Waiting for you» reports already read aloud on this device (a post with «Read its report aloud»). */
+    internal val heardReports = mutableSetOf<String>()
     /** This phone's own open chat: another device switching chats must not move it. */
     internal val myChatPrefs = application.getSharedPreferences("loro_my_chat", android.content.Context.MODE_PRIVATE)
     internal var resumedMyChat = false
@@ -517,7 +548,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     internal var activeRunPollJob: Job? = null
     internal var searchJob: Job? = null
     internal var contextJob: Job? = null
+    internal var canaryPoll: Job? = null
     internal var conversationJob: Job? = null
+    internal var historyLoad: HistoryLoad? = null
     internal var lastTurnWasVoice: Boolean = false
         private set
 
@@ -551,6 +584,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** The activity stopped only to be recreated (a rotation): the next start is not a return to the app (ADV-13). */
     internal var skipNextForeground: Boolean = false
+
+    /** The app was opened by a share: the welcome tour does not open (set by the activity before the settings are read). */
+    internal var launchedForPairing: Boolean = false
+    internal var welcomeDecided: Boolean = false
 
     fun reportExportFailed() {
         _uiState.update { it.copy(bannerMessage = tr("The file could not be saved.")) }
@@ -729,7 +766,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     // CAP-11: an orchestrator event line says only its action, never the task text after « · ».
                     val rawHint = activeMsg.steps.lastOrNull()?.takeIf { it.kind != "thought" }
                         ?.let { if (it.kind == EVENT_KIND) it.title.substringBefore(" · ") else it.title }.orEmpty().trim()
-                    val stepPrefixes = listOf(tr("Now"), "Sigo:", tr("One moment,"))
+                    val stepPrefixes = listOf(tr("Now"), tr("Going on:"), tr("One moment,"))
                     val waitPhrases = listOf(
                         tr("Still working on it, give me a moment."),
                         tr("Still processing your request."),
@@ -806,7 +843,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             }
                     }
                 }
-                _uiState.update { it.copy(settings = settings) }
+                val tour = firstWelcomeDecision(settings.nodes)
+                _uiState.update { it.copy(settings = settings, settingsLoaded = true, welcomeTourOpen = tour ?: it.welcomeTourOpen) }
                 api.configureTlsPinning(settings.activeNode.certSha256)
                 applyOfflineCopyChanges(prev, settings)
                 val credsChanged = settings.activeNodeId != prev.activeNodeId ||
@@ -867,16 +905,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             leftAtMs = System.currentTimeMillis()
             connection.cancelReconnect()
-            if (_uiState.value.isStreaming) {
+            // A turn of another chat is watched too, not only the one on screen.
+            val elsewhere = _uiState.value.activity.firstOrNull { it.state == "running" }
+            if (_uiState.value.isStreaming || elsewhere != null) {
                 val s = _uiState.value.settings
+                val onScreen = _uiState.value.isStreaming
                 TaskMonitorService.start(
                     getApplication(),
                     activeBaseUrl(s),
                     s.apiToken,
-                    _uiState.value.activeConversationId,
+                    if (onScreen) _uiState.value.activeConversationId else elsewhere?.conversationId,
                     s.activeNode.certSha256,
                     s.client,
-                    _uiState.value.activeWorkdir.substringAfterLast('/'),
+                    if (onScreen) _uiState.value.activeWorkdir.substringAfterLast('/') else "",
                     s.activeNode.id,
                     _uiState.value.messages.lastOrNull { it.isStreaming }?.turnStartedMs ?: 0L,
                 )
@@ -884,8 +925,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** One attempt to connect at a time: going to another computer ends the one still asking the previous. */
+    private var connectJob: Job? = null
+
     fun reconnectAndLoadContext(settings: AppSettings = _uiState.value.settings) {
         connection.cancelReconnect()
+        connectJob?.cancel()
         val targetUrl = activeBaseUrl(settings)
         if (settings.apiToken.isBlank() || targetUrl.isBlank()) {
             _uiState.update {
@@ -910,9 +955,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         api.evictIdleConnections()
-        viewModelScope.launch {
+        connectJob = viewModelScope.launch {
             // A read-only device is refused every socket: ask first, instead of failing and retrying forever.
             val scope = catchingNonCancellation { api.fetchStatus(targetUrl, settings.apiToken).deviceScope }.getOrNull()
+            // The answer may be late: only the computer that is still the active one is connected.
+            val now = _uiState.value.settings
+            if (now.activeNode.id != settings.activeNode.id || activeBaseUrl(now) != targetUrl) return@launch
             if (scope == "readonly") enterReadOnly() else openLiveConnection(settings, targetUrl)
         }
     }
@@ -948,7 +996,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun handleConnectionChanged(targetUrl: String, connected: Boolean, err: String?) {
         dev.sergiomoral.loro.util.LocalDiagnostics.log(
             "WS",
-            if (connected) "Conectado a $targetUrl" else "Desconectado: ${err ?: "sin motivo"}"
+            if (connected) tr("Connected to") + " $targetUrl" else tr("Disconnected") + ": ${err ?: tr("no reason given")}"
         )
         _uiState.update {
             it.copy(isConnected = connected, connectionError = err?.let(::readableError))
@@ -988,8 +1036,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     .onSuccess { inBranch -> _uiState.update { it.copy(copyChangesInBranch = inBranch) } }
                 catchingNonCancellation { api.getProjectSharing(baseUrl, s.apiToken) }
                     .onSuccess { sharing -> _uiState.update { it.copy(projectSharing = sharing) } }
-                resumeMyChat(baseUrl, s.apiToken)
-                catchingNonCancellation { api.fetchStatus(baseUrl, s.apiToken) }
+                val mine = resumeMyChat(baseUrl, s.apiToken)
+                // The turn of the conversation on screen: another client (the web on another engine) may have moved the
+                // shared session meanwhile, and then `activeRun` would be that one's and this chat would look finished.
+                val asked = mine?.conversationId ?: statusConversation(_uiState.value)
+                val askedFolder = _uiState.value.activeWorkdir.takeIf { asked == null && it.isNotBlank() }
+                catchingNonCancellation { api.fetchStatus(baseUrl, s.apiToken, asked, workdir = askedFolder, engine = myEngine()) }
                     .onSuccess { status ->
                         if (_uiState.value.readOnlyDevice && status.deviceScope != "readonly") {
                             reconnectAndLoadContext()  // the owner gave this device full access: open the socket now
@@ -1016,21 +1068,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             }
                             return@onSuccess
                         }
+                        // Another client (the web on another engine) may have moved the shared session after this device
+                        // claimed it: then the session's engine and conversation are not this device's, and adopting them
+                        // switched the chat on screen to another engine's conversation.
+                        val session = sessionForThisDevice(status.session, mine)
                         _uiState.update {
-                            val changedEngine = status.session.engine != it.activeEngine
-                            val cid = if (changedEngine) status.session.conversationId
-                            else status.session.conversationId ?: it.activeConversationId
+                            val changedEngine = session.engine != it.activeEngine
+                            val cid = if (changedEngine) session.conversationId
+                            else session.conversationId ?: it.activeConversationId
                             val changedChat = cid != it.activeConversationId
                             it.copy(
                                 serverStatus = status,
                                 inboxCount = status.inboxCount,
                                 // CAL-05: an older server works, but the app says what it cannot do.
                                 bannerMessage = it.bannerMessage ?: if (it.serverStatus == null) ServerFeatures.notice(status.features) else null,
-                                activeWorkdir = status.session.workdir.ifBlank { it.activeWorkdir },
-                                activeModel = status.session.model.ifBlank { it.activeModel },
-                                activeMode = status.session.mode.ifBlank { "auto" },
-                                activeEffort = status.session.effort.ifBlank { "medium" },
-                                activeEngine = status.session.engine.ifBlank { it.activeEngine },
+                                activeWorkdir = session.workdir.ifBlank { it.activeWorkdir },
+                                activeModel = session.model.ifBlank { it.activeModel },
+                                activeMode = session.mode.ifBlank { it.activeMode.ifBlank { "auto" } },
+                                activeEffort = session.effort.ifBlank { it.activeEffort.ifBlank { "medium" } },
+                                activeEngine = session.engine.ifBlank { it.activeEngine },
                                 safeMode = status.session.safeMode,
                                 activeConversationId = cid,
                                 messages = if (changedChat) emptyList() else it.messages,
@@ -1041,17 +1097,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         resumePendingRelay()
                         val run = status.activeRun
                         val currentCid = _uiState.value.activeConversationId
-                        val foreignRun = run?.takeIf {
-                            it.running && it.conversationId != null && currentCid != null && it.conversationId != currentCid
-                        }
-                        _uiState.update { it.copy(backgroundRun = foreignRun) }
+                        _uiState.update { it.copy(backgroundRun = runElsewhere(status, currentCid, it.backgroundRun)) }
                         // A new chat only takes over a turn that has no conversation yet; one with an id belongs elsewhere.
-                        if (run != null && run.running && (run.conversationId == currentCid ||
-                                (currentCid == null && run.conversationId == null && status.busy))) {
+                        // Without a conversation, `/status` was asked about this chat's folder: its run is this new chat's.
+                        val folderAnswered = askedFolder != null && "status_by_folder" in status.features
+                        if (run != null && runIsThisChats(run, currentCid, askedByFolder = folderAnswered, unnamedIsMine = currentCid == null && status.busy, engine = myEngine())) {
                             // Opened while the agent works (app restarted or updated): bring the history first,
                             // otherwise the chat shows only the running turn.
                             if (currentCid != null && _uiState.value.needsHistory() && !restoringEngine) {
-                                openConversation(currentCid, activate = false).join()
+                                loadHistoryOnce(currentCid).join()
                                 _uiState.update { st ->
                                     val keep = messagesBeforeRunningTurn(
                                         st.messages.map { m -> m.text.takeIf { m.role == MessageRole.USER } }, run.prompt
@@ -1065,7 +1119,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             activeAssistantMsgId = null
                             syncActiveConversationIfNeeded(currentCid)
                         } else if (currentCid != null && _uiState.value.needsHistory() && !restoringEngine) {
-                            openConversation(currentCid, activate = false)
+                            loadHistoryOnce(currentCid)
                         } else if (currentCid != null && !restoringEngine) {
                             syncActiveConversationIfNeeded(currentCid)
                         }
@@ -1101,7 +1155,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         _uiState.update {
                             it.copy(
                                 models = models.models,
-                                activeModel = models.activeModel.ifBlank { it.activeModel }
+                                activeModel = ModelNames.pinned(models.models, models.activeModel.ifBlank { it.activeModel })
                             )
                         }
                     }
@@ -1363,27 +1417,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      * else moves it, and this one must not follow: it puts back what it has open before reading the session.
      * The first time it takes what the phone remembered from the last run (the chat this phone had open).
      */
-    internal suspend fun resumeMyChat(baseUrl: String, token: String) {
+    /** Puts the shared session back on this device's chat; returns that chat, or null when the device has none to claim. */
+    internal suspend fun resumeMyChat(baseUrl: String, token: String): MyChat? {
         val engine: String
         val cid: String?
         if (!resumedMyChat) {
             resumedMyChat = true
-            engine = myChatPrefs.getString("engine", null) ?: return
-            cid = myChatPrefs.getString("conversation", null) ?: return
+            engine = myChatPrefs.getString("engine", null) ?: return null
+            cid = myChatPrefs.getString("conversation", null) ?: return null
         } else {
             val st = _uiState.value
-            if (st.isSwitchingEngine || st.serverStatus == null || st.activeEngine == ORCHESTRATOR || st.activeEngine.isBlank()) return
+            if (st.isSwitchingEngine || st.serverStatus == null || st.activeEngine == ORCHESTRATOR || st.activeEngine.isBlank()) return null
             engine = st.activeEngine
             cid = st.activeConversationId
         }
-        if (orchestrator.orchestratorRemembered()) return
+        if (orchestrator.orchestratorRemembered()) return null
+        var claimed = true
         catchingNonCancellation {
             val now = api.fetchStatus(baseUrl, token).session
             if (now.engine != engine || (cid != null && now.conversationId != cid)) {
-                // A conversation that no longer exists is rejected and the server's own session stays.
-                api.updateSession(baseUrl, token, engine = engine, conversationId = cid, includeConversationId = cid != null)
+                // A conversation that no longer exists is rejected (404) and the server's own session stays.
+                claimed = catchingNonCancellation {
+                    api.updateSession(baseUrl, token, engine = engine, conversationId = cid, includeConversationId = cid != null)
+                }.isSuccess
             }
         }
+        return if (claimed) MyChat(engine, cid) else null
     }
 
     internal fun draftKey(cid: String?): String = "draft_${cid ?: "__new__"}"
@@ -1559,7 +1618,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun buildExportMarkdown(): String {
         val sb = StringBuilder(tr("# Loro conversation\n\n"))
         for (m in _uiState.value.messages) {
-            val header = if (m.role == MessageRole.USER) "## Usuario" else "## Asistente"
+            val header = if (m.role == MessageRole.USER) "## ${tr("User")}" else "## ${tr("Assistant")}"
             sb.append(header).append("\n\n").append(m.text.trim()).append("\n\n---\n\n")
         }
         return sb.toString()
@@ -1683,8 +1742,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val prompt = lastPromptSent ?: _uiState.value.messages
             .lastOrNull { it.role == MessageRole.USER }?.text ?: return
         setLastTurnWasVoice(false)
-        sendPrompt(prompt)
+        sendPrompt(prompt, attachmentsOverride = attachmentsOfLast(prompt))
     }
+
+    /** The files of the last message: «Try again» and «Regenerate» send them with it (B1). */
+    internal var lastAttachmentsSent: List<PendingAttachment> = emptyList()
+
+    internal fun attachmentsOfLast(prompt: String): List<PendingAttachment>? =
+        lastAttachmentsSent.takeIf { it.isNotEmpty() && prompt == lastPromptSent }
 
     internal fun hears(kind: SpeechKind): Boolean = _uiState.value.settings.client.speechDetail.speaks(kind)
 
@@ -1786,6 +1851,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     internal var outboxJob: Job? = null
     /** The turn whose socket events this chat is showing: several can work at once. */
     internal var shownStreamId: String? = null
+    /** An approved task contract that goes with the next message sent (once), if it is for that project and chat. */
+    internal var pendingContract: PendingContract? = null
     internal var lastSent: QueuedPrompt? = null
     internal val handedToServer = mutableMapOf<String, QueuedPrompt>()
     /** Queued with «Stop the other work» (C-32): once on the server, it is sent now, stopping what is in the way. */
@@ -1846,3 +1913,6 @@ private const val QUOTE_MAX_CHARS = 3000
 /** The quoted message as «> » lines, a blank line, and then what the user wrote. */
 internal fun quotedPrompt(quote: String, text: String): String =
     quote.lineSequence().joinToString("\n") { "> $it".trimEnd() } + "\n\n" + text
+
+/** A contract approved in [workdir] and [conversationId]: it only goes with a message of that same project and chat. */
+internal data class PendingContract(val id: String, val workdir: String, val conversationId: String)

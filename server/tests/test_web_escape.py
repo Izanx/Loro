@@ -57,7 +57,7 @@ class _Attr(HTMLParser):
 
 def build(mode: str) -> list[dict[str, str]]:
     result = subprocess.run([NODE or "node", "-e", RUNNER, str(WEB / "static" / "safe.js")],
-                            input=json.dumps([[mode, p] for p in PAYLOADS]), capture_output=True, text=True, check=True)
+                            input=json.dumps([[mode, p] for p in PAYLOADS]), capture_output=True, text=True, encoding="utf-8", check=True)
     return json.loads(result.stdout)
 
 
@@ -66,7 +66,7 @@ def evaluate(onclick: str) -> dict[str, object]:
     script = ("let calls = []; globalThis.pwned = false; function f(...a) { calls.push(a); }; function alert() { globalThis.pwned = true; }"
               "try { eval(process.argv[1]); } catch (e) { calls.push('error'); }"
               "console.log(JSON.stringify({ calls, pwned: globalThis.pwned }));")
-    out = subprocess.run([NODE or "node", "-e", script, onclick], capture_output=True, text=True, check=True)
+    out = subprocess.run([NODE or "node", "-e", script, onclick], capture_output=True, text=True, encoding="utf-8", check=True)
     return json.loads(out.stdout)
 
 

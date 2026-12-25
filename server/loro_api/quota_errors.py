@@ -46,6 +46,21 @@ _CONFIG_PATTERNS = [
 _QUOTA_RE = re.compile("|".join(_QUOTA_PATTERNS), re.IGNORECASE)
 _AUTH_RE = re.compile("|".join(_AUTH_PATTERNS), re.IGNORECASE)
 _CONFIG_RE = re.compile("|".join(_CONFIG_PATTERNS), re.IGNORECASE)
+# The maker's safety checks stopped the answer (Codex: «flagged for possible cybersecurity risk»; Anthropic: a refusal).
+_SAFETY_RE = re.compile(r"flagged for possible|cyber ?security risk|usage polic(?:y|ies)|safety (?:filter|system|check)s?"
+                        r"|stop_reason\W{0,3}refusal", re.IGNORECASE)
+SAFETY_CUT = ("The engine's maker stopped this answer with its safety checks; it is not a Loro error. Rephrase the "
+              "request, or continue it with another engine.")
+
+
+def safety_explained(message: str) -> str:
+    """The error of a turn the maker's safety checks stopped, with what happened said first in the owner's language."""
+    from . import i18n
+
+    said = i18n.t(SAFETY_CUT)
+    if not _SAFETY_RE.search(message or "") or (message or "").startswith(said):
+        return message
+    return f"{said}\n\n{message}"
 
 _FAMILIES = {"claude": "claude", "gpt": "gpt", "gemini": "gemini", "o1": "gpt", "o3": "gpt", "o4": "gpt"}
 

@@ -301,11 +301,11 @@
     }
 
     /** Another conversation left changes in its copy: say so, wherever the user is. */
-    function offerChangesReview(conversationId) {
+    function offerChangesReview(conversationId, engine = '') {
       maybeNotifyDone('', true);
       window.LoroToast?.show({
         icon: 'difference',
         message: LoroI18n.t('Another conversation has changes waiting for your approval.'),
-        action: { label: LoroI18n.t('Review'), run: () => (conversationId ? openConversation(conversationId, true) : openInbox()) },
+        action: { label: LoroI18n.t('Review'), run: () => (conversationId ? openSearchResult(conversationId, engine || '') : openInbox()) },
       });
     }

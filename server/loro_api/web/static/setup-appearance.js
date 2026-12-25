@@ -7,23 +7,23 @@
       const isLight = document.documentElement.classList.contains('light');
       box.innerHTML = window.LoroThemes.list().map(t => {
         const p = isLight ? t.light : t.dark;
-        return `<button type="button" data-seg="palette:${esc(t.id)}" class="btn btn-sm flex items-center gap-2 text-left justify-start">
+        return `<button type="button" data-seg="palette:${esc(t.id)}" class="btn btn-sm h-auto min-h-8 flex-nowrap items-center gap-2 whitespace-normal py-1.5 text-left justify-start">
           <span class="inline-flex items-center -space-x-1 shrink-0" aria-hidden="true">
             <span class="w-3.5 h-3.5 rounded-full border border-outline/40" style="background:${p.bg}"></span>
             <span class="w-3.5 h-3.5 rounded-full border border-outline/40" style="background:${p.primary}"></span>
             <span class="w-3.5 h-3.5 rounded-full border border-outline/40" style="background:${p.secondary}"></span>
           </span>
-          <span class="truncate">${esc(t.name)}</span>
+          <span class="min-w-0 leading-snug">${esc(t.name)}</span>
         </button>`;
       }).join('');
     }
 
     function renderStyleGrids() {
-      const card = 'btn btn-sm h-auto min-h-0 flex-nowrap justify-start py-2 text-left font-normal';
-      const two = (item) => `<span class="block truncate">${esc(item.label)}</span><span class="block truncate text-[11px] opacity-70">${esc(item.hint)}</span>`;
+      const card = 'btn btn-sm h-auto min-h-0 flex-col flex-nowrap items-start justify-start gap-0.5 whitespace-normal py-2 text-left font-normal';
+      const two = (item) => `<span class="block leading-snug">${esc(item.label)}</span><span class="block text-[11px] leading-snug opacity-70">${esc(item.hint)}</span>`;
       $('preset-grid').innerHTML = LoroStyle.presets.map(p => `<button type="button" data-preset="${esc(p.id)}" class="${card}">${two(p)}</button>`).join('');
       $('font-grid').innerHTML = LoroStyle.fonts.map(f => `<button type="button" data-seg="font:${esc(f.id)}" class="${card}"${f.sans ? ` style="font-family:${esc(f.sans)}"` : ''}>${two(f)}</button>`).join('');
-      $('brand-grid').innerHTML = LoroStyle.icons.map(i => `<button type="button" data-seg="brand:${esc(i.id)}" class="${card} grid place-items-center" title="${esc(i.label)}" aria-label="${esc(i.label)}"><span class="lo-brand" style="width:22px;height:22px">${LoroStyle.iconMarkup(i.id, 22)}</span></button>`).join('');
+      $('brand-grid').innerHTML = LoroStyle.icons.map(i => `<button type="button" data-seg="brand:${esc(i.id)}" class="btn btn-sm h-auto min-h-0 grid place-items-center py-2" title="${esc(i.label)}" aria-label="${esc(i.label)}"><span class="lo-brand" style="width:22px;height:22px">${LoroStyle.iconMarkup(i.id, 22)}</span></button>`).join('');
     }
 
     function syncPresentationSegments() {
@@ -48,7 +48,7 @@
       }
       syncAlertPreferences();
       const container = $('presentation-engines');
-      container.textContent = 'Consultando motores…';
+      container.textContent = LoroI18n.t('Checking engines…');
       try {
         webEngines = (await authed('/engines')).engines || [];
         const hidden = LoroPresentation.hiddenEngines();

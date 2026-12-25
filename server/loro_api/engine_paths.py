@@ -27,7 +27,7 @@ def _npm_global_dirs() -> list[Path]:
     npm = shutil.which("npm")
     if npm:
         try:
-            done = subprocess.run([npm, "config", "get", "prefix"], capture_output=True, text=True, timeout=8)
+            done = subprocess.run([npm, "config", "get", "prefix"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=8)
             prefix = Path(done.stdout.strip()) if done.returncode == 0 and done.stdout.strip() else None
         except (OSError, subprocess.SubprocessError):
             prefix = None

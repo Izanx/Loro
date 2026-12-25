@@ -19,6 +19,7 @@ from typing import Any
 import websockets
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import chrome_proc  # noqa: E402
 from cache_paths import server_python  # noqa: E402
 from isolated_server_config import isolated_config  # noqa: E402
 
@@ -253,9 +254,10 @@ async def run_checks(token: str) -> dict[str, Any]:
 def main() -> None:
     tmp_dir = Path(tempfile.mkdtemp(prefix="lo_web_test_"))
     project_dir = Path(tempfile.mkdtemp(prefix="lo_web_project_"))
-    chrome_dir = Path(tempfile.mkdtemp(prefix="lo_chrome_"))
+    chrome_proc.sweep()  # what an earlier run that was cut off left running
+    chrome_dir = Path(chrome_proc.profile_dir())
     srv_proc: subprocess.Popen[bytes] | None = None
-    chrome_proc: subprocess.Popen[bytes] | None = None
+    chrome_browser: subprocess.Popen[bytes] | None = None
     try:
         # Fresh test config, every engine on the fake one (same as scripts/android_emulator.sh).
         cfg = isolated_config(TEST_TOKEN, str(project_dir))
@@ -269,11 +271,9 @@ def main() -> None:
         ks.add("Prueba web badge", scope="general", category="otro", origin="agent:claude", pending=True)
 
         env = {**os.environ, "LORO_DATA_DIR": str(tmp_dir), "PYTHONPATH": str(REPO / "server")}
-        srv_proc = subprocess.Popen(
+        srv_proc = chrome_proc.start(
             [str(SERVER_PY), str(REPO / "server/main.py"), "--headless", "--host", "127.0.0.1", "--port", str(PORT)],
             env=env,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
         )
         for _ in range(40):
             try:
@@ -283,7 +283,7 @@ def main() -> None:
             except Exception:
                 time.sleep(0.2)
 
-        chrome_proc = subprocess.Popen(
+        chrome_browser = chrome_proc.start(
             [
                 CHROME,
                 "--headless=new",
@@ -293,21 +293,13 @@ def main() -> None:
                 f"--user-data-dir={chrome_dir}",
                 "about:blank",
             ],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
         )
         res = asyncio.run(run_checks(TEST_TOKEN))
         print(json.dumps(res, indent=2, ensure_ascii=False))
     finally:
         try:
-            for proc in (chrome_proc, srv_proc):
-                if proc:
-                    proc.terminate()
-                    try:
-                        proc.wait(timeout=5)
-                    except subprocess.TimeoutExpired:
-                        proc.kill()
-                        proc.wait(timeout=5)
+            chrome_proc.stop(chrome_browser)
+            chrome_proc.stop(srv_proc)
         finally:
             # Always remove the temp data, project and Chrome folders, even if a step above failed.
             for path in (tmp_dir, project_dir, chrome_dir):

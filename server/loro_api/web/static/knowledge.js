@@ -4,17 +4,25 @@
    Uses chat.html globals: apiFetch, activeWorkdir, activeEngine, activeConversationId, openOrchestrationWorkdir;
    and LoroDialog. */
 window.LoroKnowledge = (() => {
-  const CATEGORY_LABELS = { entorno: LoroI18n.t('Environment'), trampa: LoroI18n.t('Pitfall'), preferencia: LoroI18n.t('Preference'), decision: LoroI18n.t('Decision'), ubicacion: LoroI18n.t('Location'), otro: LoroI18n.t('Other') };
+  const CATEGORY_LABELS = { entorno: LoroI18n.t('Environment'), trampa: LoroI18n.t('Pitfall'), preferencia: LoroI18n.t('Preference'), decision: LoroI18n.t('Decision'), ubicacion: LoroI18n.t('Location'), descartado: LoroI18n.t('Dead end'), otro: LoroI18n.t('Other') };
   const ENGINE_LABELS = { agy: 'Antigravity', codex: 'Codex', claude: 'Claude', opencode: 'OpenCode' };
   const esc = LoroSafe.esc;  // the one shared escaping (safe.js loads first)
   const date = (iso) => { try { return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); } catch (_) { return ''; } };
-  const origin = (e) => (e.origin || '').startsWith('community:') ? `${LoroI18n.t('Community skill')} · ${e.origin.split(':')[1]}` : (e.origin || '').startsWith('agent:') ? `${LoroI18n.t('Proposed by {}').replace('{}', ENGINE_LABELS[e.origin.slice(6)] || window.voxEngineNames?.[e.origin.slice(6)] || e.origin.slice(6))}` : LoroI18n.t('Added by you');
-  const chip = (text, accent = false) => `<span class="rounded-btn px-2 py-0.5 font-label text-[11px] ${accent ? 'bg-primary-container text-on-primary-container' : 'bg-surface-container-high text-on-surface-variant'}">${esc(text)}</span>`;
+  const origin = (e) => e.origin === 'learned' ? LoroI18n.t('From your corrections') : (e.origin || '').startsWith('community:') ? `${LoroI18n.t('Community skill')} · ${e.origin.split(':')[1]}` : (e.origin || '').startsWith('agent:') ? `${LoroI18n.t('Proposed by {}').replace('{}', ENGINE_LABELS[e.origin.slice(6)] || window.voxEngineNames?.[e.origin.slice(6)] || e.origin.slice(6))}` : LoroI18n.t('Added by you');
+  // `tone`: true = accent, 'warn' = a soft warning colour (a dead end, an outdated memory: not an error).
+  const chip = (text, tone = false) => `<span class="rounded-btn px-2 py-0.5 font-label text-[11px] ${tone === 'warn' ? 'bg-warning/15 text-warning' : tone ? 'bg-primary-container text-on-primary-container' : 'bg-surface-container-high text-on-surface-variant'}">${esc(text)}</span>`;
+  // A category this version does not know (a newer server) shows its own name instead of nothing.
+  const categoryLabel = (id) => CATEGORY_LABELS[id] || String(id || '');
+  // «a, b, c +2»: at most three files, then how many more.
+  const changedFiles = (paths) => { const list = paths || []; return list.slice(0, 3).join(', ') + (list.length > 3 ? ` +${list.length - 3}` : ''); };
+  const HELP_DEAD_END = 'What was tried · Why it failed · What to do instead';
   let dialog = null;
   let tab = 'memories';
   let data = null;
   let filter = '';
   let scope = '';
+  let toReview = false;  // the filter «To review»: only the memories that may be outdated (kept like the others while the page lives)
+  let wantReview = false;  // «Waiting for you» asked for it: the next opening starts with that filter
   // C-99: the «Discover» tab: search text, results, the card being read and the scope chosen to install.
   const found = { kind: 'skills', q: '', items: null, failed: [], busy: false, card: null, installScope: 'project', mcpInstalled: null, mcpWay: 0 };
   const picked = new Set();
@@ -129,7 +137,8 @@ window.LoroKnowledge = (() => {
           <button type="button" data-add-source class="mt-3 ${UI().secondary}">${LoroI18n.t('Add folder')}</button>
         </div></div>`;
     }
-    const shown = data.memories.filter((e) => (!scope || e.scope === scope) && (!filter || `${e.title} ${e.text}`.toLowerCase().includes(filter.toLowerCase())));
+    const outdated = data.memories.filter((e) => e.stale).length;
+    const shown = data.memories.filter((e) => (!scope || e.scope === scope) && (!toReview || e.stale) && (!filter || `${e.title} ${e.text}`.toLowerCase().includes(filter.toLowerCase())));
     return `<div class="flex flex-col gap-3">
       ${empty(LoroI18n.t('You can also ask any agent: “update the memory about the build” or “turn the deployment memories into a skill”. What it proposes waits for your approval.'))}
       ${empty(LoroI18n.t('Memories: short notes (1500 characters in total) agents get when a conversation starts (and when they change). For long procedures use Skills; if a memory grows, tap “Turn into skill”.'))}
@@ -138,12 +147,13 @@ window.LoroKnowledge = (() => {
         <button type="button" data-new class="${UI().primary}">${LoroI18n.t('New memory')}</button>
         <button type="button" data-export class="${UI().secondary}">${LoroI18n.t('Export')}</button>
         <button type="button" data-import class="${UI().secondary}">${LoroI18n.t('Import')}</button>
-        ${picked.size > 1 ? `<button type="button" data-group class="${UI().primary}">${LoroI18n.t('Group into a skill')} · ${picked.size}</button>` : ''}
+        ${picked.size > 1 ? `<button type="button" data-group class="${UI().primary}"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">folder_special</span>${LoroI18n.t('Group into a skill')} · ${picked.size}</button>` : ''}
       </div>
       <input data-filter value="${esc(filter)}" placeholder="${esc(LoroI18n.t('Search…'))}" aria-label="${esc(LoroI18n.t('Search…'))}" class="input input-bordered input-sm w-full text-sm">
       <div class="${UI().segments} grid-flow-col auto-cols-fr" role="group">${[['', LoroI18n.t('All')], ['project', LoroI18n.t('Project')], ['general', 'General']].map(([value, label]) =>
         `<button type="button" data-scope="${value}" aria-pressed="${scope === value}" class="${UI().segment(scope === value)}">${label}</button>`).join('')}</div>
-      ${shown.length ? shown.map(memoryCard).join('') : data.memories.length ? empty(LoroI18n.t('Nothing found.')) : empty(LoroI18n.t('No memories yet. Save how things are done here, traps that were hard to find or your preferences; every agent gets them.'))}
+      <div><button type="button" data-review aria-pressed="${toReview}" class="${UI().segment(toReview)}">${LoroI18n.t('To review')}${outdated ? ` · ${outdated}` : ''}</button></div>
+      ${shown.length ? shown.map(memoryCard).join('') : toReview && !outdated ? empty(LoroI18n.t('Nothing to review.')) : data.memories.length ? empty(LoroI18n.t('Nothing found.')) : empty(LoroI18n.t('No memories yet. Save how things are done here, traps that were hard to find or your preferences; every agent gets them.'))}
     </div>`;
   }
 
@@ -216,7 +226,7 @@ window.LoroKnowledge = (() => {
       <article class="${UI().card}">
         <p class="font-label text-[15px] font-semibold">${esc(item.name)}</p>
         <p class="mt-1 text-[13px] text-on-surface-variant">${esc(item.description)}</p>
-        <p class="mt-2 rounded-xl bg-surface-container-high px-3 py-2 text-[12.5px]">${LoroI18n.t('It is not yours: an agent will follow what it says. Read it before installing.')}</p>
+        <p class="mt-2 ${UI().note('warning')}">${LoroI18n.t('It is not yours: an agent will follow what it says. Read it before installing.')}</p>
         <ul class="mt-3 flex flex-col gap-1 text-[13px]">
           ${fact(LoroI18n.t('Source'), SOURCE_LABELS[item.source] || item.source)}${fact(LoroI18n.t('Author'), item.author)}
           ${fact(LoroI18n.t('Repository'), item.url)}${fact(LoroI18n.t('License'), facts.license || item.license)}
@@ -399,25 +409,38 @@ window.LoroKnowledge = (() => {
       </ol></section>`;
   }
 
-  const meta = (e) => `<div class="mt-2 flex flex-wrap items-center gap-1.5">${chip(e.scope === 'project' ? LoroI18n.t('Project') : 'General', e.scope === 'project')}${chip(CATEGORY_LABELS[e.category] || e.category)}
+  const meta = (e) => `<div class="mt-2 flex flex-wrap items-center gap-1.5">${chip(e.scope === 'project' ? LoroI18n.t('Project') : 'General', e.scope === 'project')}${chip(categoryLabel(e.category), e.category === 'descartado' ? 'warn' : false)}${e.stale ? chip(LoroI18n.t('May be outdated'), 'warn') : ''}
     <span class="text-[11.5px] text-on-surface-variant">${esc(origin(e))} · ${esc(date(e.updated_at))}${e.version > 1 ? ` · v${e.version}` : ''}</span></div>`;
 
   const memoryCard = (e) => `<article class="${UI().card}">
     <label class="flex items-start gap-2"><input type="checkbox" data-pick="${e.id}" ${picked.has(e.id) ? 'checked' : ''} aria-label="${esc(LoroI18n.t('Select'))}" class="checkbox checkbox-sm mt-1 h-4 w-4 shrink-0">
       <span class="whitespace-pre-wrap break-words text-[14px] leading-relaxed">${esc(e.text)}</span></label>${meta(e)}
-    <div class="mt-2 flex gap-1"><button type="button" data-edit="${e.id}" class="${UI().secondary}">${LoroI18n.t('Edit')}</button>
+    ${e.stale ? `<p class="mt-1 text-[12.5px] text-on-surface-variant">${esc(LoroI18n.t('Changed since: {}').replace('{}', changedFiles(e.stale_paths)))}</p>` : ''}
+    <div class="mt-2 flex flex-wrap gap-1">${e.stale ? `<button type="button" data-confirm="${e.id}" class="${UI().primary}">${LoroI18n.t('Still valid')}</button>` : ''}
+      <button type="button" data-edit="${e.id}" class="${UI().secondary}">${LoroI18n.t('Edit')}</button>
       <button type="button" data-to-skill="${e.id}" class="${UI().secondary}">${LoroI18n.t('Turn into skill')}</button>
-      <button type="button" data-delete="${e.id}" class="${UI().danger}">${LoroI18n.t('Delete')}</button></div></article>`;
+      <button type="button" data-delete="${e.id}" class="${UI().danger}">${e.stale ? LoroI18n.t('Retire') : LoroI18n.t('Delete')}</button></div></article>`;
+
+  /** A rule Loro proposed from the owner's corrections: where it comes from, and the reasons it was made from. */
+  function learnedFrom(e) {
+    if (e.origin !== 'learned') return '';
+    const reasons = Array.isArray(e.learned_from) ? e.learned_from : [];
+    const label = LoroI18n.t('From your corrections');
+    if (!reasons.length) return `<p class="mt-2 text-[12.5px] text-on-surface-variant">${esc(label)}</p>`;
+    return `<details class="mt-2 text-[12.5px] text-on-surface-variant"><summary class="cursor-pointer">${esc(LoroI18n.t('Proposed from {} of your corrections').replace('{}', String(reasons.length)))}</summary>
+      <ul class="mt-1 flex list-disc flex-col gap-1 pl-5">${reasons.map((r) => `<li class="break-words">${esc(r.reason)} <span class="opacity-70">· ${esc(date(r.at))}</span></li>`).join('')}</ul></details>`;
+  }
 
   function proposalCard(e) {
     const replaces = e.replaces_id && data.memories.find((m) => m.id === e.replaces_id);
     return `<article class="${UI().card} border-primary/50">
       <p class="whitespace-pre-wrap break-words text-[14px] leading-relaxed">${esc(e.text)}</p>${meta(e)}
+      ${learnedFrom(e)}
       ${replaces ? `<div class="mt-2 rounded-xl bg-surface-container-high px-3 py-2 text-[12.5px] text-on-surface-variant">
-        <p>Se parece o contradice a esta memoria (${esc(origin(replaces))} · ${esc(date(replaces.updated_at))}):</p>
-        <p class="mt-1 text-on-surface">«${esc(replaces.text)}»</p><p class="mt-1">You decide: update the existing one, keep both or discard the proposal.</p></div>` : ''}
+        <p>${LoroI18n.t('It resembles or contradicts this memory')} (${esc(origin(replaces))} · ${esc(date(replaces.updated_at))}):</p>
+        <p class="mt-1 text-on-surface">«${esc(replaces.text)}»</p><p class="mt-1">${LoroI18n.t('You decide: update the existing one, keep both or discard the proposal.')}</p></div>` : ''}
       <div class="mt-2 flex flex-wrap gap-1"><button type="button" data-approve="${e.id}" class="${UI().primary}">${replaces ? LoroI18n.t('Update the existing one') : LoroI18n.t('Save')}</button>
-        ${replaces ? `<button type="button" data-keep-both="${e.id}" class="${UI().secondary}">Keep both</button>` : ''}
+        ${replaces ? `<button type="button" data-keep-both="${e.id}" class="${UI().secondary}">${LoroI18n.t('Keep both')}</button>` : ''}
         <button type="button" data-edit="${e.id}" class="${UI().secondary}">${LoroI18n.t('Edit and save')}</button>
         <button type="button" data-delete="${e.id}" class="${UI().secondary}">${LoroI18n.t('Discard')}</button></div></article>`;
   }
@@ -450,7 +473,7 @@ window.LoroKnowledge = (() => {
           <select name="scope" class="select select-bordered select-sm mt-1 w-full text-sm">
             <option value="project" ${scope === 'project' ? 'selected' : ''}>${LoroI18n.t('This project (.agents/skills in the repository)')}</option>
             <option value="general" ${scope === 'general' ? 'selected' : ''}>${LoroI18n.t('All projects (Loro folder)')}</option></select></label>
-        <p class="mt-1 text-[12px] text-on-surface-variant">Nada se escribe hasta que pulses «${esc(ok)}». Nunca se sobrescribe una skill existente.</p>
+        <p class="mt-1 text-[12px] text-on-surface-variant">${esc(LoroI18n.t('Nothing is written until you accept. An existing skill is never overwritten.'))}</p>
         <div class="modal-action gap-2"><button value="" class="btn btn-sm">${LoroI18n.t('Cancel')}</button><button value="ok" class="btn btn-sm btn-primary">${esc(ok)}</button></div>`);
       box.append(form);
       document.body.append(d);
@@ -471,7 +494,7 @@ window.LoroKnowledge = (() => {
       <p class="mt-0.5 text-[13px] text-on-surface-variant">${esc(s.description || LoroI18n.t('No description'))}</p>
       <div class="mt-2 flex flex-wrap items-center gap-1.5">${chip(s.scope === 'project' ? LoroI18n.t('Project') : 'General', s.scope === 'project')}<span class="truncate font-code text-[11px] text-on-surface-variant">${esc(s.path)}</span></div>
       <button type="button" data-view-skill="${s.id}" class="btn btn-ghost btn-sm mt-2">${LoroI18n.t('View')}</button></div>
-    <label class="flex shrink-0 items-center gap-2 text-[12.5px]"><input type="checkbox" data-toggle-skill="${s.id}" ${s.enabled ? 'checked' : ''} class="checkbox checkbox-sm h-4 w-4 accent-[var(--color-primary,#8ab4f8)]">Activa</label></article>`;
+    <label class="flex shrink-0 items-center gap-2 text-[12.5px]"><input type="checkbox" data-toggle-skill="${s.id}" ${s.enabled ? 'checked' : ''} class="checkbox checkbox-sm h-4 w-4 accent-[var(--color-primary,#8ab4f8)]">${LoroI18n.t('Enabled')}</label></article>`;
 
   /** Memory editor; resolves with the saved fields or null. */
   function editor({ title, text = '', scope = 'project', category = 'otro', ok = LoroI18n.t('Save'), target = writeProject() }) {
@@ -480,11 +503,14 @@ window.LoroKnowledge = (() => {
       const form = document.createElement('form');
       form.method = 'dialog';
       form.append(heading);
-      const options = Object.entries(CATEGORY_LABELS).map(([id, label]) => `<option value="${id}" ${id === category ? 'selected' : ''}>${label}</option>`).join('');
+      // A memory with a category this version does not know keeps it: it is offered too, with its own name.
+      const known = { ...CATEGORY_LABELS, ...(category && !CATEGORY_LABELS[category] ? { [category]: category } : {}) };
+      const options = Object.entries(known).map(([id, label]) => `<option value="${esc(id)}" ${id === category ? 'selected' : ''}>${esc(label)}</option>`).join('');
       form.insertAdjacentHTML('beforeend', `
         <label class="mt-4 block text-sm text-on-surface-variant">${LoroI18n.t('What to remember')}
           <textarea name="text" rows="5" maxlength="2000" required class="textarea textarea-bordered mt-1 w-full text-sm">${esc(text)}</textarea></label>
         <p class="mt-1 text-[12px] text-on-surface-variant">${LoroI18n.t('Never save passwords or keys: only where they are.')}</p>
+        <p data-category-help class="mt-1 text-[12px] text-on-surface-variant"></p>
         <div class="mt-3 flex flex-wrap gap-3">
           <label class="flex-1 text-sm text-on-surface-variant">${LoroI18n.t('For')}
             <select name="scope" class="select select-bordered select-sm mt-1 w-full text-sm">
@@ -497,6 +523,10 @@ window.LoroKnowledge = (() => {
       const updateHelp = () => { help.textContent = form.scope.value === 'project' ? `${LoroI18n.t('Project')}: ${target || LoroI18n.t('current folder')}` : ''; };
       form.scope.onchange = updateHelp;
       updateHelp();
+      const categoryHelp = form.querySelector('[data-category-help]');
+      const showCategoryHelp = () => { categoryHelp.textContent = form.category.value === 'descartado' ? LoroI18n.t(HELP_DEAD_END) : ''; };
+      form.category.onchange = showCategoryHelp;
+      showCategoryHelp();
       box.append(form);
       document.body.append(d);
       d.addEventListener('close', () => {
@@ -532,6 +562,8 @@ window.LoroKnowledge = (() => {
     const d = el.dataset;
     if (d.pick) { if (el.checked) picked.add(d.pick); else picked.delete(d.pick); render(); return; }
     if (d.scope !== undefined) { scope = d.scope; render(); return; }
+    if (d.review !== undefined) { toReview = !toReview; render(); return; }
+    if (d.confirm) { await act(() => json(`/knowledge/memories/${d.confirm}/confirm`, { method: 'POST' })); return; }
     if (d.group !== undefined) { await group(); return; }
     if (d.copyPrompt !== undefined) {
       try { await navigator.clipboard.writeText(LoroI18n.t(REVIEW_PROMPT)); toast(LoroI18n.t('Copied'), 'check_circle'); }
@@ -596,7 +628,7 @@ window.LoroKnowledge = (() => {
       await act(async () => {
         const proposal = await json('/knowledge/skill-proposals', { method: 'POST', body: JSON.stringify({ ...fields, project: fields.scope === 'project' ? (e.project || writeProject()) : null, source_memory_id: e.id }) });
         const done = await json(`/knowledge/skill-proposals/${proposal.id}/approve`, { method: 'POST', body: '{}' });
-        toast(`Skill creada en ${done.path}`, 'check_circle');
+        toast(LoroI18n.t('Skill created in {}').replace('{}', done.path), 'check_circle');
       });
     } else if (d.reviewSkill) {
       const p = (data.skill_proposals || []).find((x) => x.id === d.reviewSkill);
@@ -604,7 +636,7 @@ window.LoroKnowledge = (() => {
       if (!fields) return;
       await act(async () => {
         const done = await json(`/knowledge/skill-proposals/${p.id}/approve`, { method: 'POST', body: JSON.stringify({ ...fields, project: fields.scope === 'project' ? (p.project || writeProject()) : null }) });
-        toast(`Skill creada en ${done.path}`, 'check_circle');
+        toast(LoroI18n.t('Skill created in {}').replace('{}', done.path), 'check_circle');
       });
     } else if (d.discardSkill) {
       await act(() => json(`/knowledge/skill-proposals/${d.discardSkill}`, { method: 'DELETE' }));
@@ -680,6 +712,7 @@ window.LoroKnowledge = (() => {
   async function open(startTab = null) {
     const pending = window.voxPendingProposals || {};
     const hasPending = ((pending.memories || 0) + (pending.skills || 0)) > 0;
+    if (wantReview) { wantReview = false; toReview = true; startTab = startTab || 'memories'; }
     tab = startTab || (hasPending ? 'proposals' : 'memories');
     data = null;
     shell();
@@ -730,5 +763,8 @@ window.LoroKnowledge = (() => {
     toast(message, 'lightbulb', { label: LoroI18n.t('Review'), run: () => open('proposals') });
   }
 
-  return { open, refresh, saveText, onProposals, projectFor, answerFate, writeProjectFor, workdirOnStart };
+  /** «N memories may be outdated» in «Waiting for you»: the next time the panel opens it shows only those. */
+  const showToReview = () => { wantReview = true; };
+
+  return { open, refresh, saveText, onProposals, showToReview, projectFor, answerFate, writeProjectFor, workdirOnStart };
 })();

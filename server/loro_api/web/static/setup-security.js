@@ -28,7 +28,7 @@
         box.innerHTML = list.map((d) => `
           <div class="flex items-center justify-between gap-2 rounded-xl bg-surface-container px-3 py-2">
             <div class="min-w-0">
-              <div class="font-medium text-on-surface truncate">${esc(d.name)} <span class="text-[11px] text-on-surface-variant">(${d.scope === 'readonly' ? LoroI18n.t('Read only') : 'Completo'})</span></div>
+              <div class="font-medium text-on-surface truncate">${esc(d.name)} <span class="text-[11px] text-on-surface-variant">(${d.scope === 'readonly' ? LoroI18n.t('Read only') : LoroI18n.t('Full access')})</span></div>
               <div class="text-[11px] text-on-surface-variant truncate">${esc(d.last_ip || LoroI18n.t('no IP'))} · ${esc(String(d.last_used_at || '').slice(0, 16).replace('T', ' '))}</div>
             </div>
             <button type="button" data-revoke-device="${esc(d.id)}" class="btn btn-outline btn-sm text-error shrink-0">${LoroI18n.t('Revoke')}</button>
@@ -92,7 +92,7 @@
     $('btn-pair-readonly').addEventListener('click', () => generatePairingCode('readonly'));
     $('btn-logout-all').addEventListener('click', async () => {
       await fetch('/api/setup/devices/logout-all', { method: 'POST' });
-      setStatus(LoroI18n.t('All web sessions closed.'));
+      banner(LoroI18n.t('All web sessions closed.'));  // `setStatus` does not exist here (REV10-B10)
     });
     loadDevices();
 
@@ -100,6 +100,7 @@
       web_login: LoroI18n.t('Web sign-in'), access_failed: LoroI18n.t('Access failed'), too_many_failures: LoroI18n.t('Many failed accesses'),
       device_paired: LoroI18n.t('Device paired'), device_revoked: LoroI18n.t('Device revoked'), token_regenerated: LoroI18n.t('Key changed'),
       settings_changed: LoroI18n.t('Settings changed'), remote_terminal_enabled: LoroI18n.t('Remote terminal on'),
+      free_network: LoroI18n.t('Free network given to a post'),
       secret_changed: LoroI18n.t('Secret changed'), sensitive_output: LoroI18n.t('Sensitive paths in an answer'),
       web_logout: LoroI18n.t('Web sign-out'), sessions_closed: LoroI18n.t('All sessions closed'),
     };

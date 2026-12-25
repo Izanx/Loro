@@ -140,6 +140,7 @@ internal class VoiceBargeInMonitor(
         }
     }
 
+    @android.annotation.SuppressLint("MissingPermission")  // asked before starting; without it runCatching gives none
     private fun createBargeInAudioRecord(sampleRate: Int, bufferSize: Int): AudioRecord? {
         val sources = intArrayOf(
             MediaRecorder.AudioSource.VOICE_COMMUNICATION,

@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import i18n
+from . import i18n, model_names
 
 MIN_RATED = 5
 HISTORY_WINDOW = 30   # the principal sees the last 30 rated delegations of the project (task 70)
@@ -120,7 +120,7 @@ def suggestions(outcomes: list[Outcome], executors: list[Any],
     dismissed = dismissed or {}
     out: list[Suggestion] = []
     for worker in executors:
-        mine = [o for o in outcomes if o.executor_id == worker.id and o.model == (worker.model or "")]
+        mine = [o for o in outcomes if o.executor_id == worker.id and model_names.exact(o.model) == model_names.exact(worker.model or "")]
         for area in sorted({o.area for o in mine}):
             items = [o for o in mine if o.area == area]
             if len(items) < MIN_RATED:
@@ -142,7 +142,7 @@ def performance(outcomes: list[Outcome], executors: list[Any]) -> dict[str, dict
     """Per executor: rated delegations and share rated «bien» (for the team cards)."""
     result: dict[str, dict[str, Any]] = {}
     for worker in executors:
-        mine = [o for o in outcomes if o.executor_id == worker.id and o.model == (worker.model or "")]
+        mine = [o for o in outcomes if o.executor_id == worker.id and model_names.exact(o.model) == model_names.exact(worker.model or "")]
         good = sum(1 for o in mine if o.rating == "bien")
         result[worker.id] = {"rated": len(mine), "good_percent": round(100 * good / len(mine)) if mine else None,
                              "summary": history_line(_counts(mine)) if mine else ""}
@@ -172,7 +172,7 @@ def team_history(outcomes: list[Outcome], executors: list[Any], workdir: str) ->
     """
     result: dict[str, dict[str, Any]] = {}
     for worker in executors:
-        mine = [o for o in outcomes if o.executor_id == worker.id and o.model == (worker.model or "")
+        mine = [o for o in outcomes if o.executor_id == worker.id and model_names.exact(o.model) == model_names.exact(worker.model or "")
                 and o.workdir == workdir][-HISTORY_WINDOW:]
         if len(mine) >= MIN_RATED:
             result[worker.id] = _counts(mine)

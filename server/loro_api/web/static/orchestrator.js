@@ -69,7 +69,7 @@ window.LoroOrch = (() => {
   /** The principal and each executor as `{label, model, quota}` for the composer's quota strip. */
   function participants() {
     if (!profile) return [];
-    const item = (engine, model, quota, role) => ({ role, engine: engineName(engine), model: model || '', quota: quota || null });
+    const item = (engine, model, quota, role) => ({ role, engine: engineName(engine), model: LoroModels.current(model), quota: quota || null });
     return [
       item(profile.principal?.engine, profile.principal?.model, quotas?.principal, 'principal'),
       ...(profile.executors || []).map((w) => ({ ...item(w.engine, w.model, quotas?.executors?.[w.id], 'executor'), id: w.id })),
@@ -480,7 +480,7 @@ window.LoroOrch = (() => {
           ${recommended ? `<span class="badge badge-secondary badge-sm text-on-primary-container">${esc(t('Recommended'))}</span>` : ''}
           ${chosen ? `<span class="badge badge-info badge-sm text-on-secondary-container">${esc(t('This one was applied'))}</span>` : ''}
         </div>
-        <span class="font-code text-[11.5px] text-on-surface-variant truncate">${esc([engineName(item.engine), item.model, item.executor_id].filter(Boolean).join(' · '))}</span>
+        <span class="font-code text-[11.5px] text-on-surface-variant truncate">${esc([engineName(item.engine), LoroModels.current(item.model), item.executor_id].filter(Boolean).join(' · '))}</span>
         ${item.failed ? `<span class="font-body text-[12px] text-error break-words">${esc(t('The executor failed: {}').replace('{}', item.error || ''))}</span>` : ''}
       </header>
       ${block(t('Git summary'), summary)}
@@ -580,7 +580,7 @@ window.LoroOrch = (() => {
         ${items.map((item) => `<span class="flex items-start gap-2 rounded-lg border border-outline-variant/60 bg-surface-container-low px-2.5 py-1.5">
           <span class="font-code text-[11px] text-on-surface-variant shrink-0 pt-0.5">${esc(item.n)}</span>
           <span class="min-w-0 flex-1"><span class="block font-body text-[13px] text-on-surface break-words" title="${esc(item.instruction)}">${esc(item.title)}</span>
-            <span class="block truncate font-code text-[11px] text-on-surface-variant">${esc([item.executor_id, engineName(item.engine), item.model].filter(Boolean).join(' · ') || t('No executor available now'))}</span>
+            <span class="block truncate font-code text-[11px] text-on-surface-variant">${esc([item.executor_id, engineName(item.engine), LoroModels.current(item.model)].filter(Boolean).join(' · ') || t('No executor available now'))}</span>
             ${item.after?.length ? `<span class="block font-body text-[11px] text-on-surface-variant">${esc(t(`Waits for: ${item.after.join(', ')}`))}</span>` : ''}
             ${item.unavailable ? `<span class="block font-body text-[11px] text-warning">${esc(item.unavailable)}</span>` : ''}</span></span>`).join('')}</li>`;
     }).join('');
@@ -712,7 +712,7 @@ window.LoroOrch = (() => {
   function reportLines(r) {
     const name = engineName(r.engine);
     const files = r.files || [];
-    const note = [r.model, usageShort(r.usage)].filter(Boolean).join(' · ');
+    const note = [LoroModels.name(r.model), usageShort(r.usage)].filter(Boolean).join(' · ');
     // The final review is not a task: its card has no «View task» (it would open another executor's task).
     const task = { delegationId: r.review ? undefined : r.delegation_id, note };
     if (r.skipped) return [eventLine('block', LoroI18n.t('Task not started'), r.text, { tone: 'warning' })];
@@ -819,6 +819,7 @@ window.LoroOrch = (() => {
         if (m.meta?.questions?.length) a.questions = m.meta.questions;
         if (m.meta?.plan) a.plan = m.meta.plan;  // 73: the plan, with its status
         if (m.meta?.versions) a.versions = m.meta.versions;  // 67: the versions, with their status
+        if (m.meta?.review_state) a.reviewState = m.meta.review_state;  // the badge of the adversarial review
         a.atts = withSentFiles(a.atts, m.meta?.attachments || []);  // C-47: files the principal sent, as downloads
         continue;
       }
@@ -923,7 +924,7 @@ window.LoroOrch = (() => {
       case 'status':
         if (role === 'executor' && last) {
           if (LoroReviewSteps.isGeneric(ev)) return;  // the engine's bare «agent response» marker is no step
-          const formatted = formatStepEvent(ev.tool_name || ev.state || 'Trabajando', ev.detail || '', ev.label, ev.icon);
+          const formatted = formatStepEvent(ev.tool_name || ev.state || LoroI18n.t('Working'), ev.detail || '', ev.label, ev.icon);
           // Parallel tasks interleave their steps (even two of the same executor): the key is the task (`delegation_id`),
           // its attempt (each executor replacement) and the step; an old event without it falls back to executor + round.
           const key = ev.delegation_id
@@ -962,6 +963,7 @@ window.LoroOrch = (() => {
         return;
       case 'done': {
         if (last) LoroReviewSteps.finish(last.steps);  // a review that could not run leaves no verdict: its spinner stops
+        if (last && ev.review_state) last.reviewState = ev.review_state;  // the badge of the adversarial review
         // The orchestrator shows its own meter and notice (C-48), not the chat's ones.
         const { compact_hint: hint, context_usage: gauge, context_notice: notice, ...rest } = ev;
         handleWsEvent({ ...rest, conversation_id: ev.orchestration_id || activeConversationId });
@@ -1531,7 +1533,7 @@ window.LoroOrch = (() => {
 
   // ----- configuration (house panel) ----------------------------------------------------------
 
-  const EFFORTS = [['', 'Auto'], ['low', 'Baja'], ['medium', 'Media'], ['high', 'Alta'], ['xhigh', LoroI18n.t('Very high')]];
+  const EFFORTS = [['', 'Auto'], ['low', LoroI18n.t('Low')], ['medium', LoroI18n.t('Medium')], ['high', LoroI18n.t('High')], ['xhigh', LoroI18n.t('Very high')]];
   const AREA_NAMES = { interfaz: 'Interfaces', 'codigo-complejo': LoroI18n.t('Complex code'), 'codigo-sencillo': LoroI18n.t('Simple code'),
     comandos: LoroI18n.t('Commands'), revision: LoroI18n.t('Review'), pruebas: LoroI18n.t('Testing'), documentacion: LoroI18n.t('Documentation'),
     investigacion: LoroI18n.t('Research'), refactor: LoroI18n.t('Refactoring') };
@@ -1673,14 +1675,25 @@ window.LoroOrch = (() => {
         <span class="font-body text-[11px] text-on-surface-variant">${esc(id ? quotaText(id) : LoroI18n.t('The principal does everything'))}</span></button>`).join('');
     };
 
+    // Its engine's own list, by name; free text only while there is none to choose from.
+    const workerModel = (worker, index) => {
+      const list = models[worker.engine] || [];
+      if (!list.length) return `<input data-worker="${index}:model" value="${esc(worker.model || '')}" placeholder="${esc(LoroI18n.t('Engine default'))}" class="${ui.input}">`;
+      const chosen = LoroModels.pinned(list, worker.model || '');
+      const options = [['', LoroI18n.t('Engine default')], ...list.map((m) => [m.id, m.name || m.id]),
+        ...(chosen && !list.some((m) => m.id === chosen) ? [[chosen, LoroModels.current(chosen)]] : [])];
+      return `<select data-worker="${index}:model" class="${ui.select}">${options.map(([id, name]) => `<option value="${esc(id)}" ${id === chosen ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select>`;
+    };
+
     const participant = (role) => {
       const part = state[role];
       if (!part) return '';
       const list = models[part.engine];
+      part.model = LoroModels.pinned(list, part.model);
       const modelOptions = list === undefined ? `<option>${LoroI18n.t('Loading models…')}</option>`
         : [['', LoroI18n.t('Engine default')], ...list.map((m) => [m.id, m.name || m.id])]
           .map(([id, name]) => `<option value="${esc(id)}" ${id === part.model ? 'selected' : ''}>${esc(name)}</option>`).join('');
-      const custom = list && part.model && !list.some((m) => m.id === part.model) ? `<option value="${esc(part.model)}" selected>${esc(part.model)}</option>` : '';
+      const custom = list && part.model && !list.some((m) => m.id === part.model) ? `<option value="${esc(part.model)}" selected>${esc(LoroModels.current(part.model))}</option>` : '';
       return `<div class="grid grid-cols-1 md:grid-cols-2 gap-3">
         <label class="flex flex-col gap-2"><span class="${ui.label}">${LoroI18n.t('Model')}</span>
           <select data-field="${role}:model" class="${ui.select}">${modelOptions}${custom}</select></label>
@@ -1729,7 +1742,7 @@ window.LoroOrch = (() => {
     };
     const suggestionBlocks = (worker) => advice.suggestions.filter((sug) => sug.executor_id === worker.id && sug.model === (worker.model || '')).map((sug) => {
       const key = `${sug.executor_id}:${sug.area}`;
-      const recent = openRecent.has(key) ? `<ul class="mt-2 flex flex-col gap-1">${sug.recent.map((o) => `<li class="font-body text-[11px] text-on-surface-variant">${esc(RATING_LABEL[o.rating] || o.rating)} (${esc(SOURCE_LABEL[o.source] || o.source)}, dificultad ${esc(o.difficulty)})${o.reason ? ` — ${esc(o.reason)}` : ''}</li>`).join('')}</ul>` : '';
+      const recent = openRecent.has(key) ? `<ul class="mt-2 flex flex-col gap-1">${sug.recent.map((o) => `<li class="font-body text-[11px] text-on-surface-variant">${esc(RATING_LABEL[o.rating] || o.rating)} (${esc(SOURCE_LABEL[o.source] || o.source)}, ${esc(LoroI18n.t('difficulty'))} ${esc(o.difficulty)})${o.reason ? ` — ${esc(o.reason)}` : ''}</li>`).join('')}</ul>` : '';
       const good = Math.round(sug.success * 100);
       return `<div class="${ui.note('warning')} flex flex-col gap-2">
         <p><span class="font-semibold">${esc(AREA_NAMES[sug.area] || sug.area)} ${sug.current} → ${sug.proposed} ${LoroI18n.t('suggested')}</span> — ${good} % ${LoroI18n.t('success over')} ${sug.rated} ${LoroI18n.t('rated tasks')}${sug.proposed > sug.current ? '' : `; ${LoroI18n.t('it is struggling')}`}.</p>
@@ -1764,7 +1777,7 @@ window.LoroOrch = (() => {
         ${suggestionBlocks(worker)}${capabilityBlocks(worker)}
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <label class="flex flex-col gap-1"><span class="${ui.label}">${LoroI18n.t('Engine')}</span>${select('engine', [...(engines.includes(worker.engine) ? [] : [[worker.engine, LoroI18n.t(`${engineName(worker.engine)} · not available`)]]), ...engines.map((id) => [id, engineName(id)])], worker.engine)}</label>
-          <label class="flex flex-col gap-1"><span class="${ui.label}">${LoroI18n.t('Model')}</span><input data-worker="${index}:model" list="worker-models-${index}" value="${esc(worker.model || '')}" placeholder="${esc(LoroI18n.t('Engine default'))}" class="${ui.input}"><datalist id="worker-models-${index}">${(models[worker.engine] || []).map((model) => `<option value="${esc(model.id)}">${esc(model.name || model.id)}</option>`).join('')}</datalist></label>
+          <label class="flex flex-col gap-1"><span class="${ui.label}">${LoroI18n.t('Model')}</span>${workerModel(worker, index)}</label>
           <label class="flex flex-col gap-1"><span class="${ui.label}">${LoroI18n.t('Effort')}</span>${select('effort', EFFORTS, worker.effort || '')}</label>
         </div>
         <div class="flex flex-col gap-2"><span class="${ui.label}">${LoroI18n.t('Role')}</span>
@@ -1935,7 +1948,7 @@ window.LoroOrch = (() => {
 
     async function ensureModels(engine) {
       if (!engine || models[engine] !== undefined) return;
-      try { models[engine] = (await json(`/orchestrator/models/${encodeURIComponent(engine)}`)).models || []; } catch (_) { models[engine] = []; }
+      try { models[engine] = LoroModels.remember((await json(`/orchestrator/models/${encodeURIComponent(engine)}`)).models || []); } catch (_) { models[engine] = []; }
       if (view.dialog.isConnected) render();
     }
 

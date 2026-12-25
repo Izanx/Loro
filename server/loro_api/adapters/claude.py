@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 import os
@@ -15,22 +16,28 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID
 
-from .. import i18n, project_secrets, subagents
-from ..config import ServerConfig, env_value, get_default_data_dir
+from .. import i18n, project_secrets, subagents, system_limits
+from ..config import ServerConfig, atomic_write_text, env_value, get_default_data_dir
 from ..engine_paths import find_program
 from ..engines import (
     extract_send_files,
     generate_smart_title,
+    kill_session_leftovers,
+    marked_environment,
     process_group_kwargs,
+    snapshot_descendants,
     strip_proposal_blocks,
     strip_title_blocks,
     terminate_process_tree,
 )
-from .approvals import Approvals
+from ..quota_errors import SAFETY_CUT, classify_error
+from . import claude_models
+from .approvals import PERMISSION_FULL_CHARS, Approvals
 from .base import AgentCapabilities, AgentRunContext, strip_wrapper
 from .claude_notices import NoticeStream, notice_failed, split_notices
 from .claude_subagents import (
     RUNNING_STATUSES,
+    BackgroundTasks,
     BackgroundWait,
     activity_of,
     handback,
@@ -42,12 +49,8 @@ from .codex_changes import CodexChanges
 from .usage import expire_elapsed_windows, quota_item, read_json, write_json
 
 DEFAULT_MODEL = "default"
-MODEL_ALIASES = (
-    ("opus", i18n.mark("Claude Opus (latest)")),
-    ("sonnet", i18n.mark("Claude Sonnet (latest)")),
-    ("haiku", i18n.mark("Claude Haiku (latest)")),
-    ("fable", i18n.mark("Claude Fable (latest)")),
-)
+# Only when Claude Code cannot say its models: its own short names, as they are (which version they mean is unknown).
+MODEL_ALIASES = ("opus", "sonnet", "haiku", "fable")
 REASONING_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 CLAUDE_WINDOWS = {
     "five_hour": "5h",
@@ -137,7 +140,8 @@ async def _answer_control(
     elif tool == "AskUserQuestion":  # its form cannot be shown: the question belongs in the answer
         answer = line({"behavior": "deny", "message": "Ask the question in your reply instead."})
     if answer is not None:
-        assert proc.stdin is not None
+        if proc.stdin is None:  # nothing to answer on: this turn does not listen
+            return None
         proc.stdin.write(answer)
         await proc.stdin.drain()
         return None
@@ -223,6 +227,15 @@ def retry_event(event: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _with_error_code(text: str, code: Any) -> str:
+    """The API error's text, plus its code (`rate_limit`, `authentication_failed`) when the text does not say it:
+    a plan limit worded in a way the text patterns miss is still a quota error."""
+    name = str(code).replace("_", " ").strip() if isinstance(code, str) else ""
+    if not name or name == "true" or name.lower() in text.lower() or classify_error(text) in ("quota", "auth"):
+        return text or name
+    return f"{text} ({name})" if text else name
+
+
 def _content_text(content: Any) -> str:
     if isinstance(content, str):
         return content
@@ -254,6 +267,27 @@ def _notice_end(tracker: subagents.SubagentTracker, notice: dict[str, str]) -> l
     return tracker.finish(notice["tool_use_id"], notice_failed(notice), notice["result"], notice["summary"])
 
 
+BACKGROUND_EVENTS = frozenset({"task_started", "task_notification", "background_tasks_changed"})
+
+
+def _background_event(event: dict[str, Any], background: BackgroundTasks, tracker: subagents.SubagentTracker,
+                      tool_steps: dict[str, tuple[int, str, dict[str, Any]]]) -> list[dict[str, Any]]:
+    """A `system` event about a task left in the background: the live set learns it and a subagent's card closes.
+    (A notification of a shell command has no card: the tracker does not know its tool_use id and ignores it.)"""
+    def command_of(tool_use_id: str) -> str:
+        called = tool_steps.get(tool_use_id)
+        return str(called[2].get("command") or "") if called else ""
+
+    events: list[dict[str, Any]] = []
+    for tool_use_id in background.feed(event, command_of):  # left the live list without a notification
+        events += tracker.finish(tool_use_id, False)
+    if event.get("subtype") == "task_notification" and not event.get("owned_by_subagent"):
+        summary = str(event.get("summary") or "")
+        events += tracker.finish(str(event.get("tool_use_id") or ""), str(event.get("status") or "") != "completed",
+                                 summary if event.get("summary_is_report") else "", summary)
+    return events
+
+
 def _record_notices(results: dict[str, dict[str, Any]], launched: set[str], notices: list[dict[str, str]],
                     at: str) -> None:
     """The transcript's way of `_notice_end`: the notice becomes the result of its subagent (a later one wins)."""
@@ -267,6 +301,9 @@ def _record_notices(results: dict[str, dict[str, Any]], launched: set[str], noti
 def _tool_input(part: dict[str, Any]) -> dict[str, Any]:
     value = part.get("input")
     return value if isinstance(value, dict) else {}
+
+
+MAX_COMMAND = 8000  # how much of a command a step keeps (its shown detail is much shorter)
 
 
 def _tool_detail(name: str, args: dict[str, Any]) -> str:
@@ -292,12 +329,20 @@ def _subagent_report(entry: dict[str, Any], part: dict[str, Any]) -> dict[str, A
             "output": _result_output(part.get("content"))}
 
 
+def _parts(message: dict[str, Any]) -> list[dict[str, Any]]:
+    """The pieces of a message; plain text counts as one, and what is not a piece is left out."""
+    content = message.get("content")
+    if isinstance(content, str):
+        return [{"type": "text", "text": content}]
+    return [part for part in content if isinstance(part, dict)] if isinstance(content, list) else []
+
+
 def _feed_subagent(tracker: subagents.SubagentTracker, parent: str, message: dict[str, Any]) -> list[dict[str, Any]]:
     """A message written by the subagent `parent` (its Task's tool_use id): tokens, tools and last words."""
     used = message.get("usage") or {}
     new = sum(int(used.get(k) or 0) for k in ("input_tokens", "cache_creation_input_tokens", "output_tokens"))
     events = tracker.usage(parent, str(message.get("id") or ""), new)
-    for part in message.get("content") or []:
+    for part in _parts(message):
         if not isinstance(part, dict):
             continue
         if part.get("type") == "tool_use":
@@ -362,6 +407,8 @@ def _read_transcript(path: Path, with_subagents: bool = False) -> dict[str, Any]
     turn_started = ""
     compacted = False  # CAP-18: the next message is the first after Claude compacted the conversation
     turn_subs: list[dict[str, Any]] = []  # the subagents launched in the current turn
+    pieces: list[str] = []  # the texts of the answer being read
+    pieces_of: dict[int, list[str]] = {}  # index of an answer -> its texts
     subs_of: dict[int, list[dict[str, Any]]] = {}  # index of an answer -> the subagents of its turn
     results: dict[str, dict[str, Any]] = {}  # Task tool_use id -> how its tool_result (or notice) ended it
     launched: set[str] = set()  # every Task tool_use id so far: its notice may come in a later turn
@@ -380,6 +427,8 @@ def _read_transcript(path: Path, with_subagents: bool = False) -> dict[str, Any]
             continue
         if kind not in {"user", "assistant"} or entry.get("isSidechain") or entry.get("isMeta"):
             continue
+        if kind == "assistant" and (entry.get("isApiErrorMessage") or entry.get("error")):
+            continue  # «You've hit your limit», an expired session…: an error of the API, not something Claude answered
         if entry.get("isCompactSummary"):  # the summary Claude writes for itself, not something the user said
             compacted = True
             continue
@@ -446,7 +495,7 @@ def _read_transcript(path: Path, with_subagents: bool = False) -> dict[str, Any]
         text = text.strip()
         if text:
             if messages and messages[-1]["role"] == "assistant":
-                messages[-1]["text"] += "\n\n" + text
+                pieces.append(text)  # joined at the end: adding to the text each time is quadratic in a very long turn
                 messages[-1]["created_at"] = timestamp
             else:
                 messages.append({
@@ -459,6 +508,7 @@ def _read_transcript(path: Path, with_subagents: bool = False) -> dict[str, Any]
                 })
                 compacted = False
                 answer = messages[-1]
+                pieces = pieces_of[len(messages) - 1] = [text]
                 subs_of[len(messages) - 1] = turn_subs
         if answer is not None and turn_usage:
             # Same figures the live turn reports: new = input + cache write + output.
@@ -466,6 +516,8 @@ def _read_transcript(path: Path, with_subagents: bool = False) -> dict[str, Any]
             answer["processed_tokens"] = sum(p for _, p in turn_usage.values())
     if not messages:
         return {}
+    for index, texts in pieces_of.items():
+        messages[index]["text"] = "\n\n".join(texts)
     if with_subagents:
         files = subagent_files(path) if any(subs_of.values()) else {}
         for index, subs in subs_of.items():
@@ -539,7 +591,6 @@ def _session_file_changes(path: Path) -> list[dict[str, Any]]:
 
 logger = logging.getLogger("loro-api")
 
-PERMISSION_FULL_CHARS = 4000
 
 
 class ClaudeAdapter:
@@ -557,6 +608,7 @@ class ClaudeAdapter:
         # Claude Code only reports plan limits inside a run (`rate_limit_event`), so the
         # latest snapshot is kept on disk and served by get_usage between runs.
         self.limits_file = base / "claude-rate-limits.json"
+        self._headers: dict[Path, tuple[tuple[int, int], dict[str, Any]]] = {}  # transcript -> (its version, its header)
 
     def is_available(self, cfg: ServerConfig) -> bool:
         return resolve_claude_bin(cfg) is not None
@@ -575,7 +627,7 @@ class ClaudeAdapter:
     def _hide(self, conversation_id: str) -> None:
         hidden = self._hidden() | {conversation_id}
         self.state_file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        self.state_file.write_text(json.dumps(sorted(hidden)), encoding="utf-8")
+        atomic_write_text(self.state_file, json.dumps(sorted(hidden)), mode=0o600)
 
     def _session(self, conversation_id: str, with_subagents: bool = False) -> dict[str, Any]:
         if conversation_id in self._hidden():
@@ -606,21 +658,35 @@ class ClaudeAdapter:
         project = (await asyncio.to_thread(self._session, conversation_id)).get("workdir")
         return project if isinstance(project, str) and project else None
 
-    def _recent_sessions(self, limit: int) -> list[dict[str, Any]]:
+    def _recent_sessions(self, limit: int, whole: bool = False) -> list[dict[str, Any]]:
+        """The last conversations; without their messages unless `whole` (then a transcript that did not change since the
+        last list is not read again: reading them all was most of what the list took)."""
         hidden = self._hidden()
-        files = sorted(
-            (path for path in _transcript_files() if path.stem not in hidden),
-            key=lambda path: path.stat().st_mtime,
-            reverse=True,
-        )
+        files: list[tuple[int, int, Path]] = []
+        for path in _transcript_files():
+            if path.stem not in hidden:
+                with contextlib.suppress(OSError):
+                    found = path.stat()
+                    files.append((found.st_mtime_ns, found.st_size, path))
+        files.sort(key=lambda item: item[0], reverse=True)
         sessions = []
-        for path in files:
-            session = _read_transcript(path)
+        for modified, size, path in files:
+            session = _read_transcript(path) if whole else self._header(path, (modified, size))
             if session:
                 sessions.append(session)
                 if len(sessions) >= limit:
                     break
         return sessions
+
+    def _header(self, path: Path, version: tuple[int, int]) -> dict[str, Any]:
+        kept = self._headers.get(path)
+        if kept is None or kept[0] != version:
+            read = _read_transcript(path)
+            kept = (version, {key: read[key] for key in ("id", "title", "workdir", "updated_at")} if read else {})
+            if len(self._headers) > 1000:
+                self._headers.clear()
+            self._headers[path] = kept
+        return kept[1]
 
     async def list_conversations(
         self,
@@ -629,7 +695,7 @@ class ClaudeAdapter:
         query: str = "",
         custom_titles: dict[str, str] | None = None,
     ) -> list[dict[str, str]]:
-        sessions = await asyncio.to_thread(self._recent_sessions, 200 if query else limit)
+        sessions = await asyncio.to_thread(self._recent_sessions, 200 if query else limit, bool(query))
         titles = custom_titles or {}
         needle = query.casefold()
         if needle:
@@ -685,12 +751,14 @@ class ClaudeAdapter:
         return i18n.t("Match in the title") if query in session.get("title", "").casefold() else ""
 
     async def list_models(self, cfg: ServerConfig) -> list[dict[str, str]]:
+        binary = resolve_claude_bin(cfg)
+        found = claude_models.items(await claude_models.catalog(binary), REASONING_EFFORTS) if binary else []
+        if found:
+            return found
         models = [{"id": DEFAULT_MODEL, "name": i18n.t("Claude Code default")}]
-        for alias, name in i18n.localize(MODEL_ALIASES):
-            models.append({"id": alias, "name": name})
-            models.extend(
-                {"id": f"{alias}@{level}", "name": f"{name} ({level})"} for level in REASONING_EFFORTS
-            )
+        for alias in MODEL_ALIASES:
+            models.append({"id": alias, "name": alias})
+            models.extend({"id": f"{alias}@{level}", "name": f"{alias} ({level})"} for level in REASONING_EFFORTS)
         return models
 
     async def get_usage(self, cfg: ServerConfig) -> list[dict[str, Any]]:
@@ -829,6 +897,9 @@ class ClaudeAdapter:
             cmd.extend(["--add-dir", *attachment_dirs])
         if ctx.extra.get("read_only"):
             cmd.extend(read_only_flags())
+        jailed = system_limits.applies(project)
+        if jailed:  # block 13: a sandbox cannot hold another one; Loro's is the outer one
+            cmd.extend(["--settings", json.dumps({"sandbox": {"enabled": False}})])
         mcp = ctx.extra.get("mcp")
         if mcp is not None:
             # Loro's knowledge tools for this turn only; the user's own MCP servers stay loaded.
@@ -852,6 +923,8 @@ class ClaudeAdapter:
             questions=[],
             subagents=[],
             artifacts=[],
+            waiting_background=0,
+            background_labels=[],
         )
         tracker = subagents.SubagentTracker(runtime)
         started = time.monotonic()
@@ -867,9 +940,12 @@ class ClaudeAdapter:
         approvals = Approvals(runtime)
         context_tokens = 0  # what the last request carried: how full the conversation is
         retrying = False  # an `api_retry` was shown and nothing has arrived since
-        wait = BackgroundWait(steps)  # the answer ended but subagents left in the background keep the CLI running
+        wait = BackgroundWait(steps, runtime)  # the answer ended but tasks left in the background keep the CLI running
+        background = BackgroundTasks()  # the commands and subagents the `system` events say are still working
+        timed_out_waiting = False  # the silence limit ran out while only background tasks were left to wait for
         agents: dict[str, str] = {}  # agent id -> the tool_use id of its card (launched, or woken by SendMessage)
         api_error = ""  # an API error the CLI wrote as a message (plan limit, expired login…) and nothing after it
+        refused = False  # Anthropic's safety checks stopped the message (`stop_reason: refusal`) and nothing came after
 
         def append_text(text: str, first: bool) -> str:
             nonlocal response
@@ -883,17 +959,25 @@ class ClaudeAdapter:
                 text = f"{ctx.system_wrapper}{prompt}{file_suffix}"
                 prompt_input.write(text.encode())
                 prompt_input.seek(0)
+                environment, mark = marked_environment(project_secrets.environment(project))
+                launch, environment = system_limits.wrap(
+                    cmd, project, self.engine_id, environment,
+                    read_only=bool(ctx.extra.get("read_only")) or permission_mode == "plan",
+                    grant=ctx.extra.get("mcp")) if jailed else (cmd, environment)
+                if runtime.get("cancel_requested"):  # Stop came in while the turn was being prepared
+                    yield {"type": "cancelled", "message": i18n.t("Run cancelled")}
+                    return
                 proc = await asyncio.create_subprocess_exec(
-                    *cmd,
+                    *launch,
                     cwd=project,
-                    env=project_secrets.environment(project),
+                    env=environment,
                     stdin=asyncio.subprocess.PIPE if listening else prompt_input,
                     stdout=asyncio.subprocess.PIPE,
                     stderr=stderr,
                     limit=16 * 1024 * 1024,
                     **process_group_kwargs(),
                 )
-                ctx.set_active_process(proc, self.engine_id)
+                ctx.set_active_process(proc, self.engine_id, sweep=mark)
                 runtime["running"] = True
                 try:
                     assert proc.stdout is not None
@@ -911,8 +995,8 @@ class ClaudeAdapter:
                         kind = event.get("type")
                         for held in tracker.due():  # a change of a subagent that waited for its turn to speak
                             yield held
-                        if wait.index is not None:  # a subagent of the background ended: one fewer to wait for
-                            for out in wait.update(tracker.running()):
+                        if wait.index is not None:  # something of the background ended: one fewer to wait for
+                            for out in wait.update(tracker.running(), background.commands(), tracker.running_roles()):
                                 yield out
                         if retrying and kind in RETRY_PROGRESS:
                             retrying = False  # the retried request answered: the clients drop the notice
@@ -935,12 +1019,19 @@ class ClaudeAdapter:
                         elif kind == "system" and event.get("subtype") == "api_retry":
                             retrying = True
                             yield retry_event(event)
+                        elif kind == "system" and event.get("subtype") in BACKGROUND_EVENTS:
+                            for out in _background_event(event, background, tracker, tool_steps):
+                                yield out
+                            if wait.index is not None:
+                                for out in wait.update(tracker.running(), background.commands(), tracker.running_roles()):
+                                    yield out
                         elif kind == "stream_event":
                             if event.get("parent_tool_use_id"):
                                 continue
                             inner = event.get("event") or {}
                             if inner.get("type") == "message_start":
                                 current_message = (inner.get("message") or {}).get("id") or ""
+                                refused = False  # another message after a refusal: the turn went on
                             elif inner.get("type") == "content_block_delta":
                                 delta = inner.get("delta") or {}
                                 if delta.get("type") == "text_delta" and delta.get("text"):
@@ -955,6 +1046,15 @@ class ClaudeAdapter:
                                             "type": "delta",
                                             "text": append_text(visible_text, first),
                                         }
+                            elif inner.get("type") == "message_delta" \
+                                    and (inner.get("delta") or {}).get("stop_reason") == "refusal":
+                                refused = True
+                            elif inner.get("type") == "message_delta" \
+                                    and (inner.get("delta") or {}).get("stop_reason") == "end_turn":
+                                # Since 2.1.35x the CLI holds its `result` until what it left in the background ends:
+                                # the answer is over now, so the wait starts here and not at the `result`.
+                                for out in wait.update(tracker.running(), background.commands(), tracker.running_roles()):
+                                    yield out
                             elif inner.get("type") == "message_stop":
                                 # The message ended: what the stream still held was text (or a cut notice).
                                 visible_text, notices = notice_stream.flush()
@@ -976,14 +1076,14 @@ class ClaudeAdapter:
                                 # The request failed (a plan limit, an expired login): Claude Code says it as a
                                 # message, even in a turn a background subagent's end started. It is how the turn
                                 # ends (unless a later answer comes), never words of the answer.
-                                api_error = _content_text(message.get("content")).strip() or str(event.get("error"))
+                                api_error = _with_error_code(_content_text(message.get("content")).strip(), event.get("error"))
                                 continue
                             if any(isinstance(part, dict) and part.get("type") in {"text", "tool_use"}
-                                   for part in message.get("content") or []):
+                                   for part in _parts(message)):
                                 api_error = ""  # answered after the error: it was overcome
                             context_tokens = _context_tokens(message.get("usage")) or context_tokens
                             message_id = message.get("id") or ""
-                            for part in message.get("content") or []:
+                            for part in _parts(message):
                                 part_type = part.get("type")
                                 if part_type == "text" and part.get("text"):
                                     if message_id in streamed_messages:
@@ -1061,14 +1161,16 @@ class ClaudeAdapter:
                                 await asyncio.to_thread(self._save_rate_limits, info)
                         elif kind == "result":
                             result = event
-                            if not event.get("is_error"):  # answered, but the CLI waits for its background subagents
-                                for out in wait.update(tracker.running()):
+                            if not event.get("is_error"):  # answered, but the CLI waits for what is left in the background
+                                for out in wait.update(tracker.running(), background.commands(), tracker.running_roles()):
                                     yield out
                             if listening and proc.stdin is not None:
                                 runtime["active_stdin"] = None  # nobody writes to it any more
                                 proc.stdin.close()  # nothing else to say: let it end
 
                     code = await asyncio.wait_for(proc.wait(), timeout)
+                    if (refused or (result or {}).get("stop_reason") == "refusal") and not runtime["cancel_requested"]:
+                        api_error = api_error or i18n.t(SAFETY_CUT)  # an answer cut halfway is not a finished one
                     # What still ran when the turn ended ends with it; a cut turn leaves its subagents failed.
                     cut = bool(runtime["cancel_requested"] or result is None or result.get("is_error") or api_error)
                     for out in tracker.close(cut):
@@ -1092,16 +1194,29 @@ class ClaudeAdapter:
                             or i18n.t("Claude Code ended without completing the turn ({}).", code),
                         }
                         return
+                except TimeoutError:
+                    # The agent answered and only background tasks were left: the answer is not lost for their silence.
+                    if result is None or result.get("is_error") or wait.index is None or runtime["cancel_requested"]:
+                        raise
+                    timed_out_waiting = True
+                    for out in tracker.close(True):
+                        yield out
+                    for out in wait.close(True):
+                        yield out
                 finally:
-                    await terminate_process_tree(proc)
-                    runtime.update(active_proc=None, running=False, active_stdin=None, pending_permission_id=None)
+                    children = await snapshot_descendants(proc.pid) if timed_out_waiting else []
+                    await terminate_process_tree(proc)  # SIGTERM first: Claude Code stops its own tasks on it
+                    if timed_out_waiting:
+                        await kill_session_leftovers(proc.pid, children, mark)  # what it could not reach
+                    runtime.update(active_proc=None, running=False, active_stdin=None, pending_permission_id=None,
+                                   waiting_background=0, background_labels=[])
         except TimeoutError:
-            for out in tracker.close(True):
+            for out in [*tracker.close(True), *wait.close(True)]:
                 yield out
             yield {"type": "error", "message": i18n.t("Claude Code did not answer in {} seconds.", timeout)}
             return
         except (OSError, ValueError, KeyError) as exc:
-            for out in tracker.close(True):
+            for out in [*tracker.close(True), *wait.close(True)]:
                 yield out
             yield {"type": "error", "message": i18n.t("Could not run Claude Code: {}", exc)}
             return
@@ -1109,6 +1224,10 @@ class ClaudeAdapter:
         final_text = split_notices(response.strip() or str(result.get("result") or "").strip())[0].strip()
         if not final_text and prompt.split()[:1] == ["/compact"]:
             final_text = i18n.t("Conversation compacted.")
+        if timed_out_waiting:
+            note = i18n.t("The background commands were still running after {} minutes and were stopped.",
+                          max(1, round(timeout / 60)))
+            final_text = f"{final_text}\n\n{note}".strip()
         clean_text, downloads = extract_send_files(final_text, ctx.download_registry)
         raw_usage = result.get("usage") or {}
         raw_in = int(raw_usage.get("input_tokens") or 0)
@@ -1198,7 +1317,7 @@ class ClaudeAdapter:
             "started_at": steps[index]["started_at"],
         }
         if name in {"Bash", "PowerShell"}:
-            event["command"] = detail
+            event["command"] = detail[:MAX_COMMAND]
         elif name in EDIT_TOOLS:
             path = args.get("file_path") or args.get("notebook_path")
             if isinstance(path, str):
@@ -1225,6 +1344,8 @@ class ClaudeAdapter:
             "step_index": index,
         }
         if name in {"Bash", "PowerShell"}:
-            event["command"] = event["detail"]
+            # The whole command, not the shortened detail: the proof book and the loop watch read what it ran, and a
+            # test run after a long first part (a file written in the same command) was cut off and not seen.
+            event["command"] = _tool_detail(name, args)[:MAX_COMMAND]
             event["output"] = _result_output(part.get("content"))[-8000:]
         return event

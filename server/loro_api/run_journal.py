@@ -169,6 +169,17 @@ class RunJournal:
             )
             return [dict(r) for r in rows]
 
+    def last_state(self, engine: str, conversation_id: str) -> str | None:
+        """How the last turn of a conversation that is no longer running ended (`finished`, `failed`, `cancelled`,
+        `interrupted`), or None when the journal has none."""
+        with self._connection() as conn:
+            row = conn.execute(
+                """SELECT state FROM runs WHERE engine = ? AND conversation_id = ? AND state != 'running'
+                   ORDER BY started_at DESC LIMIT 1""",
+                (engine, conversation_id),
+            ).fetchone()
+            return str(row["state"]) if row else None
+
     def acknowledge(self, run_id: str) -> bool:
         with self._connection(write=True) as conn:
             return conn.execute("UPDATE runs SET acknowledged = 1 WHERE id = ?", (run_id,)).rowcount > 0
@@ -252,6 +263,12 @@ class TrackedRun:
                 self._pid_recorded = False
 
     async def observe(self, ev: dict[str, Any]) -> None:
+        try:
+            await self._observe(ev)
+        except sqlite3.Error:  # a full disk: the engine goes on working, so its answer must go on too
+            logger.warning("Could not note the progress of turn %s", self.run_id, exc_info=True)
+
+    async def _observe(self, ev: dict[str, Any]) -> None:
         if not self._pid_recorded:
             proc = self.runtime.get("active_proc")
             pid = getattr(proc, "pid", None)

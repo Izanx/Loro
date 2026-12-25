@@ -14,7 +14,7 @@ data class InboxItem(
     val engine: String? = null,
     /** For an undelivered background report («undelivered»): the report to deliver now. */
     @SerialName("report_id") val reportId: String? = null,
-    /** For «proposals»: where they are reviewed, "knowledge" or "orchestrator" (C-54). */
+    /** For «proposals»: where they are reviewed, "knowledge" or "orchestrator" (C-54); for the engine check, "automation". */
     val target: String? = null,
     /** CAP-13, for «team_question»: the team's question only the owner can answer, and its options. */
     @SerialName("question_id") val questionId: String? = null,
@@ -24,6 +24,8 @@ data class InboxItem(
     val team: List<TeamRow> = emptyList(),
     /** For a team adjustment (target «adjustment»): what applying it does, so it is decided from here. */
     val action: InboxAction? = null,
+    /** A post that reads its report aloud: the text to read, once, when «Waiting for you» is opened. */
+    val speech: String = "",
 )
 
 /** A proposed team adjustment decided from «Activity»: an aptitude change (`aptitude`) or a capability marked «Yes» (`capability`). */

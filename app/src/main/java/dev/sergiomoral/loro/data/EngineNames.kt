@@ -17,5 +17,6 @@ object EngineNames {
         added = added + engines.filter { it.id !in builtIn }.associate { it.id to it.name }
     }
 
-    fun of(id: String): String = builtIn[id] ?: added[id] ?: id
+    /** An engine this phone has not read yet (just added on the server) shows its id with a capital. */
+    fun of(id: String): String = builtIn[id] ?: added[id] ?: id.replaceFirstChar { it.uppercase() }
 }

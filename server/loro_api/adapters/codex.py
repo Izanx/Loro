@@ -15,21 +15,26 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID
 
-from .. import i18n, project_secrets
+from .. import i18n, project_secrets, system_limits
 from ..config import ServerConfig, env_value, get_default_data_dir
 from ..engine_paths import find_program
 from ..engines import (
     extract_send_files,
     generate_smart_title,
+    marked_environment,
     process_group_kwargs,
     read_run_lines,
     terminate_process_tree,
 )
 from ..mcp_grants import ENGINE_TOOL_WAIT_SECONDS, McpGrants
+from ..stream_lines import LIMIT, read_line
+from ..subagents import SubagentTracker
 from .approvals import Approvals
 from .base import AgentCapabilities, AgentRunContext, strip_wrapper
 from .codex_app import turn_events
 from .codex_changes import CodexChanges, read_rollout_patches
+from .codex_subagents import subagent_events
+from .stoppable import unless_stopped
 from .usage import expire_elapsed_windows, quota_item, window_label
 
 DEFAULT_MODEL = "default"
@@ -93,7 +98,7 @@ async def _app_server(binary: str, workdir: str) -> AsyncIterator[AppServerReque
         request_id += 1
         await send({"id": request_id, "method": method, "params": params})
         assert proc.stdout is not None
-        while line := await proc.stdout.readline():
+        while line := await read_line(proc.stdout):
             reply = _json_object(line)
             if reply.get("id") == request_id:
                 result = reply.get("result")
@@ -128,7 +133,7 @@ async def _compact_thread(binary: str, workdir: str, thread_id: str) -> None:
 
     async def reply(request_id: int) -> dict[str, Any]:
         assert proc.stdout is not None
-        while line := await proc.stdout.readline():
+        while line := await read_line(proc.stdout):
             message = _json_object(line)
             if message.get("id") == request_id:
                 if message.get("error"):
@@ -146,7 +151,7 @@ async def _compact_thread(binary: str, workdir: str, thread_id: str) -> None:
             await send({"id": 3, "method": "thread/compact/start", "params": {"threadId": thread_id}})
             await reply(3)
             assert proc.stdout is not None
-            while line := await proc.stdout.readline():
+            while line := await read_line(proc.stdout):
                 if _json_object(line).get("method") == "turn/completed":
                     return
             raise RuntimeError(i18n.t("Codex could not compact the conversation."))
@@ -169,7 +174,15 @@ async def _model_catalog(binary: str, workdir: str) -> list[dict[str, Any]]:
             catalog.extend(item for item in result.get("data", []) if isinstance(item, dict))
             cursor = result.get("nextCursor")
             if not cursor:
-                return catalog
+                break
+        # Which one «default» is: the owner's own in Codex's settings, or else the one Codex recommends.
+        try:
+            chosen = str(((await request("config/read", {"includeLayers": False})).get("config") or {}).get("model") or "")
+        except (RuntimeError, TimeoutError):  # an older Codex without that request, or slow: the list read is still good
+            chosen = ""
+        for item in catalog:
+            item["loroDefault"] = item.get("model") == chosen if chosen else bool(item.get("isDefault"))
+        return catalog
 
 
 
@@ -309,6 +322,10 @@ def _plan_steps(item: dict[str, Any]) -> list[dict[str, str]]:
     ]
 
 
+# Codex 0.180 wraps these tools in a `tool_call` item and also sends their richer item (`exec` → `command_execution`).
+_TOOL_CALLS_WITH_ITEM = frozenset({"exec"})
+
+
 def _status_event(kind: str, item: dict[str, Any]) -> dict[str, Any] | None:
     item_type = item.get("type")
     if item_type == "reasoning":
@@ -325,12 +342,18 @@ def _status_event(kind: str, item: dict[str, Any]) -> dict[str, Any] | None:
             "call_mcp_tool",
             " / ".join(filter(None, (item.get("server"), item.get("tool")))),
         )
+        if item.get("progress") and kind != "item.completed":  # Codex 0.180: how a long MCP task goes
+            detail = f"{detail} · {item['progress']}"
     elif item_type == "web_search":
         tool, detail = "search_web", item.get("query", "")
     elif item_type == "collab_tool_call":  # Codex's subagents
         tool, detail = str(item.get("tool") or "spawn_agent"), str(item.get("prompt") or "")
     elif item_type == "todo_list":
         tool, detail = "update_plan", ""
+    elif item_type == "tool_call":  # Codex 0.180: a built-in tool, only its name (never its input)
+        if item.get("tool") in _TOOL_CALLS_WITH_ITEM:
+            return None  # its `command_execution` comes too, with the command and the output: one step, not two
+        tool, detail = str(item.get("tool") or "tool"), ""
     else:
         return None
     phase = "DONE" if kind == "item.completed" else "RUNNING"
@@ -357,7 +380,7 @@ class CodexAdapter:
     engine_id = "codex"
     display_name = "Codex CLI"
     capabilities = AgentCapabilities(native_search=True, keeps_workdir=True, supports_diff_revert=True, supports_quotas=True,
-                                     supports_interactive_permissions=True, read_only_mode=True)
+                                     supports_interactive_permissions=True, read_only_mode=True, supports_subagents=True)
 
     def __init__(self, data_dir: Path | None = None) -> None:
         self.sessions_dir = (data_dir or get_default_data_dir()) / "codex-sessions"
@@ -576,6 +599,8 @@ class CodexAdapter:
             if not isinstance(slug, str) or not slug or item.get("hidden"):
                 continue
             name = item.get("displayName") or slug
+            if item.get("loroDefault"):
+                models[0]["name"] = f"{i18n.t('Codex default')} · {name}"
             efforts = [
                 option["reasoningEffort"]
                 for option in item.get("supportedReasoningEfforts", [])
@@ -696,9 +721,13 @@ class CodexAdapter:
                     binary = resolve_codex_bin(cfg)
                     if not binary:
                         raise RuntimeError(i18n.t("Codex could not compact the conversation."))
-                    await _compact_thread(binary, workdir or cfg.default_workdir, conversation_id)
+                    finished = await unless_stopped(
+                        ctx.runtime, _compact_thread(binary, workdir or cfg.default_workdir, conversation_id))
                 except (OSError, TimeoutError, RuntimeError):
                     yield {"type": "error", "message": i18n.t("Codex could not compact the conversation.")}
+                    return
+                if not finished:
+                    yield {"type": "cancelled", "message": i18n.t("Run cancelled")}
                     return
                 text = i18n.t("Conversation compacted.")
                 yield {"type": "delta", "text": text}
@@ -766,6 +795,10 @@ class CodexAdapter:
         silent = bool(ctx.extra.get("detached")) and not ctx.extra.get("asks_owner")
         asking = safe and mode != "plan" and not silent
         sandbox = "read-only" if safe or mode == "plan" else settings.permission
+        held = system_limits.applies(project)
+        held_read_only = held and sandbox == "read-only" and not asking
+        if held:  # block 13: Codex's own sandbox cannot run inside Loro's; Loro's holds it (read-only included)
+            sandbox = "danger-full-access"
         images = [path for path in attachments if path.suffix.lower() in IMAGE_EXTENSIONS]
         if asking:
             cmd = [binary, "app-server"]
@@ -820,6 +853,7 @@ class CodexAdapter:
             subagents=[],
             artifacts=[],
         )
+        team = SubagentTracker(runtime)  # its subagents, by thread id
         started = time.monotonic()
         started_at = datetime.now(UTC).isoformat()
         timeout = ctx.cfg.engine("codex").timeout_seconds
@@ -834,17 +868,25 @@ class CodexAdapter:
             with tempfile.TemporaryFile() as prompt_input, tempfile.TemporaryFile() as stderr:
                 prompt_input.write(f"{ctx.system_wrapper}{prompt}{file_suffix}".encode())
                 prompt_input.seek(0)
+                marked, mark = marked_environment(project_secrets.environment(
+                    project, {**os.environ, **(McpGrants.external_environment(mcp) if mcp is not None else {})}))
+                launch, environment = system_limits.wrap(
+                    cmd, project, self.engine_id, marked,
+                    read_only=held_read_only, grant=mcp)
+                if runtime.get("cancel_requested"):  # Stop came in while the turn was being prepared
+                    yield {"type": "cancelled", "message": i18n.t("Run cancelled")}
+                    return
                 proc = await asyncio.create_subprocess_exec(
-                    *cmd,
+                    *launch,
                     cwd=project,
-                    env=project_secrets.environment(project, {**os.environ, **(McpGrants.external_environment(mcp) if mcp is not None else {})}),
+                    env=environment,
                     stdin=asyncio.subprocess.PIPE if asking else prompt_input,
                     stdout=asyncio.subprocess.PIPE,
                     stderr=stderr,
-                    limit=4 * 1024 * 1024,
+                    limit=LIMIT,
                     **process_group_kwargs(),
                 )
-                ctx.set_active_process(proc, self.engine_id)
+                ctx.set_active_process(proc, self.engine_id, sweep=mark)
                 runtime["running"] = True
                 try:
                     assert proc.stdout is not None
@@ -852,7 +894,8 @@ class CodexAdapter:
                         runtime["active_stdin"] = proc.stdin
                         source = turn_events(
                             proc, approvals, timeout, resume=str(cid or ""),
-                            thread={"cwd": str(project), "approvalPolicy": "untrusted", "sandbox": "workspace-write",
+                            thread={"cwd": str(project), "approvalPolicy": "untrusted",
+                                    "sandbox": "danger-full-access" if held else "workspace-write",
                                     **({"model": slug} if slug != DEFAULT_MODEL else {})},
                             turn={"input": [{"type": "text", "text": f"{ctx.system_wrapper}{prompt}{file_suffix}"},
                                             *({"type": "localImage", "path": str(path)} for path in images)]},
@@ -881,6 +924,8 @@ class CodexAdapter:
                             yield {"type": "delta", "text": delta}
                         elif kind in {"item.started", "item.updated", "item.completed"}:
                             item = event["item"]
+                            for sub_event in subagent_events(team, kind, item) + team.due():
+                                yield sub_event
                             plan = _plan_steps(item)
                             if plan:
                                 runtime["checklist"] = plan
@@ -922,6 +967,8 @@ class CodexAdapter:
 
                     # The app-server stays up after a turn: it is stopped below, once the events said how it went.
                     code = 0 if asking else await asyncio.wait_for(proc.wait(), timeout)
+                    for sub_event in team.close(bool(runtime["cancel_requested"] or code or error)):
+                        yield sub_event
                     if runtime["cancel_requested"]:
                         yield {"type": "cancelled", "message": i18n.t("Run cancelled")}
                         return
@@ -970,6 +1017,7 @@ class CodexAdapter:
                     "created_at": now,
                     "tokens": usage["total_tokens"],
                     "steps": steps,
+                    **({"subagents": list(runtime["subagents"])} if runtime["subagents"] else {}),
                 },
             ]
         )

@@ -96,7 +96,7 @@ class FossQrScannerActivity : ComponentActivity() {
                     .align(Alignment.TopEnd)
                     .padding(16.dp)
             ) {
-                Icon(Icons.Rounded.Close, contentDescription = "Cerrar", tint = Color.White)
+                Icon(Icons.Rounded.Close, contentDescription = tr("Close"), tint = Color.White)
             }
             Text(
                 text = tr("Point at the Loro /setup QR code"),

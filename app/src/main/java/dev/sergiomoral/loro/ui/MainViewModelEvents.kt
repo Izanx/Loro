@@ -1,5 +1,7 @@
 package dev.sergiomoral.loro.ui
 
+import dev.sergiomoral.loro.util.TaskMonitorService
+import dev.sergiomoral.loro.network.branchContext
 import dev.sergiomoral.loro.ui.i18n.tr
 import android.net.Uri
 import androidx.lifecycle.viewModelScope
@@ -64,6 +66,24 @@ internal fun MainViewModel.followRemoteTurn(items: List<ActivityItem>) {
     }
 }
 
+/** A turn started in another conversation while this one is open: the bar with «Follow» appears then, not on the next reload. */
+private fun MainViewModel.showRunElsewhere(items: List<ActivityItem>) {
+    val state = _uiState.value
+    val chat = state.activeConversationId
+    val elsewhere = if (isOrchestrating() || state.isSwitchingEngine) null else conversationElsewhere(items, chat, state.backgroundRun?.conversationId)
+    if (elsewhere == null) {
+        if (state.backgroundRun != null) _uiState.update { it.copy(backgroundRun = null) }
+        return
+    }
+    if (state.backgroundRun?.conversationId == elsewhere) return
+    val s = state.settings
+    viewModelScope.launch {
+        val run = catchingNonCancellation { api.fetchStatus(activeBaseUrl(s), s.apiToken, elsewhere) }.getOrNull()?.activeRun
+        if (run?.running != true || run.conversationId != elsewhere) return@launch
+        _uiState.update { if (it.activeConversationId == chat && !it.isSwitchingEngine) it.copy(backgroundRun = run) else it }
+    }
+}
+
 internal fun MainViewModel.handleWsEvent(ev: WsEvent) {
     if (ev.type == "queue") {
         // A server of another version may send an item without an id or prompt: skip it instead of closing the app.
@@ -75,6 +95,7 @@ internal fun MainViewModel.handleWsEvent(ev: WsEvent) {
         val items = ev.items.mapNotNull { runCatching { eventJson.decodeFromJsonElement(ActivityItem.serializer(), it) }.getOrNull() }
         _uiState.update { it.copy(activity = items) }
         followRemoteTurn(items)
+        showRunElsewhere(items)
         return
     }
     if (ev.type == "queue_started") {
@@ -134,7 +155,7 @@ internal fun MainViewModel.handleWsEvent(ev: WsEvent) {
                     } else st.queuedPrompts,
                     messages = st.messages.map {
                         if (it.id == msgId) it.copy(statusHint = tr("Thinking…")) else it
-                    }
+                    }.let { shown -> if (ev.taskStateResumed) markResumedState(shown) else shown }
                 )
             }
         }
@@ -276,6 +297,7 @@ internal fun MainViewModel.handleWsEvent(ev: WsEvent) {
                 )
             }
         }
+        "loop_suspected" -> handleLoopSuspected(ev, msgId)
         "retrying" -> {
             // UX-5: the engine waits to retry a request (rate limit, overloaded); cleared when the answer comes.
             val hint = if (ev.active == false) tr("Thinking…") else retryStatusHint(ev.reason, ev.errorStatus, ev.attempt, ev.maxRetries)
@@ -455,6 +477,8 @@ internal fun MainViewModel.handleWsEvent(ev: WsEvent) {
                                     processedTokensUsed = procTokens,
                                     durationSeconds = resolvedDur,
                                     sandbox = ev.sandbox,
+                                    proof = ev.proof,
+                                    contract = ev.contract,
                                     turnOutcome = ChatTurnOutcome.DONE,
                                 )
                             } else {
@@ -492,6 +516,8 @@ internal fun MainViewModel.handleWsEvent(ev: WsEvent) {
                                         tokensUsed = tokens,
                                         processedTokensUsed = procTokens,
                                         sandbox = ev.sandbox,
+                                        proof = ev.proof,
+                                        contract = ev.contract,
                                         turnOutcome = ChatTurnOutcome.DONE,
                                     )
                                 } else it
@@ -584,7 +610,7 @@ internal fun MainViewModel.offerAfterReadOnly(canCopy: Boolean) {
     val asked = lastSent ?: QueuedPrompt(
         prompt = lastPromptSent ?: st.messages.lastOrNull { it.role == MessageRole.USER }?.text ?: return,
         conversationId = st.activeConversationId, engine = st.activeEngine, nodeId = st.settings.activeNode.id,
-        workdir = st.activeWorkdir,
+        workdir = st.activeWorkdir, model = st.activeModel, mode = st.activeMode, effort = st.activeEffort,
     )
     val reason = tr("The project is busy with other work, so this answer could only read. It can wait until the project is free, go on in a copy, or stop the other work.")
     _uiState.update {
@@ -630,6 +656,7 @@ fun MainViewModel.dismissCopyOffer() {
     _uiState.update {
         it.copy(copyOffer = null, inputText = offer.refused.prompt, pendingAttachments = offer.refused.attachments)
     }
+    saveDraft(_uiState.value.activeConversationId, offer.refused.prompt)
 }
 
 /** A new conversation gets the history and the message; its project being busy, it works in a copy. */
@@ -688,6 +715,9 @@ internal fun MainViewModel.leaveRunningChat() {
     shownStreamId = null
     lastSent = null
     unackedSend = null
+    pendingAfterCancel?.let { waiting ->  // its stop was not confirmed yet: it goes back to the queue instead of being lost (B2)
+        _uiState.update { it.copy(queuedPrompts = listOf(waiting) + it.queuedPrompts) }
+    }
     pendingAfterCancel = null
     if (_uiState.value.isStreaming) {
         silenceForInterruption()
@@ -776,7 +806,8 @@ internal fun MainViewModel.failActiveAssistant(rawError: String, quota: Boolean 
 }
 
 internal fun MainViewModel.notifyBackground(title: String, message: String, enabled: Boolean) {
-    if (isInForeground || !enabled) return
+    // While the background watch runs, it is the one that tells: the same thing must not be announced twice (B5).
+    if (isInForeground || !enabled || TaskMonitorService.watching) return
     val state = _uiState.value
     val project = state.activeWorkdir.substringAfterLast('/').trim()
     val body = if (state.settings.client.privateNotifications || project.isBlank()) message else "$project · $message"

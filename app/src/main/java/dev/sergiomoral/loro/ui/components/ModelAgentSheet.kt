@@ -3,6 +3,8 @@ package dev.sergiomoral.loro.ui.components
 import dev.sergiomoral.loro.ui.LocalStartFolded
 import dev.sergiomoral.loro.ui.i18n.tr
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.material3.HorizontalDivider
@@ -94,11 +96,12 @@ internal data class BaseModelGroup(
 )
 
 private val variantRegex = Regex("^(.*?)\\s*\\(([^)]+)\\)$")
-private val knownLevels = setOf("low", "medium", "high", "xhigh", "max", "minimal", "none", "default")
+private val knownLevels = setOf("low", "medium", "high", "xhigh", "max", "ultra", "minimal", "none", "default")
 
-private fun defaultFamily(engineId: String): String = when (engineId) {
-    "agy" -> "Gemini 4"
-    "claude" -> "Claude 5.5"
+/** The heading of the list: whose models they are, not a version (each model says its own in its name). */
+private fun familyOf(engineId: String): String = when (engineId) {
+    "agy" -> "Antigravity"
+    "claude" -> "Claude"
     "codex" -> "Codex"
     "opencode" -> "OpenCode"
     else -> "Models"
@@ -107,20 +110,20 @@ private fun defaultFamily(engineId: String): String = when (engineId) {
 internal fun groupBaseModels(models: List<ModelItem>, engineId: String): List<BaseModelGroup> {
     val grouped = linkedMapOf<String, MutableList<ModelVariant>>()
     models.forEach { item ->
-        // Only a real level splits a name: «Claude Opus (latest)» is a whole name, not the level «latest» of «Claude Opus».
-        val m = variantRegex.matchEntire(item.name.trim())?.takeIf { it.groupValues[2].trim().lowercase() in knownLevels }
+        // Only a real level splits a name: «Default (recommended)» is a whole name, not the level «recommended» of «Default».
+        val m = variantRegex.matchEntire(item.name.trim())?.takeIf { it.groupValues[2].trim().lowercase() in knownLevels || '#' in item.id || '@' in item.id }
         val base = m?.groupValues?.get(1)?.trim() ?: item.name.trim()
         val level = m?.groupValues?.get(2)?.trim() ?: "Default"
         grouped.getOrPut(base) { mutableListOf() }.add(ModelVariant(level, item))
     }
-    val levelOrder = mapOf("Low" to 0, "Medium" to 1, "High" to 2, "XHigh" to 3, "Max" to 4)
+    val levelOrder = mapOf("Low" to 0, "Medium" to 1, "High" to 2, "XHigh" to 3, "Max" to 4, "Ultra" to 5)
     return grouped.map { (baseName, variants) ->
         val family = when {
             baseName.contains("Orchestrator", ignoreCase = true) -> "Orchestrator"
-            baseName.contains("Claude", ignoreCase = true) -> "Claude 5.5"
-            else -> defaultFamily(engineId)
+            engineId == "agy" && baseName.contains("Claude", ignoreCase = true) -> "Claude"
+            else -> familyOf(engineId)
         }
-        val sortedVariants = variants.sortedBy { levelOrder[it.level] ?: 99 }
+        val sortedVariants = variants.sortedBy { levelOrder.entries.firstOrNull { e -> e.key.equals(it.level, ignoreCase = true) }?.value ?: 99 }
         BaseModelGroup(baseName = baseName, family = family, variants = sortedVariants)
     }
 }
@@ -358,12 +361,12 @@ fun ModelAgentSheet(
                         val isSelected = grp.baseName == activeBaseGroup?.baseName
                         val icon = when (family) {
                             "Orchestrator" -> OrchestratorIcon
-                            "Claude 5.5" -> Icons.Rounded.Psychology
+                            "Claude" -> Icons.Rounded.Psychology
                             else -> Icons.Rounded.AutoAwesome
                         }
                         val tint = when (family) {
                             "Orchestrator" -> GeminiTeal
-                            "Claude 5.5" -> GeminiViolet
+                            "Claude" -> GeminiViolet
                             else -> GeminiBlue
                         }
                         val levelsSummary = if (grp.variants.size > 1) grp.variants.joinToString(" • ") { tr(it.level) } else ""
@@ -393,13 +396,17 @@ fun ModelAgentSheet(
                                 Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = grp.baseName,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = GeminiText,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = grp.baseName,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = GeminiText,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false)
+                                        )
+                                        if (grp.variants.any { it.item.local }) LocalModelBadge()
+                                    }
                                     val subtitle = when {
                                         isSelected && activeVariant != null && levelsSummary.isNotEmpty() ->
                                             "${tr("Active")}: ${tr(activeVariant.level)}  ($levelsSummary)"
@@ -410,7 +417,7 @@ fun ModelAgentSheet(
                                         text = subtitle,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = if (isSelected) GeminiBlue else GeminiTextMuted,
-                                        maxLines = 1,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
@@ -499,35 +506,27 @@ fun ModelAgentSheet(
                     style = MaterialTheme.typography.labelMedium,
                     color = GeminiTextMuted
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    ModeCard(
-                        title = "Auto",
-                        subtitle = "Runs directly",
-                        icon = Icons.Rounded.Bolt,
-                        selected = activeMode == "auto",
-                        onClick = { onSelectMode("auto") },
-                        modifier = Modifier.weight(1f)
-                    )
-                    ModeCard(
-                        title = "Plan",
-                        subtitle = "Plans first",
-                        icon = Icons.Rounded.Checklist,
-                        selected = activeMode == "plan",
-                        onClick = { onSelectMode("plan") },
-                        modifier = Modifier.weight(1f)
-                    )
-                    if (!isOpenCode) {
-                        ModeCard(
-                            title = "Edits",
-                            subtitle = "Accepts edits",
-                            icon = Icons.Rounded.Verified,
-                            selected = activeMode == "accept-edits",
-                            onClick = { onSelectMode("accept-edits") },
-                            modifier = Modifier.weight(1f)
-                        )
+                val modes = listOfNotNull(
+                    ModeChoice("auto", "Auto", "Runs directly", Icons.Rounded.Bolt),
+                    ModeChoice("plan", "Plan", "Plans first", Icons.Rounded.Checklist),
+                    ModeChoice("accept-edits", "Edits", "Accepts edits", Icons.Rounded.Verified).takeIf { !isOpenCode },
+                )
+                // Three in a row; one under another when the text is very large.
+                modes.chunked(if (largeText()) 1 else modes.size).forEach { row ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        row.forEach { mode ->
+                            ModeCard(
+                                title = mode.title,
+                                subtitle = mode.subtitle,
+                                icon = mode.icon,
+                                selected = activeMode == mode.id,
+                                onClick = { onSelectMode(mode.id) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
                 }
             }
@@ -581,6 +580,8 @@ fun ModelAgentSheet(
     }
 }
 
+private class ModeChoice(val id: String, val title: String, val subtitle: String, val icon: ImageVector)
+
 @Composable
 private fun ModeCard(
     title: String,
@@ -628,5 +629,25 @@ private fun ModeCard(
                 overflow = TextOverflow.Ellipsis
             )
         }
+    }
+}
+
+
+/** «Local»: the model runs on the owner's computer (Ollama, LM Studio… through OpenCode), so it has no quota. */
+@Composable
+private fun LocalModelBadge() {
+    Spacer(modifier = Modifier.width(6.dp))
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = GeminiTeal.copy(alpha = 0.16f),
+        border = BorderStroke(1.dp, GeminiTeal.copy(alpha = 0.45f)),
+        modifier = Modifier.semantics { contentDescription = tr("Runs on this computer: no quota.") }
+    ) {
+        Text(
+            text = tr("Local"),
+            style = MaterialTheme.typography.labelSmall,
+            color = GeminiTeal,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+        )
     }
 }

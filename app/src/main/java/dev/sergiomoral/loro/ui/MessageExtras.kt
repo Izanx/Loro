@@ -376,6 +376,9 @@ internal fun InterruptedRunCard(
                 "You asked: “${run.prompt}”", style = MaterialTheme.typography.bodySmall, color = GeminiTextMuted,
                 maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
+            savedNextLine(run.savedNext)?.let { line ->
+                Text(line, style = MaterialTheme.typography.bodySmall, color = GeminiTextMuted)
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 LoroTextButton(onClick = onContinue, style = LoroButtonStyle.Primary) { Text("Continue") }
                 LoroTextButton(onClick = onRelay) { Text("With another agent") }
@@ -432,6 +435,7 @@ internal fun queueWaitText(code: String, paused: Boolean): String = when {
     code == "orchestration" -> tr("Waits for the orchestration to finish")
     code == "other_conversation" -> tr("Waits for another conversation working in this project")
     code == "maintenance" -> tr("Waits for a maintenance task to finish")
+    code == "background_work" -> tr("Waits for background commands to finish")
     code == "behind" -> ""  // obvious: it is in a queue
     code == "held" -> tr("Held back until you go on")
     code == "stopped" -> tr("The queue is stopped: go on to send")
@@ -448,7 +452,7 @@ internal fun QueueButton(
     tint: Color = GeminiTextMuted,
     onClick: () -> Unit,
 ) {
-    NamedIconButton(name = tr(name), onClick = onClick, modifier = Modifier.size(28.dp)) {
+    NamedIconButton(name = tr(name), onClick = onClick, modifier = Modifier.size(36.dp)) {
         Icon(icon, contentDescription = tr(name), tint = tint, modifier = Modifier.size(17.dp))
     }
 }

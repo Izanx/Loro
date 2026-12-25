@@ -8,7 +8,7 @@ dynamic = ["version", "dependencies"]
 description = "Cross-platform bridge server for Loro (AI agent CLI remote control)"
 readme = "README.md"
 license = "MIT"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES*.md", "licenses/*.txt"]
 requires-python = ">=3.11"
 
 [project.scripts]
@@ -24,6 +24,7 @@ include = ["loro_api*"]
 [tool.setuptools.package-data]
 loro_api = [
     "*.txt",
+    "*.json",
     "web/*",
     "web/static/**/*",
     "builtin_skills/**/*",
@@ -74,4 +75,9 @@ follow_untyped_imports = true
 # PyObjC exposes Objective-C classes dynamically (for example NSImage and NSData).
 [[tool.mypy.overrides]]
 module = ["AppKit", "Foundation"]
+ignore_missing_imports = true
+
+# pywinpty (Windows consoles) is only installed on Windows and ships no type information.
+[[tool.mypy.overrides]]
+module = ["winpty"]
 ignore_missing_imports = true

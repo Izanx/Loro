@@ -28,6 +28,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import chrome_proc  # noqa: E402
 from cache_paths import server_python  # noqa: E402
 from capturas_anchos import SAMPLE  # noqa: E402
 from isolated_server_config import isolated_config  # noqa: E402
@@ -69,25 +70,22 @@ CHAT_SCREENS = [
 def main() -> int:
     widths = tuple(int(w) for w in sys.argv[1:]) or WIDTHS
     data = Path(tempfile.mkdtemp())
-    profile = tempfile.mkdtemp()
+    chrome_proc.sweep()  # what an earlier run that was cut off left running
+    profile = chrome_proc.profile_dir()
     (data / "config.json").write_text(json.dumps(isolated_config(TOKEN, str(data), onboarding_completed=False)))
     env = {**os.environ, "LORO_DATA_DIR": str(data), "PYTHONPATH": str(REPO / "server")}
     python = str(server_python())
-    server = subprocess.Popen(
+    server = chrome_proc.start(
         [python, str(REPO / "server/main.py"), "--headless", "--host", "127.0.0.1", "--port", str(PORT)],
-        env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT,
+        env=env, stderr=subprocess.STDOUT,
     )
-    chrome = subprocess.Popen(
-        [CHROME, "--headless=new", f"--remote-debugging-port={CDP_PORT}", f"--user-data-dir={profile}", "about:blank"],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )
+    chrome = chrome_proc.start(
+        [CHROME, "--headless=new", f"--remote-debugging-port={CDP_PORT}", f"--user-data-dir={profile}", "about:blank"])
     try:
         return asyncio.run(run(widths))
     finally:
-        chrome.terminate()
-        server.terminate()
-        server.wait(10)
-        chrome.wait(10)
+        chrome_proc.stop(chrome)
+        chrome_proc.stop(server)
         for folder in (data, profile):
             shutil.rmtree(folder, ignore_errors=True)
 

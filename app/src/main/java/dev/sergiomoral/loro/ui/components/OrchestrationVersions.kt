@@ -2,6 +2,7 @@
 
 package dev.sergiomoral.loro.ui.components
 
+import dev.sergiomoral.loro.util.ModelNames
 import dev.sergiomoral.loro.ui.rememberPersistentItemBoolean
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -84,7 +85,7 @@ internal fun versionsRecommendationLine(set: OrchestrationVersions, engineName: 
 
 /** «engine · model · executor», without empty parts. */
 internal fun versionWho(item: OrchestrationVersion, engineName: (String) -> String): String =
-    listOf(engineName(item.engine), item.model, item.executorId).filter { it.isNotBlank() }.joinToString(" · ")
+    listOf(engineName(item.engine), ModelNames.current(item.model), item.executorId).filter { it.isNotBlank() }.joinToString(" · ")
 
 /** The cost said before anything runs: [count] engines, each doing the whole task, plus the reviewer. */
 internal fun versionsCostText(preview: VersionsPreview, count: Int, engineName: (String) -> String): String {

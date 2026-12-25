@@ -10,7 +10,6 @@ never tested: they always need the owner's «Yes».
 
 from __future__ import annotations
 
-import json
 import threading
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -18,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from . import i18n
+from .json_store import DictFile
 
 OWNER_ONLY = ("install_and_deploy", "publish_changes")  # never tested: only the owner says «Yes»
 CAPABILITY = "capability"  # owner notice kind (C-54)
@@ -94,6 +94,7 @@ class ProbeStore:
 
     def __init__(self, path: Path) -> None:
         self.path = path
+        self._file = DictFile(path)
         self._lock = threading.Lock()
 
     @staticmethod
@@ -101,17 +102,10 @@ class ProbeStore:
         return f"{executor_id}|{project}|{capability}"
 
     def _read(self) -> dict[str, dict[str, Any]]:
-        try:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return {}
-        return data if isinstance(data, dict) else {}
+        return self._file.load()
 
     def _write(self, data: dict[str, dict[str, Any]]) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-        tmp.replace(self.path)
+        self._file.save(data, indent=1)
 
     def recent(self, executor_id: str, project: str, capability: str, engine: str, model: str, mode: str,
                now: datetime | None = None, command: str | None = None) -> ProbeResult | None:

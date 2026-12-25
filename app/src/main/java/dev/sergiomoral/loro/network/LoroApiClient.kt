@@ -1,5 +1,6 @@
 package dev.sergiomoral.loro.network
 
+import dev.sergiomoral.loro.util.ModelNames
 import dev.sergiomoral.loro.data.ContextOptionsResponse
 import dev.sergiomoral.loro.data.ContextPartial
 import dev.sergiomoral.loro.data.Transcription
@@ -8,8 +9,10 @@ import dev.sergiomoral.loro.ui.i18n.tr
 import android.content.Context
 import android.net.Uri
 import dev.sergiomoral.loro.data.StorageUse
+import dev.sergiomoral.loro.data.PostHistory
 import dev.sergiomoral.loro.data.StorageRow
 import dev.sergiomoral.loro.data.ScheduledTasks
+import dev.sergiomoral.loro.data.TeamTemplates
 import dev.sergiomoral.loro.data.ScheduledTask
 import dev.sergiomoral.loro.data.News
 import dev.sergiomoral.loro.data.KnowledgeImported
@@ -124,9 +127,22 @@ import javax.net.ssl.TrustManager
 import javax.net.ssl.X509TrustManager
 
 /** The profile of the orchestrator names another principal: the user must agree before the conversation moves to it. */
+/** A file of a message cannot be read any more: trying again does not help. */
+class UnreadableAttachmentException(message: String) : IOException(message)
+
 class PrincipalChangedException(val to: String) : IOException("The principal of the profile changed")
 
 /** The orchestration is still working: the message was not taken, so it goes back to the queue (C-32). */
+/** The socket address of a server; the scheme may be written in capitals («Https://»). */
+internal fun socketBase(baseUrl: String): String {
+    val clean = baseUrl.trim().trimEnd('/')
+    return when {
+        clean.startsWith("https://", ignoreCase = true) -> "wss://" + clean.drop("https://".length)
+        clean.startsWith("http://", ignoreCase = true) -> "ws://" + clean.drop("http://".length)
+        else -> "wss://$clean"
+    }
+}
+
 class OrchestrationWorkingException : IOException("This orchestration is already working")
 
 /**
@@ -161,9 +177,10 @@ internal const val MAX_DOWNLOAD_BYTES = 256L * 1024 * 1024
 
 /** ADR-21: how much of a server error body goes into an exception (and so into logs and the client report). */
 internal const val MAX_ERROR_BODY = 600
+private const val HTTP_NOT_FOUND = 404
 
 class LoroApiClient {
-    private val json = Json {
+    internal val json = Json {
         ignoreUnknownKeys = true
         isLenient = true
         coerceInputValues = true  // a null where the model has a default takes the default instead of failing
@@ -269,15 +286,10 @@ class LoroApiClient {
     private val socketGeneration = java.util.concurrent.atomic.AtomicInteger()
 
     private fun buildWsUrl(baseUrl: String): String {
-        val clean = baseUrl.trim().trimEnd('/')
-        return when {
-            clean.startsWith("https://") -> "wss://" + clean.removePrefix("https://") + "/ws/chat"
-            clean.startsWith("http://") -> "ws://" + clean.removePrefix("http://") + "/ws/chat"
-            else -> "wss://$clean/ws/chat"
-        }
+        return socketBase(baseUrl) + "/ws/chat"
     }
 
-    private suspend fun getJson(baseUrl: String, token: String, path: String): String =
+    internal suspend fun getJson(baseUrl: String, token: String, path: String): String =
         withContext(Dispatchers.IO) {
             val url = "${baseUrl.trim().trimEnd('/')}$path"
             val req = Request.Builder()
@@ -294,7 +306,7 @@ class LoroApiClient {
             }
         }
 
-    private suspend fun postJson(baseUrl: String, token: String, path: String, jsonBody: String, method: String = "POST"): String =
+    internal suspend fun postJson(baseUrl: String, token: String, path: String, jsonBody: String, method: String = "POST"): String =
         withContext(Dispatchers.IO) {
             val url = "${baseUrl.trim().trimEnd('/')}$path"
             val body = jsonBody.toRequestBody("application/json; charset=utf-8".toMediaType())
@@ -345,9 +357,18 @@ class LoroApiClient {
         suspend fun tasks(): List<ScheduledTask> =
             json.decodeFromString<ScheduledTasks>(getJson(base, token, "/schedules")).tasks
 
+        /** The ready-made posts in the owner's language; null when the server is older and has none. */
+        suspend fun teamTemplates(): List<ScheduledTask>? = try {
+            json.decodeFromString<TeamTemplates>(getJson(base, token, "/team/templates")).templates
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+
         /** The models one engine offers, to choose the one a task asks. */
         suspend fun modelsOf(engine: String): List<ModelItem>? =
-            catchingNonCancellation { json.decodeFromString<ModelsResponse>(getJson(base, token, "/orchestrator/models/${Uri.encode(engine)}")).models }
+            catchingNonCancellation { json.decodeFromString<ModelsResponse>(getJson(base, token, "/orchestrator/models/${Uri.encode(engine)}")).models.also { ModelNames.learn(it) } }
                 .getOrNull()  // null: the list could not be loaded (an empty one is a real answer)
 
         suspend fun createTask(fields: JsonObject) {
@@ -376,6 +397,70 @@ class LoroApiClient {
                 put("reset_at", JsonPrimitive(resetAt))
             }
             postJson(base, token, "/schedules/resume", body.toString())
+        }
+
+        /** The three histories of a post: experience, performance by model and authorised autonomy. */
+        suspend fun postHistory(id: String): PostHistory =
+            json.decodeFromString(getJson(base, token, "/team/posts/${Uri.encode(id)}/history"))
+
+        /** The owner's answer to «let it apply by itself in this folder». */
+        suspend fun answerProposal(id: String, accept: Boolean) {
+            val body = buildJsonObject { put("accept", JsonPrimitive(accept)) }
+            postJson(base, token, "/team/posts/${Uri.encode(id)}/proposal", body.toString())
+        }
+
+        /** «More engines (ACP)» (block 12): the catalogue of agents Loro knows how to start. */
+        suspend fun acpCatalog(): dev.sergiomoral.loro.data.AcpCatalog? = catchingNonCancellation {
+            json.decodeFromString<dev.sergiomoral.loro.data.AcpCatalog>(getJson(base, token, "/engines/acp"))
+        }.getOrNull()  // null: a server without the catalogue
+
+        suspend fun addAcpEngine(id: String) {
+            postJson(base, token, "/engines/acp/${Uri.encode(id)}", "{}")
+        }
+
+        suspend fun removeAcpEngine(id: String) {
+            postJson(base, token, "/engines/acp/${Uri.encode(id)}", "{}", method = "DELETE")
+        }
+
+        /** «System limits» (block 13); null: a server without them. */
+        suspend fun systemLimits(): dev.sergiomoral.loro.data.SystemLimits? = catchingNonCancellation {
+            json.decodeFromString<dev.sergiomoral.loro.data.SystemLimits>(getJson(base, token, "/security/limits"))
+        }.getOrNull()
+
+        /** One change (`mode`, `network`, `allow_host` or `remove_host`); loosening is refused away from the computer. */
+        suspend fun changeSystemLimits(change: kotlinx.serialization.json.JsonObject): dev.sergiomoral.loro.data.SystemLimits =
+            json.decodeFromString(postJson(base, token, "/security/limits", change.toString(), method = "PUT"))
+
+        /** «Compare models» (block 11): the reports, whether one is running and the night switch. */
+        suspend fun comparisons(): dev.sergiomoral.loro.data.Comparisons? = catchingNonCancellation {
+            json.decodeFromString<dev.sergiomoral.loro.data.Comparisons>(getJson(base, token, "/models/comparisons"))
+        }.getOrNull()  // null: a server without comparisons
+
+        suspend fun startComparison(project: String, a: Pair<String, String>, b: Pair<String, String>, cases: Int) {
+            val side = { s: Pair<String, String> -> buildJsonObject { put("engine", JsonPrimitive(s.first)); put("model", JsonPrimitive(s.second)) } }
+            val body = buildJsonObject {
+                put("project", JsonPrimitive(project)); put("cases", JsonPrimitive(cases)); put("a", side(a)); put("b", side(b))
+            }
+            postJson(base, token, "/models/comparisons", body.toString())
+        }
+
+        suspend fun stopComparison() {
+            postJson(base, token, "/models/comparisons/stop", "{}")
+        }
+
+        /** The owner's answer to «use the model that won in those posts». */
+        suspend fun answerComparison(id: String, accept: Boolean) {
+            postJson(base, token, "/models/comparisons/${Uri.encode(id)}/${if (accept) "adopt" else "dismiss"}", "{}")
+        }
+
+        suspend fun setCompareNewModels(enabled: Boolean) {
+            val body = buildJsonObject { put("automation", buildJsonObject { put("compare_new_models", JsonPrimitive(enabled)) }) }
+            postJson(base, token, "/config", body.toString(), method = "PUT")
+        }
+
+        /** Stops the run that is going on; the task keeps its next time. */
+        suspend fun stopTask(id: String) {
+            postJson(base, token, "/schedules/${Uri.encode(id)}/stop", "{}")
         }
 
         suspend fun runTask(id: String) {
@@ -517,8 +602,9 @@ class LoroApiClient {
         suspend fun checkpoints(conversationId: String): dev.sergiomoral.loro.data.CheckpointList =
             json.decodeFromString(getJson(base, token, "/turns/checkpoints?" + query("conversation_id" to conversationId, "workdir" to project)))
 
-        suspend fun restoreCheckpoint(conversationId: String, index: Int): dev.sergiomoral.loro.data.CheckpointRestored {
-            val payload = JsonObject(fields("workdir" to project, "conversation_id" to conversationId) + ("index" to JsonPrimitive(index)))
+        suspend fun restoreCheckpoint(conversationId: String, index: Int, reason: String = ""): dev.sergiomoral.loro.data.CheckpointRestored {
+            val payload = JsonObject(fields("workdir" to project, "conversation_id" to conversationId) + ("index" to JsonPrimitive(index)) +
+                (if (reason.isBlank()) emptyMap() else mapOf("reason" to JsonPrimitive(reason))))
             return json.decodeFromString(postJson(base, token, "/turns/restore", payload.toString()))
         }
 
@@ -649,8 +735,15 @@ class LoroApiClient {
     }
 
     /** [conversationId]: whose turn `activeRun` describes (by default, the chat the server session is on). */
-    suspend fun fetchStatus(baseUrl: String, token: String, conversationId: String? = null): StatusResponse {
-        val raw = getJson(baseUrl, token, "/status" + conversationQuery(conversationId, "?"))
+    /**
+     * `/status`; [conversationId] says whose turn `activeRun` describes. A new chat without an id yet passes its
+     * [workdir] instead: then `activeRun` is only the new conversation working there, never another client's chat.
+     */
+    suspend fun fetchStatus(baseUrl: String, token: String, conversationId: String? = null, workdir: String? = null, engine: String? = null): StatusResponse {
+        val query = conversationQuery(conversationId, "?").ifEmpty {
+            workdir?.takeIf { it.isNotBlank() }?.let { "?workdir=${URLEncoder.encode(it, "UTF-8")}" + engine?.let { e -> "&engine=${URLEncoder.encode(e, "UTF-8")}" }.orEmpty() }.orEmpty()
+        }
+        val raw = getJson(baseUrl, token, "/status$query")
         return json.decodeFromString(raw)
     }
 
@@ -673,9 +766,15 @@ class LoroApiClient {
     private fun engineParam(engine: String?, first: Boolean = false): String =
         if (engine.isNullOrBlank()) "" else "${if (first) "?" else "&"}engine=${java.net.URLEncoder.encode(engine, "UTF-8")}"
 
+    /** The server whose model names were already fetched: once is enough, each list brings its own later. */
+    @Volatile private var namesAskedOf = ""
+
     suspend fun fetchModels(baseUrl: String, token: String, engine: String? = null): ModelsResponse {
         val raw = getJson(baseUrl, token, "/models${engineParam(engine, first = true)}")
-        return json.decodeFromString(raw)
+        // The names of the other engines' models too, for the cards that only hold an id (an older server has none).
+        if (namesAskedOf != baseUrl) catchingNonCancellation { json.decodeFromString<dev.sergiomoral.loro.data.KnownModelNames>(getJson(baseUrl, token, "/models/names")) }
+            .onSuccess { ModelNames.learn(it); namesAskedOf = baseUrl }
+        return json.decodeFromString<ModelsResponse>(raw).also { ModelNames.learn(it.models) }
     }
 
     suspend fun fetchConversations(baseUrl: String, token: String, limit: Int = 20, engine: String? = null): ConversationsResponse {
@@ -764,7 +863,7 @@ class LoroApiClient {
         json.decodeFromString(getJson(baseUrl, token, "/orchestrator"))
 
     suspend fun orchestratorModels(baseUrl: String, token: String, engine: String): ModelsResponse =
-        json.decodeFromString(getJson(baseUrl, token, "/orchestrator/models/${Uri.encode(engine)}"))
+        json.decodeFromString<ModelsResponse>(getJson(baseUrl, token, "/orchestrator/models/${Uri.encode(engine)}")).also { ModelNames.learn(it.models) }
 
     suspend fun saveOrchestratorProfile(baseUrl: String, token: String, profile: OrchestratorProfile): OrchestratorSettings =
         json.decodeFromString(postJson(baseUrl, token, "/orchestrator/profile", json.encodeToString(profile), method = "PUT"))
@@ -1098,6 +1197,20 @@ class LoroApiClient {
         return json.decodeFromString(slowRequest(baseUrl, token, "/updates", "PUT", body))
     }
 
+    suspend fun setAutoUpdate(baseUrl: String, token: String, enabled: Boolean): dev.sergiomoral.loro.data.UpdatesInfo {
+        val body = buildJsonObject { put("auto_update", JsonPrimitive(enabled)) }.toString()
+        return json.decodeFromString(slowRequest(baseUrl, token, "/updates", "PUT", body))
+    }
+
+    internal suspend fun getServerPrefs(baseUrl: String, token: String): dev.sergiomoral.loro.data.ServerPrefs? =
+        dev.sergiomoral.loro.data.parseServerPrefs(getJson(baseUrl, token, "/config"))
+
+    /** A partial patch of the server's settings (`artifact_kinds`, `backup_every_hours`); the answer is the whole settings. */
+    internal suspend fun patchServerPrefs(baseUrl: String, token: String, name: String, value: kotlinx.serialization.json.JsonElement) =
+        dev.sergiomoral.loro.data.parseServerPrefs(
+            postJson(baseUrl, token, "/config", buildJsonObject { put(name, value) }.toString(), method = "PUT")
+        )
+
     suspend fun updateEngine(baseUrl: String, token: String, engine: String): dev.sergiomoral.loro.data.EngineUpdateResult =
         json.decodeFromString(slowRequest(baseUrl, token, "/updates/engines/${Uri.encode(engine)}", "POST", "{}"))
 
@@ -1188,8 +1301,10 @@ class LoroApiClient {
         postJson(baseUrl, token, "/sandbox/${URLEncoder.encode(sandboxId, "UTF-8")}/apply", "{}")
     }
 
-    suspend fun discardSandbox(baseUrl: String, token: String, sandboxId: String) {
-        postJson(baseUrl, token, "/sandbox/${URLEncoder.encode(sandboxId, "UTF-8")}/discard", "{}")
+    /** `reason`: the owner's optional «Why?» (kept only with «Propose rules from my corrections»). */
+    suspend fun discardSandbox(baseUrl: String, token: String, sandboxId: String, reason: String = "") {
+        val body = if (reason.isBlank()) "{}" else buildJsonObject { put("reason", JsonPrimitive(reason)) }.toString()
+        postJson(baseUrl, token, "/sandbox/${URLEncoder.encode(sandboxId, "UTF-8")}/discard", body)
     }
 
     suspend fun pairWithCode(baseUrl: String, code: String, deviceName: String, certSha256: String = ""): String =
@@ -1215,183 +1330,6 @@ class LoroApiClient {
                 obj["token"]?.jsonPrimitive?.content.orEmpty()
             }
         }
-
-    // --- Knowledge: collective memory and skills ---
-
-    suspend fun knowledge(baseUrl: String, token: String, project: String?): KnowledgeOverview =
-        json.decodeFromString(getJson(baseUrl, token,
-            "/knowledge" + (project?.takeIf { it.isNotBlank() }?.let { "?project=${URLEncoder.encode(it, "UTF-8")}" } ?: "")))
-
-    private fun memoryBody(text: String?, scope: String?, project: String?, category: String?, force: Boolean? = null) =
-        buildJsonObject {
-            text?.let { put("text", JsonPrimitive(it)) }
-            scope?.let { put("scope", JsonPrimitive(it)) }
-            if (scope == "project") project?.let { put("project", JsonPrimitive(it)) }
-            category?.let { put("category", JsonPrimitive(it)) }
-            force?.let { put("force", JsonPrimitive(it)) }
-        }.toString()
-
-    suspend fun createMemory(
-        baseUrl: String, token: String, text: String, scope: String, project: String?, category: String, force: Boolean = false,
-    ): MemoryCreateResult = json.decodeFromString(
-        postJson(baseUrl, token, "/knowledge/memories", memoryBody(text, scope, project, category, force)))
-
-    suspend fun updateMemory(
-        baseUrl: String, token: String, id: String, text: String?, scope: String? = null, project: String? = null, category: String? = null,
-    ): MemoryEntry = json.decodeFromString(
-        postJson(baseUrl, token, "/knowledge/memories/${URLEncoder.encode(id, "UTF-8")}", memoryBody(text, scope, project, category), method = "PATCH"))
-
-    suspend fun approveMemory(
-        baseUrl: String, token: String, id: String, text: String? = null, scope: String? = null, project: String? = null,
-        category: String? = null, keepBoth: Boolean = false,
-    ): MemoryEntry {
-        val body = json.parseToJsonElement(memoryBody(text, scope, project, category)).let { el ->
-            buildJsonObject {
-                (el as JsonObject).forEach { (k, v) -> put(k, v) }
-                if (keepBoth) put("keep_both", JsonPrimitive(true))
-            }
-        }.toString()
-        return json.decodeFromString(postJson(baseUrl, token, "/knowledge/memories/${URLEncoder.encode(id, "UTF-8")}/approve", body))
-    }
-
-    private fun skillBody(
-        name: String, description: String, content: String, scope: String, project: String?,
-        memoryIds: List<String> = emptyList(), keepMemories: Boolean = false,
-    ) = buildJsonObject {
-            put("name", JsonPrimitive(name))
-            put("description", JsonPrimitive(description))
-            put("content", JsonPrimitive(content))
-            put("scope", JsonPrimitive(scope))
-            if (scope == "project") project?.let { put("project", JsonPrimitive(it)) }
-            if (memoryIds.isNotEmpty()) put("source_memory_ids", JsonArray(memoryIds.map { JsonPrimitive(it) }))
-            if (keepMemories) put("keep_memories", JsonPrimitive(true))
-        }.toString()
-
-    /** The history up to a message, uploaded as a file the new conversation starts from. */
-    suspend fun branchContext(baseUrl: String, token: String, messages: List<Pair<String, String>>): UploadedImage =
-        withContext(Dispatchers.IO) {
-            val body = buildJsonObject {
-                put("messages", JsonArray(messages.map { (role, text) ->
-                    buildJsonObject {
-                        put("role", JsonPrimitive(role))
-                        put("text", JsonPrimitive(text))
-                    }
-                }))
-            }
-            json.decodeFromString(postJson(baseUrl, token, "/conversations/branch", body.toString()))
-        }
-
-    /** Memories and skills of a project, as the text of a file. */
-    suspend fun exportKnowledge(baseUrl: String, token: String, project: String?): String = withContext(Dispatchers.IO) {
-        val query = project?.let { "?project=" + URLEncoder.encode(it, "UTF-8") }.orEmpty()
-        getJson(baseUrl, token, "/knowledge/export$query")
-    }
-
-    suspend fun importKnowledge(baseUrl: String, token: String, file: String, project: String?): KnowledgeImported {
-        val data = json.parseToJsonElement(file) as? JsonObject
-        if (data == null || !isKnowledgeExport(data)) throw IOException(tr("That is not a Loro knowledge file."))
-        val body = buildJsonObject {
-            project?.let { put("project", JsonPrimitive(it)) }
-            put("memories", data["memories"] ?: JsonArray(emptyList()))
-            put("skills", data["skills"] ?: JsonArray(emptyList()))
-        }
-        return json.decodeFromString(postJson(baseUrl, token, "/knowledge/import", body.toString()))
-    }
-
-    suspend fun proposeSkill(
-        baseUrl: String, token: String, name: String, description: String, content: String, scope: String, project: String?,
-        memoryIds: List<String>,
-    ): dev.sergiomoral.loro.data.SkillProposal = json.decodeFromString(
-        postJson(baseUrl, token, "/knowledge/skill-proposals", skillBody(name, description, content, scope, project, memoryIds)))
-
-    /** Writes the reviewed SKILL.md (never overwrites an existing skill). */
-    suspend fun approveSkill(
-        baseUrl: String, token: String, id: String, name: String, description: String, content: String, scope: String, project: String?,
-        keepMemories: Boolean,
-    ): dev.sergiomoral.loro.data.SkillProposal = json.decodeFromString(
-        postJson(baseUrl, token, "/knowledge/skill-proposals/${URLEncoder.encode(id, "UTF-8")}/approve",
-            skillBody(name, description, content, scope, project, keepMemories = keepMemories)))
-
-    /** C-99: search skills made by others, in several public sources at once. */
-    suspend fun discoverSkills(baseUrl: String, token: String, query: String): dev.sergiomoral.loro.data.SkillSearchResult =
-        json.decodeFromString(getJson(baseUrl, token, "/knowledge/discover?q=" + URLEncoder.encode(query, "UTF-8")))
-
-    /** C-100: MCP servers of the official registry; read only. */
-    suspend fun discoverMcp(baseUrl: String, token: String, query: String): dev.sergiomoral.loro.data.McpSearchResult =
-        json.decodeFromString(getJson(baseUrl, token, "/knowledge/mcp/discover?q=" + URLEncoder.encode(query, "UTF-8")))
-
-    suspend fun discoverMcpDetail(baseUrl: String, token: String, ref: String): dev.sergiomoral.loro.data.McpDetail =
-        json.decodeFromString(postJson(baseUrl, token, "/knowledge/mcp/detail", buildJsonObject { put("ref", JsonPrimitive(ref)) }.toString()))
-
-    /** C-100: servers of others installed in Loro, switched on or off per project. */
-    suspend fun mcpInstalled(baseUrl: String, token: String): List<dev.sergiomoral.loro.data.McpInstalled> =
-        json.decodeFromString<dev.sergiomoral.loro.data.McpInstalledList>(getJson(baseUrl, token, "/knowledge/mcp/installed")).items
-
-    suspend fun mcpInstall(
-        baseUrl: String, token: String, ref: String, packageIndex: Int, remoteIndex: Int?, values: Map<String, String>,
-    ) {
-        postJson(baseUrl, token, "/knowledge/mcp/install", buildJsonObject {
-            put("ref", JsonPrimitive(ref))
-            put("package", JsonPrimitive(packageIndex))
-            if (remoteIndex != null) put("remote", JsonPrimitive(remoteIndex))
-            put("values", buildJsonObject { values.forEach { (k, v) -> put(k, JsonPrimitive(v)) } })
-            put("confirmed", JsonPrimitive(true))
-        }.toString())
-    }
-
-    suspend fun mcpEnable(
-        baseUrl: String, token: String, id: String, on: Boolean, everywhere: Boolean, project: String?,
-    ): List<dev.sergiomoral.loro.data.McpInstalled> = json.decodeFromString<dev.sergiomoral.loro.data.McpInstalledList>(
-        postJson(baseUrl, token, "/knowledge/mcp/${URLEncoder.encode(id, "UTF-8")}/enable", buildJsonObject {
-            put("on", JsonPrimitive(on))
-            put("everywhere", JsonPrimitive(everywhere))
-            if (project != null) put("project", JsonPrimitive(project))
-        }.toString())).items
-
-    suspend fun mcpRemove(baseUrl: String, token: String, id: String): List<dev.sergiomoral.loro.data.McpInstalled> =
-        json.decodeFromString<dev.sergiomoral.loro.data.McpInstalledList>(
-            postJson(baseUrl, token, "/knowledge/mcp/${URLEncoder.encode(id, "UTF-8")}", "{}", method = "DELETE")).items
-
-    private fun candidateBody(c: dev.sergiomoral.loro.data.SkillCandidate) = buildJsonObject {
-        put("source", JsonPrimitive(c.source))
-        put("ref", JsonPrimitive(c.ref))
-        put("name", JsonPrimitive(c.name))
-        put("description", JsonPrimitive(c.description.take(2000)))
-        put("raw_url", JsonPrimitive(c.rawUrl))
-    }
-
-    suspend fun discoverDetail(baseUrl: String, token: String, c: dev.sergiomoral.loro.data.SkillCandidate): dev.sergiomoral.loro.data.SkillDetail =
-        json.decodeFromString(postJson(baseUrl, token, "/knowledge/discover/detail", candidateBody(c).toString()))
-
-    /** Leaves the found skill as a proposal; nothing is written until the owner approves it. */
-    suspend fun installDiscovered(
-        baseUrl: String, token: String, c: dev.sergiomoral.loro.data.SkillCandidate, scope: String, project: String?,
-    ): dev.sergiomoral.loro.data.SkillProposal {
-        val body = buildJsonObject {
-            candidateBody(c).forEach { (k, v) -> put(k, v) }
-            put("scope", JsonPrimitive(scope))
-            if (scope == "project") project?.let { put("project", JsonPrimitive(it)) }
-        }
-        return json.decodeFromString(postJson(baseUrl, token, "/knowledge/discover/install", body.toString()))
-    }
-
-    suspend fun discardSkillProposal(baseUrl: String, token: String, id: String) {
-        postJson(baseUrl, token, "/knowledge/skill-proposals/${URLEncoder.encode(id, "UTF-8")}", "{}", method = "DELETE")
-    }
-
-    suspend fun discardMemory(baseUrl: String, token: String, id: String) {
-        postJson(baseUrl, token, "/knowledge/memories/${URLEncoder.encode(id, "UTF-8")}", "{}", method = "DELETE")
-    }
-
-    suspend fun readSkill(baseUrl: String, token: String, id: String, project: String?): SkillInfo =
-        json.decodeFromString(getJson(baseUrl, token,
-            "/knowledge/skills/${URLEncoder.encode(id, "UTF-8")}" +
-                (project?.takeIf { it.isNotBlank() }?.let { "?project=${URLEncoder.encode(it, "UTF-8")}" } ?: "")))
-
-    suspend fun setSkillEnabled(baseUrl: String, token: String, id: String, enabled: Boolean) {
-        postJson(baseUrl, token, "/knowledge/skills/${URLEncoder.encode(id, "UTF-8")}",
-            buildJsonObject { put("enabled", JsonPrimitive(enabled)) }.toString(), method = "PUT")
-    }
 
     /**
      * Starts (or, with [reattach], re-joins) a relay and delivers its SSE events until it ends.
@@ -1590,6 +1528,34 @@ class LoroApiClient {
                 .build()
             client.newCall(req).executeCancellable().use { resp ->
                 if (!resp.isSuccessful) {
+                    throw IOException("HTTP ${resp.code}: ${resp.body?.string().orEmpty().take(MAX_ERROR_BODY)}")
+                }
+            }
+        }
+
+    private fun taskStateRequest(baseUrl: String, token: String, engine: String, conversationId: String): Request.Builder =
+        Request.Builder()
+            .url("${baseUrl.trim().trimEnd('/')}/conversations/${URLEncoder.encode(conversationId, "UTF-8")}/task-state${engineParam(engine, first = true)}")
+            .header("Authorization", "Bearer $token")
+
+    /** Where the agent said its task stands, or `null` when there is none (404: forgotten, or older than 30 days). */
+    suspend fun taskState(baseUrl: String, token: String, engine: String, conversationId: String): dev.sergiomoral.loro.data.TaskState? =
+        withContext(Dispatchers.IO) {
+            client.newCall(taskStateRequest(baseUrl, token, engine, conversationId).get().build()).executeCancellable().use { resp ->
+                val body = resp.body?.string().orEmpty()
+                when {
+                    resp.code == HTTP_NOT_FOUND -> null
+                    !resp.isSuccessful -> throw IOException("HTTP ${resp.code}: ${body.take(MAX_ERROR_BODY)}")
+                    else -> dev.sergiomoral.loro.data.parseTaskState(body)
+                }
+            }
+        }
+
+    /** «Forget this state»: the agent will not get it back. A state that was already gone is not an error. */
+    suspend fun forgetTaskState(baseUrl: String, token: String, engine: String, conversationId: String) =
+        withContext(Dispatchers.IO) {
+            client.newCall(taskStateRequest(baseUrl, token, engine, conversationId).delete().build()).executeCancellable().use { resp ->
+                if (!resp.isSuccessful && resp.code != HTTP_NOT_FOUND) {
                     throw IOException("HTTP ${resp.code}: ${resp.body?.string().orEmpty().take(MAX_ERROR_BODY)}")
                 }
             }
@@ -1815,9 +1781,9 @@ class LoroApiClient {
         val partial = java.io.File(dest.parentFile, dest.name + ".part")
         try {
             client.newCall(req).executeCancellable().use { resp ->
-                if (!resp.isSuccessful) throw IOException("Download HTTP ${resp.code}")
-                val body = resp.body ?: throw IOException("Empty file")
-                if (body.contentLength() > maxBytes) throw IOException("The file is too large to download here")
+                if (!resp.isSuccessful) throw IOException(tr("Could not download the file (HTTP ${resp.code})"))
+                val body = resp.body ?: throw IOException(tr("Empty file"))
+                if (body.contentLength() > maxBytes) throw IOException(tr("The file is too large to download here"))
                 var total = 0L
                 partial.outputStream().use { out ->
                     val buffer = ByteArray(64 * 1024)
@@ -1827,13 +1793,13 @@ class LoroApiClient {
                         val read = source.read(buffer)
                         if (read < 0) break
                         total += read
-                        if (total > maxBytes) throw IOException("The file is too large to download here")
+                        if (total > maxBytes) throw IOException(tr("The file is too large to download here"))
                         out.write(buffer, 0, read)
                     }
                 }
-                if (total == 0L) throw IOException("Empty file")
+                if (total == 0L) throw IOException(tr("Empty file"))
             }
-            if (!partial.renameTo(dest)) throw IOException("Could not save the file")
+            if (!partial.renameTo(dest)) throw IOException(tr("Could not save the file"))
             dest
         } finally {
             partial.delete()  // still there only when something failed
@@ -1858,7 +1824,7 @@ class LoroApiClient {
             val safeName = if (item.filename.contains('.')) item.filename else "image_$index.jpg"
             // Read as it is sent, not all at once (ADR-10); a file that cannot be opened is told before anything goes.
             context.contentResolver.openInputStream(item.localUri)?.close()
-                ?: throw IOException(tr("Could not read the image ${item.filename}"))
+                ?: throw UnreadableAttachmentException(tr("Could not read the image ${item.filename}"))
             multipart.addFormDataPart(
                 "files",
                 safeName,
@@ -1993,6 +1959,7 @@ class LoroApiClient {
         engine: String? = null,
         voiceMode: Boolean = false,
         clientMessageId: String? = null,
+        contractId: String = "",
     ): Boolean {
         val ws = webSocket ?: return false
         val payload = JsonObject(
@@ -2012,6 +1979,7 @@ class LoroApiClient {
                 if (voiceMode) put("voice_mode", JsonPrimitive(true))
                 // CONV-03: the server does not run the same send twice.
                 if (clientMessageId != null) put("client_message_id", JsonPrimitive(clientMessageId))
+                if (contractId.isNotEmpty()) put("contract_id", JsonPrimitive(contractId))  // the approved task contract
             }
         ).toString()
         return ws.send(payload)
@@ -2059,13 +2027,7 @@ class LoroApiClient {
         onChunk: (type: String, text: String, returncode: Int) -> Unit
     ) {
         disconnectTerminal()
-        val clean = baseUrl.trim().trimEnd('/')
-        val wsBase = when {
-            clean.startsWith("https://") -> "wss://" + clean.removePrefix("https://")
-            clean.startsWith("http://") -> "ws://" + clean.removePrefix("http://")
-            else -> "wss://$clean"
-        }
-        val wsUrl = "$wsBase/ws/terminal"
+        val wsUrl = "${socketBase(baseUrl)}/ws/terminal"
         val req = Request.Builder()
             .url(wsUrl)
             .header("Authorization", "Bearer $token")
@@ -2186,6 +2148,127 @@ class LoroApiClient {
         dev.sergiomoral.loro.data.parseKeepAwake(
             postJson(baseUrl, token, "/config", buildJsonObject { put("keep_awake", JsonPrimitive(enabled)) }.toString(), method = "PUT")
         )
+
+    internal suspend fun getAutomation(baseUrl: String, token: String): dev.sergiomoral.loro.data.AutomationSetting? =
+        dev.sergiomoral.loro.data.parseAutomation(getJson(baseUrl, token, "/config"))
+
+    /** A partial patch: only the switch that changed. The server answers with the whole settings. */
+    internal suspend fun setCaseBank(baseUrl: String, token: String, enabled: Boolean) =
+        patchAutomation(baseUrl, token, "case_bank", JsonPrimitive(enabled))
+
+    internal suspend fun setStaleMemories(baseUrl: String, token: String, enabled: Boolean) =
+        patchAutomation(baseUrl, token, "stale_memories", JsonPrimitive(enabled))
+
+    internal suspend fun setTaskState(baseUrl: String, token: String, enabled: Boolean) =
+        patchAutomation(baseUrl, token, "task_state", JsonPrimitive(enabled))
+
+    internal suspend fun setDayAfter(baseUrl: String, token: String, enabled: Boolean) =
+        patchAutomation(baseUrl, token, "day_after", JsonPrimitive(enabled))
+
+    internal suspend fun setLearnCorrections(baseUrl: String, token: String, enabled: Boolean) =
+        patchAutomation(baseUrl, token, "learn_corrections", JsonPrimitive(enabled))
+
+    internal suspend fun setEngineCanary(baseUrl: String, token: String, enabled: Boolean) =
+        patchAutomation(baseUrl, token, "engine_canary", JsonPrimitive(enabled))
+
+    /** The last result of the compatibility check for each engine, and whether one runs now. */
+    internal suspend fun getEngineCanary(baseUrl: String, token: String): dev.sergiomoral.loro.data.CanaryStatus? =
+        dev.sergiomoral.loro.data.parseCanaryStatus(getJson(baseUrl, token, "/engine-canary"))
+
+    /** «Check now»: the server runs it in the background. */
+    internal suspend fun runEngineCanary(baseUrl: String, token: String) {
+        postJson(baseUrl, token, "/engine-canary/run", "{}")
+    }
+
+    internal suspend fun setCrossReview(baseUrl: String, token: String, enabled: Boolean) =
+        patchAutomation(baseUrl, token, "cross_review", JsonPrimitive(enabled))
+
+    internal suspend fun setDayAfterEngine(baseUrl: String, token: String, engine: String) =
+        patchAutomation(baseUrl, token, "day_after_engine", JsonPrimitive(engine))
+
+    internal suspend fun setDayAfterModel(baseUrl: String, token: String, model: String) =
+        patchAutomation(baseUrl, token, "day_after_model", JsonPrimitive(model))
+
+    /** A new helper engine starts with its cheapest model: a model of the old one would not exist there. */
+    internal suspend fun setHelperEngine(baseUrl: String, token: String, engine: String): dev.sergiomoral.loro.data.AutomationSetting? =
+        dev.sergiomoral.loro.data.parseAutomation(
+            postJson(
+                baseUrl, token, "/config",
+                buildJsonObject {
+                    put("automation", buildJsonObject { put("helper_engine", JsonPrimitive(engine)); put("helper_model", JsonPrimitive("")) })
+                }.toString(),
+                method = "PUT",
+            )
+        )
+
+    internal suspend fun setHelperModel(baseUrl: String, token: String, model: String) =
+        patchAutomation(baseUrl, token, "helper_model", JsonPrimitive(model))
+
+    /** Criteria proposed for a request: by the conversation's engine, or the project's own checks. */
+    internal suspend fun draftContract(baseUrl: String, token: String, request: String, workdir: String, engine: String):
+        dev.sergiomoral.loro.data.ContractDraft = json.decodeFromString(
+            postJson(baseUrl, token, "/contracts/draft", buildJsonObject {
+                put("request", JsonPrimitive(request)); put("workdir", JsonPrimitive(workdir)); put("engine", JsonPrimitive(engine))
+            }.toString()))
+
+    /** The owner approved these criteria: the id goes with the message that starts the task. */
+    internal suspend fun createContract(
+        baseUrl: String, token: String, criteria: List<dev.sergiomoral.loro.data.ContractCriterion>, workdir: String,
+        engine: String, conversationId: String,
+    ): String {
+        val body = buildJsonObject {
+            put("criteria", JsonArray(criteria.map { buildJsonObject { put("text", JsonPrimitive(it.text)); put("command", JsonPrimitive(it.command)) } }))
+            put("workdir", JsonPrimitive(workdir)); put("engine", JsonPrimitive(engine)); put("conversation_id", JsonPrimitive(conversationId))
+        }
+        val answer = Json.parseToJsonElement(postJson(baseUrl, token, "/contracts", body.toString())).jsonObject
+        return answer["contract"]?.jsonObject?.get("id")?.jsonPrimitive?.contentOrNull.orEmpty()
+    }
+
+    internal suspend fun setLoopWatch(baseUrl: String, token: String, enabled: Boolean) =
+        patchAutomation(baseUrl, token, "loop_watch", JsonPrimitive(enabled))
+
+    internal suspend fun setLoopAttempts(baseUrl: String, token: String, attempts: Int) =
+        patchAutomation(baseUrl, token, "loop_attempts", JsonPrimitive(attempts))
+
+    /** One whole number of the Automation section (`big_change_files`, `quota_floor`…): only that one goes to the server. */
+    internal suspend fun setAutomationNumber(baseUrl: String, token: String, name: String, value: Int) =
+        patchAutomation(baseUrl, token, name, JsonPrimitive(value))
+
+    private suspend fun patchAutomation(baseUrl: String, token: String, name: String, value: JsonPrimitive): dev.sergiomoral.loro.data.AutomationSetting? =
+        dev.sergiomoral.loro.data.parseAutomation(
+            postJson(
+                baseUrl, token, "/config",
+                buildJsonObject { put("automation", buildJsonObject { put(name, value) }) }.toString(),
+                method = "PUT",
+            )
+        )
+
+    internal suspend fun getCaseCount(baseUrl: String, token: String, project: String): Int? =
+        dev.sergiomoral.loro.data.parseCaseCount(getJson(baseUrl, token, "/cases/summary?project=${Uri.encode(project)}"))
+
+    /** «Ask another engine to try to break it»: who reviews and whether it is of the same maker (the only one). */
+    internal suspend fun askCrossReview(baseUrl: String, token: String, conversationId: String, engine: String,
+                                        model: String = ""): dev.sergiomoral.loro.data.CrossReviewStart {
+        val raw = postJson(baseUrl, token, "/conversations/${Uri.encode(conversationId)}/cross-review",
+            buildJsonObject { put("engine", JsonPrimitive(engine)); put("model", JsonPrimitive(model)) }.toString())
+        return dev.sergiomoral.loro.data.parseCrossReviewStart(raw)
+    }
+
+    internal suspend fun deleteCases(baseUrl: String, token: String, project: String) {
+        postJson(baseUrl, token, "/cases?project=${Uri.encode(project)}", "{}", method = "DELETE")
+    }
+
+    /** The answer to «it repeats itself»; what the server says `delivered` (`live` or `restarted`; empty for the others). */
+    internal suspend fun answerLoop(baseUrl: String, token: String, conversationId: String, action: String, text: String): String {
+        val body = buildJsonObject {
+            put("conversation_id", JsonPrimitive(conversationId))
+            put("action", JsonPrimitive(action))
+            put("text", JsonPrimitive(text))
+        }.toString()
+        return json.parseToJsonElement(postJson(baseUrl, token, "/runs/current/loop", body)).let { reply ->
+            (reply as? JsonObject)?.get("delivered")?.let { (it as? JsonPrimitive)?.content }.orEmpty()
+        }
+    }
 
     internal suspend fun fetchPerformance(baseUrl: String, token: String): PerformanceSnapshot =
         json.decodeFromString(getJson(baseUrl, token, "/performance"))

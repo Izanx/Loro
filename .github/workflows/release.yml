@@ -13,27 +13,32 @@ on:
         required: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
     strategy:
       fail-fast: false  # one system failing must not stop the others
       matrix:
-        os: [macos-15, macos-15-intel, windows-latest, ubuntu-latest, ubuntu-24.04-arm]
+        # Linux on the oldest image: the program needs at least the glibc of the system that built it (2.35 here).
+        os: [macos-15, macos-15-intel, windows-2025, ubuntu-22.04, ubuntu-22.04-arm]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ env.TAG }}
+          persist-credentials: false
 
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
+
+      - name: The tag is the version
+        run: python scripts/check_build.py version "$TAG"
+        shell: bash
 
       - name: Dependencies
         run: |
@@ -43,6 +48,33 @@ jobs:
       - name: Build and zip
         run: python scripts/package_release.py
 
+      - name: The program starts
+        run: python scripts/check_build.py start release
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ matrix.os }}
+          path: |
+            release/*.zip
+            release/*.sha256
+          if-no-files-found: error
+
+  # Apart: only this job may write to the release, and it installs and runs nothing.
+  attach:
+    needs: build
+    if: ${{ !cancelled() }}  # what did build is attached even when one system failed
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: release
+          merge-multiple: true
+
       - name: Attach to the release
-        shell: bash
         run: gh release upload "$TAG" release/*.zip release/*.sha256 --clobber

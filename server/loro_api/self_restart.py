@@ -38,7 +38,14 @@ subprocess.Popen(command, **kwargs)
 
 def supervised() -> bool:
     """Is a supervisor going to restart this process if it exits with a failure?"""
-    return bool(os.environ.get("INVOCATION_ID") or os.environ.get("XPC_SERVICE_NAME") == APP_ID)
+    if os.environ.get("XPC_SERVICE_NAME") == APP_ID:
+        return True
+    if not os.environ.get("INVOCATION_ID"):
+        return False
+    # A desktop's terminal is a systemd service too, and what is started in it inherits its INVOCATION_ID: systemd also
+    # says which process it started itself (the packaged program is a child of that one).
+    started = os.environ.get("SYSTEMD_EXEC_PID", "")
+    return not started or started in (str(os.getpid()), str(os.getppid()))
 
 
 def restart_command() -> list[str]:

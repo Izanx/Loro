@@ -1,5 +1,6 @@
 package dev.sergiomoral.loro.ui.components
 
+import dev.sergiomoral.loro.util.ModelNames
 import dev.sergiomoral.loro.ui.theme.LoroMono
 import dev.sergiomoral.loro.ui.rememberPersistentItemBoolean
 import androidx.compose.ui.semantics.heading
@@ -143,7 +144,7 @@ fun OrchestratorConfigScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Set up orchestrator", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium, color = GeminiText)
                 onOpenLive?.let { open ->
-                    LoroTextButton(onClick = open) {
+                    LoroTextButton(onClick = open, autoIcon = false) {
                         Icon(Icons.Rounded.Insights, contentDescription = null, modifier = Modifier.size(16.dp))
                         Text("Worktree", Modifier.padding(start = 6.dp), maxLines = 1)
                         LiveCountBadge(liveBadge, Modifier.padding(start = 6.dp))
@@ -511,14 +512,15 @@ private fun EngineChoices(ids: List<String>, engines: List<EngineItem>, selected
 @Composable
 private fun ModelChoices(models: List<ModelItem>, selected: String, onSelect: (String) -> Unit) {
     if (models.isEmpty()) return
+    val chosen = ModelNames.pinned(models, selected)  // saved with an alias («opus»): the model it is today
     Text("Available models", style = MaterialTheme.typography.bodySmall, color = GeminiTextMuted)
     LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         items(listOf(ModelItem("", "Default")) + models) { model ->
-            Surface(shape = CircleShape, color = if (selected == model.id) GeminiPrimaryContainer else GeminiSurfaceContainer,
+            Surface(shape = CircleShape, color = if (chosen == model.id) GeminiPrimaryContainer else GeminiSurfaceContainer,
                 border = BorderStroke(1.dp, GeminiOutlineVariant), modifier = Modifier.clip(CircleShape).clickable(role = Role.Button) { onSelect(model.id) }) {
                 androidx.compose.material3.Text(model.name, Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (selected == model.id) GeminiOnPrimaryContainer else GeminiText)
+                    color = if (chosen == model.id) GeminiOnPrimaryContainer else GeminiText)
             }
         }
     }

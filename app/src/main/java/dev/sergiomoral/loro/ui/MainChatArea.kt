@@ -62,7 +62,6 @@ val contextDensity = LocalDensity.current
             .fillMaxSize()
             .padding(paddingValues)
             .clipToBounds()
-            .then(if (client.chatFade) Modifier.fadeEdges(28.dp, top = { listState.canScrollBackward }, bottom = { listState.canScrollForward && listState.hiddenBelowPx() > 160 }) else Modifier)  // melts away only where there is more text beyond the edge
     ) { content ->
         if (content == ChatContent.Loading) {
             ChatSkeleton()
@@ -80,14 +79,17 @@ val contextDensity = LocalDensity.current
                     viewModel.refreshContext()
                     onOpenDrawer()
                 },
-                onQuickPrompt = { viewModel.sendQuickPrompt(it) },
+                onQuickPrompt = { ui.autoFollowState.value = true; viewModel.sendQuickPrompt(it) },
                 onStartLive = {
                     onEnsureAudioPermission { viewModel.startLiveMode() }
                 },
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize().padding(top = topInset)
             )
         } else {
-            Column(modifier = Modifier.fillMaxSize()) {
+            // The search box goes under the strip of notices; then the list has nothing floating over it.
+            val searching = ui.showInChatSearchState.value
+            val listInset = if (searching) 0.dp else topInset
+            Column(modifier = Modifier.fillMaxSize().padding(top = if (searching) topInset else 0.dp)) {
                 ChatMessageSearch(state.messages, listState, ui, leadingListItems(state))
                 val messageIds = remember(state.messages) { state.messages.map { it.id } }
                 val teamSize = state.orchestratorProfile?.executors?.size ?: 0
@@ -114,8 +116,15 @@ val contextDensity = LocalDensity.current
                         chatDensity = chatDensity,
                         previewServerImage = previewServerImage,
                         onExportFile = onExportFile,
-                        modifier = Modifier.padding(top = teamChipInset),
-                        topInset = topInset,
+                        modifier = Modifier
+                            .fadeEdges(
+                                height = if (client.chatFade) 28.dp else 0.dp,
+                                inset = maxOf(listInset, teamChipInset),
+                                top = { listState.canScrollBackward },
+                                bottom = { listState.canScrollForward && listState.hiddenBelowPx() > 160 },
+                            )
+                            .padding(top = teamChipInset),
+                        topInset = listInset,
                     )
 
                     ChatScrollToEnd(
@@ -137,7 +146,7 @@ val contextDensity = LocalDensity.current
                             onToggle = { viewModel.orchestrationLive.toggleTeam() },
                             onOpenLive = { viewModel.orchestrationLive.open(fromTeam = true) },
                             onChipHeightChanged = { teamChipHeightPx = it },
-                            modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp + topInset, end = 10.dp),
+                            modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp + listInset, end = 10.dp),
                             badge = liveBadgeCount(live, state.activeConversationId, state.serverStatus?.pendingProposals?.orchestrator ?: 0),
                         )
                     }
@@ -150,11 +159,6 @@ val contextDensity = LocalDensity.current
     }
 }
 
-/**
- * Makes the top and the bottom [height] of what is drawn fade to nothing, so scrolled text goes behind the bar above and
- * the queue and composer below softly, not cut in a straight line. An edge fades only while [top] / [bottom] say there is
- * more text beyond it: at the very end the last lines stay fully readable.
- */
 /** How many pixels of the list are still below the screen (a big number while the last item is far off). */
 internal fun androidx.compose.foundation.lazy.LazyListState.hiddenBelowPx(): Int {
     val info = layoutInfo
@@ -163,19 +167,38 @@ internal fun androidx.compose.foundation.lazy.LazyListState.hiddenBelowPx(): Int
     return (last.offset + last.size - info.viewportEndOffset).coerceAtLeast(0)
 }
 
-private fun Modifier.fadeEdges(height: androidx.compose.ui.unit.Dp, top: () -> Boolean, bottom: () -> Boolean): Modifier = this
+/**
+ * Makes the top and the bottom [height] of what is drawn fade to nothing, so scrolled text goes behind the bar above and
+ * the queue and composer below softly, not cut in a straight line. An edge fades only while [top] / [bottom] say there is
+ * more text beyond it: at the very end the last lines stay fully readable.
+ * Nothing is drawn in the first [inset], where the notices float: the text goes away there instead of being covered with
+ * a painted background, which showed as a dark band over the aurora.
+ */
+private fun Modifier.fadeEdges(
+    height: androidx.compose.ui.unit.Dp,
+    inset: androidx.compose.ui.unit.Dp,
+    top: () -> Boolean,
+    bottom: () -> Boolean,
+): Modifier = this
     .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
     .drawWithContent {
         drawContent()
         val fade = height.toPx().coerceAtMost(size.height / 2)
         val clear = androidx.compose.ui.graphics.Color.Transparent
         val solid = androidx.compose.ui.graphics.Color.Black
-        if (top()) drawRect(
-            brush = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(clear, solid), startY = 0f, endY = fade),
+        val from = inset.toPx()
+        if (from > 0f) drawRect(
+            color = solid,
+            size = androidx.compose.ui.geometry.Size(size.width, from),
+            blendMode = androidx.compose.ui.graphics.BlendMode.Clear,
+        )
+        if (fade > 0f && top()) drawRect(
+            brush = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(clear, solid), startY = from, endY = from + fade),
+            topLeft = androidx.compose.ui.geometry.Offset(0f, from),
             size = androidx.compose.ui.geometry.Size(size.width, fade),
             blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
         )
-        if (bottom()) drawRect(
+        if (fade > 0f && bottom()) drawRect(
             brush = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(solid, clear), startY = size.height - fade, endY = size.height),
             topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - fade),
             size = androidx.compose.ui.geometry.Size(size.width, fade),

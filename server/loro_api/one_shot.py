@@ -22,8 +22,9 @@ from .adapters.codex import DEFAULT_MODEL as CODEX_DEFAULT_MODEL
 from .adapters.codex import REASONING_EFFORTS as CODEX_EFFORTS
 from .adapters.codex import resolve_codex_bin
 from .adapters.opencode import DEFAULT_MODEL as OPENCODE_DEFAULT_MODEL
-from .adapters.opencode import resolve_opencode_bin
+from .adapters.opencode import resolve_opencode_bin, run_flags
 from .config import ServerConfig
+from .engine_processes import option_value
 from .engines import agy_env, process_group_kwargs, terminate_process_tree
 
 DATA_BEGIN = "<<<LORO_UNTRUSTED_DATA_BEGIN>>>"
@@ -120,12 +121,16 @@ def build_command(cfg: ServerConfig, engine: str, model: str, prompt: str, workd
         if not opencode_bin:
             return None
         # The plan agent cannot edit, and without --auto nothing it asks for is approved.
-        cmd = [opencode_bin, "run", "--format", "json", "--agent", "plan", "--dir", str(workdir)]
+        flags = run_flags(opencode_bin)  # version 2 has neither `--dir` nor `--variant`
+        cmd = [opencode_bin, "run", "--format", "json", "--agent", "plan",
+               *(["--dir", str(workdir)] if "--dir" in flags else [])]
         if model and model != OPENCODE_DEFAULT_MODEL:
             model_id, _, variant = model.partition("#")
-            cmd.extend(["--model", model_id])
-            if variant:
-                cmd.extend(["--variant", variant])
+            joined = f"{model_id}#{variant}" if variant and "--variant" not in flags else model_id
+            if option_value(joined):  # a value that starts with «-» would be read as another option
+                cmd.extend(["--model", option_value(joined)])
+            if option_value(variant) and "--variant" in flags:
+                cmd.extend(["--variant", option_value(variant)])
         return OneShotCommand("opencode", cmd, prompt.encode())
     return None
 
@@ -144,10 +149,12 @@ def parse_reply(engine: str, output: str) -> tuple[str, str]:
         if not isinstance(event, dict):
             continue
         if engine == "agy":
-            if event.get("type") == "text" and event.get("content"):
-                collected.append(str(event["content"]))
-            elif event.get("type") == "result" and event.get("response") and not collected:
-                collected.append(str(event["response"]))
+            step = event.get("step_update")
+            result = event.get("result")
+            if event.get("event") == "result" and isinstance(result, dict) and result.get("response"):
+                collected = [str(result["response"])]  # the whole answer: what came in pieces is the same text
+            elif event.get("event") == "step_update" and isinstance(step, dict) and step.get("step_type") == "agent_response":
+                collected.append(str(step.get("text_delta") or ""))
         elif engine == "codex":
             item = event.get("item")
             if event.get("type") == "item.completed" and isinstance(item, dict) and item.get("type") == "agent_message":

@@ -161,6 +161,7 @@ internal fun TaskHintBar(hint: String, viewModel: MainViewModel) {
 
 @Composable
 internal fun BackgroundRunBar(run: ActiveRunInfo, viewModel: MainViewModel) {
+    val notice = backgroundRunNotice(run.waitingBackground)
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = GeminiSurfaceContainer,
@@ -174,7 +175,7 @@ internal fun BackgroundRunBar(run: ActiveRunInfo, viewModel: MainViewModel) {
             CircularProgressIndicator(color = GeminiBlue, strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text("Task running in another conversation", style = MaterialTheme.typography.labelLarge, color = GeminiText)
+                Text(notice.title, style = MaterialTheme.typography.labelLarge, color = GeminiText)
                 Text(
                     run.prompt.ifBlank { run.status }.take(80),
                     style = MaterialTheme.typography.labelSmall,
@@ -184,7 +185,8 @@ internal fun BackgroundRunBar(run: ActiveRunInfo, viewModel: MainViewModel) {
                 )
             }
             LoroTextButton(onClick = { viewModel.followBackgroundRun() }) { Text("Follow") }
-            LoroTextButton(style = LoroButtonStyle.Danger, onClick = { viewModel.stopRunningTask() }) { Text("Stop") }
+            Spacer(Modifier.width(6.dp))
+            LoroTextButton(style = LoroButtonStyle.Danger, onClick = { viewModel.stopBackgroundRun() }) { Text(notice.stopLabel) }
         }
     }
 }

@@ -1,6 +1,6 @@
 # Capturas del README
 
-Las 12 imágenes de esta carpeta las genera `scripts/readme_demo/`: un servidor de demostración aislado (puerto 8799) con
+Las 15 imágenes de esta carpeta las genera `scripts/readme_demo/`: un servidor de demostración aislado (puerto 8799) con
 un Claude de guion, un proyecto neutro («taskly»), conversaciones, memorias y límites de uso inventados. Ninguna toca tus
 datos, tus motores ni tus cuentas, y no sale ningún nombre, correo, ruta ni dirección tuyos.
 
@@ -18,8 +18,11 @@ datos, tus motores ni tus cuentas, y no sale ningún nombre, correo, ruta ni dir
 | `10-themes.png` | la misma pantalla en tres temas | `shots_web.py themes` + `compose.py` |
 | `12-installer.png` | el instalador en una terminal de macOS, hasta el enlace de bienvenida | `scripts/capturas_instalador.py` |
 | `11-pairing.png` | emparejar el móvil con un QR (de un servidor de pruebas) | `shots_web.py pairing` + `compose.py` |
+| `13-team.png` | Autómatas, un equipo de bots: cifras, tarjetas con su cara y su estado, plantillas | `seed.py` (puestos con su pasado) + `shots_web.py team`, recortado al diálogo |
+| `14-proof.png` | el libro de pruebas de un turno | `shots_web.py proof`, recortado a la tarjeta |
+| `15-bot.png` | la ficha de un bot: parte, consumo, historial y contrato | `shots_web.py team` (`web-bot.png`), recortado al diálogo |
 
-La subcarpeta `guia/` tiene las capturas que usa `docs/user-guide.md` además de estas once: Ajustes en la web, ajustes del
+La subcarpeta `guia/` tiene las capturas que usa `docs/user-guide.md` además de estas: Ajustes en la web, ajustes del
 orquestador, Git, archivos, comandos con `/`, cuatro pantallas de Android (nodos, ajustes, cajón y orquestador) y el instalador
 en una terminal de macOS. Salen de `shots_guide.py`, del emulador (`ui.py`) y de `scripts/capturas_instalador.py`.
 

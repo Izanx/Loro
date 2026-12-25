@@ -14,11 +14,11 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 
-from .. import i18n, project_secrets
+from .. import i18n, project_secrets, system_limits
 from ..config import ServerConfig
 from ..engine_manifests import EngineManifest
 from ..engine_processes import cmd_script_unsafe
-from ..engines import process_group_kwargs, terminate_process_tree
+from ..engines import marked_environment, process_group_kwargs, terminate_process_tree
 from .base import AgentCapabilities, AgentRunContext
 
 __all__ = ["CliAgentAdapter", "EngineManifest"]
@@ -71,6 +71,9 @@ class CliAgentAdapter:
             async with ctx.state_lock:
                 state = ctx.load_state()
             folder = workdir or state.get("workdir") or ctx.cfg.default_workdir
+            if ctx.runtime.get("cancel_requested"):  # Stop came in while the turn was being prepared (REV10-A6)
+                yield {"type": "cancelled", "message": i18n.t("Run cancelled")}
+                return
             runtime = ctx.runtime
             runtime.update(active_proc=None, cancel_requested=False, running=True, conversation_id=None,
                            prompt=prompt, status="Pensando…", text="", steps=[], checklist=[], questions=[],
@@ -85,11 +88,13 @@ class CliAgentAdapter:
                                     model or "", mode or state.get("mode") or "auto")
                 if cmd_script_unsafe(args):  # a .cmd launcher would run what the text says (MP84-05)
                     raise OSError  # the handler below tells the user it could not run
+                marked, mark = marked_environment(project_secrets.environment(folder))
+                launch, environment = system_limits.wrap(args, folder, self.engine_id, marked)
                 proc = await asyncio.create_subprocess_exec(
-                    *args, cwd=folder, env=project_secrets.environment(folder), stdin=asyncio.subprocess.DEVNULL,
+                    *launch, cwd=folder, env=environment, stdin=asyncio.subprocess.DEVNULL,
                     stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, **process_group_kwargs(),
                 )
-                ctx.set_active_process(proc, self.engine_id)
+                ctx.set_active_process(proc, self.engine_id, sweep=mark)
                 assert proc.stdout is not None
                 decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
                 while chunk := await asyncio.wait_for(proc.stdout.read(4096), limit):  # silence, not duration

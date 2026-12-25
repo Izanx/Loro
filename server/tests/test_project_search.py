@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from asgi_client import request
+from posix_only import needs_symlinks
 
 from loro_api import workspace
 from loro_api.config import ConfigManager
@@ -16,6 +17,7 @@ def paths(result: dict) -> list[str]:
     return sorted(f"{m['path']}:{m['line']}" for m in result["matches"])
 
 
+@needs_symlinks()
 class SearchTests(unittest.TestCase):
     def setUp(self) -> None:
         folder = tempfile.TemporaryDirectory()

@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -66,6 +67,8 @@ class ActivityService:
         self.delivering: set[str] = set()  # pending reports a task is trying to hand over right now
         self.team_talk: Any = None  # CAP-13: questions the team sent to the owner (team_talk.TeamTalk)
         self.team_board: Any = None  # the executors working in the background, live (team_board.TeamBoard)
+        # The row «N memories may be outdated» of the project that is open (the server wires it: it knows the session).
+        self.stale_memories: Callable[[], Awaitable[dict[str, Any] | None]] | None = None
         self._inbox_count: tuple[float, int] | None = None
         self._inbox_generation = 0
         self._inbox_count_lock = asyncio.Lock()  # SVR-15: one recount at a time, the rest reuse it
@@ -138,7 +141,11 @@ class ActivityService:
             # C-21: Git only for a copy whose files may have changed since they were last looked at.
             files = self.copies.known_pending(copy.id)
             if files is None:
-                _, files = await asyncio.to_thread(self.copies.pending, copy)
+                try:
+                    _, files = await asyncio.to_thread(self.copies.pending, copy)
+                except Exception:  # noqa: BLE001 - a copy with a broken Git must not take «Waiting for you» down (B13)
+                    logger.warning("The changes of a copy could not be read", exc_info=True)
+                    continue
             if files:
                 items.append({
                     "kind": "changes",
@@ -147,10 +154,20 @@ class ActivityService:
                     "conversation_id": copy.conversation_id or None,
                     "engine": copy.engine or None,
                 })
-        items.extend({"kind": "scheduled", "title": note["title"], "detail": note["detail"],
+        items.extend({"kind": "review" if note.get("kind") == "review" else "scheduled", "title": note["title"], "detail": note["detail"],
                       "conversation_id": note["conversation_id"], "engine": note["engine"],
-                      "run_id": f"scheduled:{note['id']}"} for note in await asyncio.to_thread(self.schedule_results.items))
+                      "run_id": f"scheduled:{note['id']}", "source": note.get("source") or "",
+                      "speech": note.get("speech") or "",
+                      # The engine check has no conversation: «Open» takes to the settings where its results are read.
+                      **({"target": "automation"} if note.get("kind") == "canary" else {})}
+                     for note in await asyncio.to_thread(self.schedule_results.items))
         items.extend(await asyncio.to_thread(self.undelivered_items))
+        if self.stale_memories is not None:
+            try:
+                if row := await self.stale_memories():
+                    items.append(row)
+            except Exception:  # noqa: BLE001 - a hint must not hide what waits for the owner
+                logger.exception("Could not look for outdated memories")
         if self.team_talk is not None:  # CAP-13: a question of the team only the owner can answer
             items.extend(await asyncio.to_thread(self.team_talk.owner_items))
         # The title is added here, so it comes in the language of whoever is asking.

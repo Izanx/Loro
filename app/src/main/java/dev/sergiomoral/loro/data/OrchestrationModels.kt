@@ -20,6 +20,8 @@ data class OrchestrationList(val orchestrations: List<OrchestrationItem> = empty
 @Serializable
 data class OrchestrationMessageMeta(
     val engine: String = "",
+    /** On the principal's answer: how the adversarial review of its change ended ("passed", "fixed"…); empty for none. */
+    @SerialName("review_state") val reviewState: String = "",
     @SerialName("executor_id") val executorId: String = "",
     val reason: String = "",
     @SerialName("selection_reason") val selectionReason: String = "",
@@ -183,6 +185,8 @@ data class BatchSummary(
 @Serializable
 data class OrchestrationEvent(
     val type: String = "",
+    /** On done: how the adversarial review of the change ended; empty when there was none. */
+    @SerialName("review_state") val reviewState: String = "",
     @SerialName("delegation_id") val delegationId: String = "",
     /** On done: tasks left working on their own. */
     val background: Int = 0,

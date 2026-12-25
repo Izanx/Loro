@@ -103,13 +103,13 @@ internal fun McpDiscoveryTab(
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         LoroSegmented(listOf("skills" to "Skills", "mcp" to "MCP servers"), kind, onKind)
-        DiscoverNote("Search MCP servers of the official registry. A server runs code on your computer: read its card first; nothing is installed without your confirmation.", GeminiBlue)
-        notice?.let { DiscoverNote(it, GeminiSuccess) }
+        PanelNote("Search MCP servers of the official registry. A server runs code on your computer: read its card first; nothing is installed without your confirmation.", GeminiBlue)
+        notice?.let { PanelNote(it, GeminiSuccess) }
         LoroTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Search MCP servers…") })
         LoroTextButton(onClick = ::search, style = LoroButtonStyle.Primary) { Text(if (busy) "Loading…" else "Search") }
-        error?.let { DiscoverNote(it, GeminiError) }
+        error?.let { PanelNote(it, GeminiError) }
         result?.let { found ->
-            if (found.items.isEmpty() && error == null) DiscoverNote("Nothing found.", GeminiBlue)
+            if (found.items.isEmpty() && error == null) PanelNote("Nothing found.", GeminiBlue)
             found.items.forEach { item ->
                 Panel {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -195,9 +195,9 @@ private fun McpCard(item: McpItem, detail: McpDetail?, error: String?, installer
                 androidx.compose.material3.Text(tr("Repository health"), style = MaterialTheme.typography.titleSmall, color = GeminiText)
                 val warnings = detail.facts.warnings
                 when {
-                    warnings == null -> DiscoverNote("GitHub did not give the repository data. Read the analysis below.", GeminiBlue)
-                    warnings.isEmpty() -> DiscoverNote("No warnings in the repository data. This is not a guarantee.", GeminiSuccess)
-                    else -> warnings.forEach { DiscoverNote(HEALTH_WARNINGS[it] ?: it, GeminiWarning) }
+                    warnings == null -> PanelNote("GitHub did not give the repository data. Read the analysis below.", GeminiBlue)
+                    warnings.isEmpty() -> PanelNote("No warnings in the repository data. This is not a guarantee.", GeminiSuccess)
+                    else -> warnings.forEach { PanelNote(HEALTH_WARNINGS[it] ?: it, GeminiWarning) }
                 }
             }
         }
@@ -205,7 +205,7 @@ private fun McpCard(item: McpItem, detail: McpDetail?, error: String?, installer
             androidx.compose.material3.Text(tr("What it would do on your computer"), style = MaterialTheme.typography.titleSmall, color = GeminiText)
             when {
                 detail != null -> McpAnalysisLines(detail)
-                error != null -> DiscoverNote(error, GeminiError)
+                error != null -> PanelNote(error, GeminiError)
                 else -> Text("Loading…")
             }
         }
@@ -299,7 +299,7 @@ private fun McpInstallForm(item: McpItem, detail: McpDetail, installer: McpInsta
                 style = MaterialTheme.typography.bodySmall, color = GeminiText, modifier = Modifier.weight(1f),
             )
         }
-        failure?.let { DiscoverNote(it, GeminiError) }
+        failure?.let { PanelNote(it, GeminiError) }
         LoroTextButton(
             onClick = {
                 busy = true; failure = null

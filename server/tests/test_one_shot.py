@@ -11,7 +11,7 @@ from unittest import mock
 from asgi_client import request
 
 from loro_api import i18n, one_shot
-from loro_api.config import ConfigManager
+from loro_api.config import ConfigManager, ServerConfig
 from loro_api.server import create_app
 
 SKIP = "--dangerously-skip-permissions"
@@ -123,10 +123,24 @@ class EngineModelTests(unittest.TestCase):
 
 
 class ReplyTests(unittest.TestCase):
+    def test_opencode_2_gets_only_the_options_it_has(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            program = Path(tmp) / "opencode"
+            program.write_text("#!/bin/sh\necho '--format --agent --model'\n", encoding="utf-8")
+            program.chmod(0o755)
+            with mock.patch.object(one_shot, "resolve_opencode_bin", lambda _cfg: str(program)):
+                command = one_shot.build_command(ServerConfig(), "opencode", "p/m#high", "x", Path(tmp))
+        assert command
+        self.assertNotIn("--dir", command.argv)
+        self.assertNotIn("--variant", command.argv)
+        self.assertEqual(command.argv[command.argv.index("--model") + 1], "p/m#high")
+
     def test_replies_of_each_engine(self) -> None:
         self.assertEqual(one_shot.parse_reply("claude", " {\"title\": \"a\"}\n"), ("{\"title\": \"a\"}", ""))
-        agy = "\n".join(json.dumps(e) for e in ({"type": "text", "content": "ho"}, {"type": "text", "content": "la"}))
-        self.assertEqual(one_shot.parse_reply("agy", agy), ("hola", ""))
+        # What Antigravity really wrote, recorded: an invented format hid that its answers were never read.
+        agy = (Path(__file__).parent / "canary" / "agy-answer.jsonl").read_text(encoding="utf-8")
+        self.assertEqual(one_shot.parse_reply("agy", agy), ("LORO0CANARY", ""))
+        self.assertEqual(one_shot.parse_reply("agy", agy.rsplit('{"event":"result"', 1)[0]), ("LORO0CANARY", ""))
         codex = json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": "hi"}})
         self.assertEqual(one_shot.parse_reply("codex", codex), ("hi", ""))
         opencode = json.dumps({"type": "text", "sessionID": "ses_1", "part": {"text": "yo"}})

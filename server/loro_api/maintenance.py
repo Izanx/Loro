@@ -59,6 +59,17 @@ def clean(category: str, data_dir: Path, temp_dir: Path, upload_prefix: str, kee
     return freed
 
 
+def prune_case_bank(bank: Any) -> int:
+    """The retention of the case bank: 300 cases and 180 days per project (with their refs), attempts 90 days and 2000 rows.
+    Returns the cases removed. Nothing to do (and nothing created) while the bank has never saved anything."""
+    return int(bank.prune())
+
+
+def prune_task_state(store: Any) -> int:
+    """Saved task states: 30 days, and 24 hours after the agent marked the task as finished. Returns how many went."""
+    return int(store.prune())
+
+
 def _engine_line(engine: dict[str, Any]) -> str:
     status = engine.get("status") or {}
     found = "installed" if status.get("installed") else "not found"

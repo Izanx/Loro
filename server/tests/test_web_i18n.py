@@ -10,7 +10,7 @@ WEB = Path(__file__).resolve().parents[1] / "loro_api/web"
 SAME = {
     "Loro", "MCP", "Loro Web", "Loro — Configuración", "Git", "Terminal", "Diffs", "Push", "Commit", "git status", "ls",
     "Live", "Loro Live", "API Token…", "/setup", "· Auto", "Tailscale", "mi-mac.tailnet.ts.net",
-    "https://loro.tudominio.com", "https://ntfy.sh/mi-tema", "~/Projects", "/Users/tu-usuario/Projects",
+    "https://loro.tudominio.com", "https://ntfy.sh/mi-tema", "pypi.org", "~/Projects", "/Users/tu-usuario/Projects",
     "/ruta/fullchain.pem", "/ruta/privkey.pem", "API_KEY", "Español", "English", "Álvaro (ES)", "DEBUG", "INFO",
     "WARNING", "ERROR", "1 MB", "2 MB", "5 MB", "10 MB", "Normal", "Ctrl", "Enter", "Shift",
 }
@@ -95,6 +95,16 @@ class ScriptTextTests(unittest.TestCase):
             if text and not _ICON.fullmatch(text) and not _CODE.search(text) and text not in SAME | {"Diff"}:
                 fixed.add(text)
         self.assertEqual(sorted(fixed), [])
+
+
+class NoSpanishInTheCode(unittest.TestCase):
+    def test_visible_texts_written_in_spanish_in_the_scripts_are_translated_from_english(self) -> None:
+        """REV10-B14: «Instala {}», «Desde {}»… went out in Spanish whatever the language; only accents were looked for."""
+        spanish = re.compile(r"[`'\"](?:Instala |Desde \$|Servidor \(|Skill creada|Se han |Usando \$|Cerrando |Guardando |"
+                             r"Cargando |Error al )")
+        found = [f"{path.name}: {line.strip()[:80]}" for path in sorted((WEB / "static").rglob("*.js")) if path.name != "i18n.js"  # the dictionary
+                 for line in path.read_text(encoding="utf-8").splitlines() if spanish.search(line)]
+        self.assertEqual(found, [])
 
 
 if __name__ == "__main__":

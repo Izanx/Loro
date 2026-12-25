@@ -127,6 +127,10 @@ class SubagentTracker:
         """How many subagents of the turn are still working."""
         return sum(1 for sub in self._subs.values() if sub["state"] == "running")
 
+    def running_roles(self) -> list[str]:
+        """What each subagent still working was asked to do, in launch order."""
+        return [str(sub["role"]) for sub in self._subs.values() if sub["state"] == "running"]
+
     def _event(self, sub_id: str) -> dict[str, Any]:
         self._sent[sub_id] = self.clock()
         self._dirty.discard(sub_id)

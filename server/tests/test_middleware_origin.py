@@ -51,6 +51,20 @@ def run(scope_type: str, path: str, *, client: str = "127.0.0.1", method: str = 
     return reached, status
 
 
+class HealthProbeTests(unittest.TestCase):
+    """The update waiter asks `/health` with no key, from this computer only (a packaged update never confirmed without it)."""
+
+    def test_local_get_health_needs_no_key(self) -> None:
+        self.assertTrue(run("http", "/health", headers={"host": "127.0.0.1:8765"})[0])
+
+    def test_health_from_elsewhere_or_with_a_foreign_host_still_needs_a_key(self) -> None:
+        self.assertEqual(run("http", "/health", client="192.168.1.20", headers={"host": "192.168.1.5:8765"})[1], 401)
+        self.assertEqual(run("http", "/health", headers={"host": "evil.example:8765"})[1], 401)
+
+    def test_only_get_health_is_open(self) -> None:
+        self.assertEqual(run("http", "/health", method="POST", headers={"host": "127.0.0.1:8765"})[1], 401)
+
+
 class SetupRouteTests(unittest.TestCase):
     def test_local_visit_with_loopback_host_is_allowed(self) -> None:
         for host in ("127.0.0.1:8765", "localhost:8765", "[::1]:8765", "127.0.0.1"):

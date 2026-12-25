@@ -97,7 +97,7 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
     activity_sources = {
         "chat": i18n.mark("Conversation turn"), "scheduled": i18n.mark("Scheduled task"),
         "relay": i18n.mark("Handed over to another agent"), "orchestrator-principal": i18n.mark("Orchestrator"),
-        "background": i18n.mark("Orchestration in the background"),
+        "background": i18n.mark("Orchestration in the background"), "review": i18n.mark("Automatic review"),
     }
     activity_states = {
         "running": i18n.mark("Running"), "finished": i18n.mark("Done"), "failed": i18n.mark("Failed"),
@@ -118,7 +118,9 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
         return {
             "id": run["id"], "kind": "turn", "source": kind, "label": i18n.t(source),
             "state": run["state"], "state_label": i18n.t(activity_states.get(run["state"], run["state"])),
-            "title": (titles or {}).get(orchestration_id(run)) or short_title(str(run["prompt"] or ""), i18n.t(source)),
+            # A review's request is Loro's own wording, not the owner's: its title is what it is.
+            "title": i18n.t(source) if kind == "review" else (
+                (titles or {}).get(orchestration_id(run)) or short_title(str(run["prompt"] or ""), i18n.t(source))),
             "project": activity_project(run["workdir"]),
             "engine": run["engine"], "had_effects": bool(run["had_effects"]),
             "at": run["started_at"], "ended_at": run["ended_at"],
@@ -209,7 +211,20 @@ def register(app: FastAPI, ctx: ServerContext) -> None:
     @app.get("/runs/interrupted")
     async def interrupted_runs() -> dict[str, Any]:
         """Turns the previous server process left unfinished and the user has not dismissed."""
-        return {"runs": await asyncio.to_thread(run_journal.interrupted)}
+        runs = await asyncio.to_thread(run_journal.interrupted)
+
+        def with_saved_next() -> list[dict[str, Any]]:
+            # «It saved where it was: …» (only while the switch is on and the task was not marked as finished).
+            if not cfg_mgr.config.automation.task_state:
+                return list(runs)
+            out = []
+            for run in runs:
+                state = ctx.task_state.load(str(run["engine"]), str(run["conversation_id"] or ""))
+                saved = str(state.get("next") or "") if state and not state.get("finished") else ""
+                out.append({**run, "saved_next": saved} if saved else run)
+            return out
+
+        return {"runs": await asyncio.to_thread(with_saved_next)}
 
     @app.post("/runs/{run_id}/acknowledge")
     async def acknowledge_run(run_id: str) -> dict[str, bool]:

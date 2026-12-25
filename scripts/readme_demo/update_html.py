@@ -29,7 +29,10 @@ GALLERY = [
     ("08-orchestrator.png", 1400, "El orquestador reparte el trabajo", "Un director divide el encargo entre ejecutores de distintos modelos, que trabajan a la vez; el diagrama muestra quién hizo qué"),
     ("09-knowledge.png", 1400, "Conocimiento compartido", "Memorias por proyecto y generales, y una propuesta de un agente esperando tu aprobación"),
     ("10-themes.png", 1400, "Tu aspecto", "La misma pantalla en tres temas de color distintos, con tipografías y estilos a elegir"),
-    ("11-pairing.png", 1000, "Emparejar el móvil con un QR", "El código lleva la dirección del ordenador y la clave de acceso: no hay que escribir nada"),
+    ("13-team.png", 1000, "Autómatas: un equipo de bots", "Cada puesto es un robot con su cara y su estado (en espera, te necesita, desactivado), su último parte, sus últimas actuaciones y lo que gastó hoy; arriba, las cifras del equipo"),
+    ("15-bot.png", 1000, "La ficha de un bot", "Su último parte entero, su consumo con los tokens de la semana, su historial y su contrato, sin abrir la conversación"),
+    ("14-proof.png", 1400, "El libro de pruebas", "Cuando el agente dice «pasan las 24 pruebas», la tarjeta enseña el comando de ese mismo turno que lo demuestra"),
+    ("11-pairing.png", 1000, "Emparejar el móvil con un QR", "El código lleva la dirección del ordenador y un código de un solo uso: no hay que escribir nada"),
 ]
 GRID = re.compile(r'      <div class="shots-grid">.*?\n      </div>\n\n(?=      <h2>Orquestador multi-motor)', re.S)
 KNOWLEDGE_GRID = re.compile(r'      <div class="shots-grid" style="grid-template-columns:repeat\(auto-fit,minmax\(260px,1fr\)\);margin-top:0\.8rem">.*?\n      </div>\n\n(?=      <h2>)', re.S)

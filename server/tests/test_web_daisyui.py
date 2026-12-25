@@ -22,7 +22,7 @@ SOURCES = sorted(
 # Botones de contenido (no controles de formulario): filas de lista propias, miniaturas y navegadores internos.
 BUTTON_CONTENT_HOOKS = (
     "repo-branch", "repo-changes__button", "repo-item__main", "repo-group__head", "repo-link", "repo-file__row",
-    "orch-live-person", "orch-live-chip", "image-thumb", "act-fold__head", "act-more",
+    "orch-live-person", "orch-live-chip", "image-thumb", "act-fold__head", "act-more", "lo-bot-tile",
 )
 FIELD_EXEMPT_IDS = ("prompt-input", "rp-console-input", "file-input", "live-cam-input")
 FORBIDDEN = ("lo-modal__button", "lo-modal__actions", "lo-icon-action", "class=\"rp-tab\"", "conv-menu__item")

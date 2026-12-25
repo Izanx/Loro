@@ -279,6 +279,8 @@
     @media (max-width: 767px) { .chat-tabs { display: none !important; } }
     .toolbar-extra { display: none !important; }
     .toolbar-more { display: inline-flex; }
+    /* On a narrow phone the orchestrator's button takes the place of «read aloud», which is also in «More options». */
+    @media (max-width: 479px) { #orch-config-btn:not(.hidden) ~ #tts-auto-btn { display: none; } }
     .toolbar-wide { display: none !important; }
     .composer-live { display: none !important; }
     @container chat (min-width: 680px) {
@@ -292,6 +294,11 @@
     @container chat (min-width: 540px) {
       .composer-live { display: inline-flex !important; }
     }
+    /* A long model name is cut with an ellipsis; it never covers the microphone or Send. */
+    .composer-controls { min-width: 0; }
+    .composer-primary { flex-shrink: 1; }
+    #composer-model-btn { min-width: 0; max-width: 100%; flex-shrink: 1; }
+    #composer-model-label { min-width: 0; }
     /* The dot before the effort is drawn here, so the stacked pill (below) can drop it and not start a line with «·». */
     #composer-effort-label:not(.hidden)::before { content: "· "; }
     /* On phone widths the model pill takes all the room left between «+» and the voice buttons. */
@@ -532,6 +539,12 @@
             <span class="material-symbols-outlined text-[16px] text-secondary shrink-0" aria-hidden="true">folder_data</span>
             <span id="top-workdir" class="min-w-0 font-code text-[11px] font-medium text-on-surface-variant truncate">…</span>
           </button>
+          <span id="automatic-review-tag" class="hidden badge badge-outline badge-sm gap-1 shrink-0" title="Loro started this conversation by itself to review a change">
+            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">search</span><span id="automatic-review-text">Automatic review</span>
+          </span>
+          <span id="in-copy-tag" class="hidden badge badge-outline badge-sm gap-1 shrink-0" title="This conversation works in a copy of the project apart: what it changes reaches the project when you apply it">
+            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">content_copy</span><span>Separate copy</span>
+          </span>
         </div>
 
         <div class="flex items-center gap-1.5 md:gap-2 shrink-0">
@@ -554,7 +567,7 @@
           </button>
 
           <span class="toolbar-extra self-center w-px h-5 mx-0.5 bg-outline-variant/60" role="separator" aria-hidden="true"></span>
-          <button type="button" id="orch-config-btn" data-orch-only onclick="openOrchestratorButton()" aria-label="Orchestrator Worktree" title="Orchestrator Worktree" class="btn btn-secondary btn-sm hidden relative gap-1.5 h-9">
+          <button type="button" id="orch-config-btn" data-orch-only data-no-icon onclick="openOrchestratorButton()" aria-label="Orchestrator Worktree" title="Orchestrator Worktree" class="btn btn-secondary btn-sm hidden relative gap-1.5 h-9">
             <span class="lo-orch-icon text-[18px]" aria-hidden="true"></span><span class="hidden lg:inline">Orchestrator</span>
             <!-- Suggestions and proposed profiles to review: on this button, not on a second icon next to it. -->
             <span id="orch-config-badge" class="badge badge-primary badge-xs hidden absolute -top-1 -right-1 text-on-primary flex justify-center"></span>
@@ -751,6 +764,10 @@
                   <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">bookmarks</span>
                   <span>Saved prompts</span>
                 </button>
+                <button type="button" role="menuitem" data-contract-menu onclick="closeAttachMenu(); LoroContract.open()" class="btn btn-ghost btn-sm flex items-center gap-2.5 text-left text-on-surface justify-start">
+                  <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">task_alt</span>
+                  <span>With a contract</span>
+                </button>
               </div>
 
               <button type="button" id="composer-model-btn" onclick="openModelModal()" aria-haspopup="dialog" title="Change model and effort" class="btn btn-sm inline-flex items-center gap-1.5 text-on-surface">
@@ -828,8 +845,8 @@
           <button type="button" role="tab" id="rp-tab-context" data-tab="context" onclick="switchRightTab('context')" class="tab gap-1" aria-label="Context" aria-selected="false">
             <span class="material-symbols-outlined" aria-hidden="true">info</span><span class="rp-tab-label">Context</span><span class="rp-tab-badge badge badge-accent badge-xs absolute -top-1 -right-1 hidden" aria-hidden="true"></span>
           </button>
-          <button type="button" role="tab" id="rp-tab-tasks" data-tab="tasks" onclick="switchRightTab('tasks')" class="tab gap-1" aria-label="Tasks" aria-selected="false">
-            <span class="material-symbols-outlined" aria-hidden="true">schedule</span><span class="rp-tab-label">Tasks</span><span class="rp-tab-badge badge badge-accent badge-xs absolute -top-1 -right-1 hidden" aria-hidden="true"></span>
+          <button type="button" role="tab" id="rp-tab-tasks" data-tab="tasks" onclick="switchRightTab('tasks')" class="tab gap-1" aria-label="Bots" aria-selected="false">
+            <span class="material-symbols-outlined" aria-hidden="true">diversity_3</span><span class="rp-tab-label">Bots</span><span class="rp-tab-badge badge badge-accent badge-xs absolute -top-1 -right-1 hidden" aria-hidden="true"></span>
           </button>
           <button type="button" role="tab" id="rp-tab-artifacts" data-tab="artifacts" onclick="switchRightTab('artifacts')" class="tab gap-1" aria-label="Artifacts" aria-selected="false">
             <span class="material-symbols-outlined" aria-hidden="true">auto_awesome_motion</span><span class="rp-tab-label">Artifacts</span><span class="rp-tab-badge badge badge-accent badge-xs absolute -top-1 -right-1 hidden" aria-hidden="true"></span>
@@ -1298,6 +1315,10 @@
         <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">search</span>
         <span class="font-body text-[14px] text-on-surface">Search this conversation</span>
       </button>
+      <button type="button" onclick="document.getElementById('mobile-actions-dialog').close(); toggleAutoTts();" class="btn btn-sm flex gap-3 text-left justify-start">
+        <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">volume_up</span>
+        <span class="font-body text-[14px] text-on-surface">Auto read aloud (TTS)</span>
+      </button>
       <button type="button" onclick="document.getElementById('mobile-actions-dialog').close(); openTool('usage');" class="btn btn-sm flex gap-3 text-left justify-start">
         <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">monitoring</span>
         <span class="font-body text-[14px] text-on-surface">Usage statistics</span>
@@ -1313,8 +1334,8 @@
         <span id="mobile-inbox-badge" class="badge badge-primary badge-sm hidden shrink-0 text-on-primary"></span>
       </button>
       <button type="button" onclick="document.getElementById('mobile-actions-dialog').close(); openTool('tasks');" class="btn btn-sm flex gap-3 text-left justify-start">
-        <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">schedule</span>
-        <span class="flex-1 font-body text-[14px] text-on-surface">Scheduled tasks</span>
+        <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">diversity_3</span>
+        <span class="flex-1 font-body text-[14px] text-on-surface">Bots</span>
       </button>
       <button type="button" onclick="document.getElementById('mobile-actions-dialog').close(); openTool('memory');" class="btn btn-sm flex gap-3 text-left justify-start">
         <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">psychology</span>
@@ -1361,9 +1382,16 @@
   <script src="/static/safe.js"></script>
   <script src="/static/rich-blocks.js"></script>
   <script src="/static/subagents.js"></script>
+  <script src="/static/loop-notice.js"></script>
+  <script src="/static/task-state.js"></script>
+  <script src="/static/cross-review.js"></script>
+  <script src="/static/proof-book.js"></script>
+  <script src="/static/task-contract.js"></script>
+  <script src="/static/corrections.js"></script>
   <script src="/static/review-steps.js"></script>
   <script src="/static/api.js"></script>
   <script src="/static/client-log.js"></script>
+  <script src="/static/model-names.js"></script>
   <script src="/static/ws.js"></script>
    <script src="/static/engine-icons.js"></script>
    <script src="/static/chat/01-preferences.js"></script>
@@ -1379,6 +1407,7 @@
    <script src="/static/chat/11-diffs-git.js"></script>
    <script src="/static/chat/12-console-folders-commands.js"></script>
 <script src="/static/dialog.js"></script>
+<script src="/static/button-icons.js"></script>
 <script src="/static/device-alert.js"></script>
 <script src="/static/tooltip.js"></script>
 <script src="/static/code-color.js"></script>
@@ -1509,6 +1538,8 @@
       state: (id) => activity.find(item => item.conversation_id === id)?.state || (conversationsList.find(c => c.id === id)?.running ? 'running' : ''),
       mark: (state) => statusMark(state),
       open: (id, engine) => openSearchResult(id, engine || ''),
+      engineMark: (id) => (window.LoroEngineIcons && LoroEngineIcons[id]) || '',
+      engineName: (id) => enginesList.find(e => e.id === id)?.name || id,
     });
     A.bind('split-chat', () => { if (LoroChatSplit.available()) LoroChatSplit.toggle(document.getElementById('split-btn')); });
     A.bind('next-chat', () => LoroTabs.step(1));
@@ -1545,6 +1576,8 @@
     ]) document.querySelectorAll(selector).forEach((el) => { el.dataset.action = id; });
   })();
 </script>
+<script src="/static/model-compare.js"></script>
+<script src="/static/team-avatars.js"></script>
 <script src="/static/schedules.js"></script>
 <script src="/static/terminal-view.js"></script>
 <script src="/static/terminal-screen.js"></script>
@@ -1585,6 +1618,7 @@
 <script src="/static/pull-request.js"></script>
 <script src="/static/checkpoints.js"></script>
 <script src="/static/chat-states.js"></script>
+<script src="/static/tab-status.js"></script>
 <script src="/static/repository.js"></script>
 <script src="/static/terminal-workspace.js"></script>
 </body>

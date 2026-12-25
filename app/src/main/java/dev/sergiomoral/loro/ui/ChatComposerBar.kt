@@ -1,5 +1,6 @@
 package dev.sergiomoral.loro.ui
 
+import dev.sergiomoral.loro.util.ModelNames
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -171,6 +172,7 @@ internal fun ChatComposerBar(
                     }
 
                     ComposerVoiceButtons(
+                        ui = ui,
                         dictationLook = dictationLook,
                         hasContent = inputText.isNotBlank() || hasAttachments,
                         isStreaming = isStreaming,
@@ -240,11 +242,9 @@ internal fun RowScope.ModelModePill(
             // the quota of the whole team.
             val shortModel = if (orchestrating) {
                 orchestratorProfile?.principal?.let { principal ->
-                    engineName(principal.engine) + if (principal.model.isBlank()) "" else " ${principal.model}"
+                    engineName(principal.engine) + if (principal.model.isBlank()) "" else " ${ModelNames.current(principal.model)}"
                 } ?: "Set up orchestrator"
             } else activeModelDisplay
-                .removePrefix("Gemini 4 ")
-                .let { if (it.startsWith("Claude Code")) it else it.removePrefix("Claude ") }
             val modeLabel = when (activeMode) {
                 "plan" -> "Plan"
                 "accept-edits" -> "Edits"
@@ -274,6 +274,7 @@ internal fun RowScope.ModelModePill(
 
 @Composable
 internal fun ComposerVoiceButtons(
+    ui: MainScreenUi,
     dictationLook: Boolean,
     hasContent: Boolean,
     isStreaming: Boolean,
@@ -336,6 +337,7 @@ internal fun ComposerVoiceButtons(
                 }
                 1 -> FilledIconButton(
                     onClick = {
+                        ui.autoFollowState.value = true  // what the user sends is seen, wherever the reading was
                         viewModel.sendCurrentMessage()
                         focusManager.clearFocus()  // sent: the keyboard folds
                         keyboard?.hide()

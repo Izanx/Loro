@@ -113,7 +113,7 @@
   const pauseSeconds = () => {
     // Read here, not from LoroVoiceInput: that script is loaded after this one.
     const saved = parseFloat(localStorage.getItem('loro_pause_seconds'));
-    return Math.min(PAUSE_MAX, Math.max(PAUSE_MIN, Number.isFinite(saved) ? saved : 1.5));
+    return Math.min(PAUSE_MAX, Math.max(PAUSE_MIN, Number.isFinite(saved) ? saved : 4));  // the same default as voice-input.js and the app
   };
   const showPause = () => {
     const seconds = pauseSeconds();

@@ -8,6 +8,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from posix_only import needs_symlinks
+
 from loro_api import protected_paths, worktree_include, worktrees
 
 
@@ -16,6 +18,7 @@ def git(cwd: Path, *args: str) -> str:
                           check=True, capture_output=True, text=True).stdout
 
 
+@needs_symlinks()
 class IncludeLinkTests(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()

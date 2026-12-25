@@ -43,6 +43,22 @@ internal fun CheckpointsDialog(workspace: LoroApiClient.Workspace, conversationI
             .onSuccess { found = it }.onFailure { message = it.message.orEmpty() }
     }
     LaunchedEffect(conversationId) { load() }
+    val askWhy = dev.sergiomoral.loro.ui.LocalAskWhy.current
+    var whyFor by remember { mutableStateOf<Int?>(null) }
+    fun restore(index: Int, reason: String) {
+        scope.launch {
+            catchingNonCancellation { workspace.restoreCheckpoint(conversationId, index, reason) }
+                .onSuccess { message = "" }.onFailure { message = it.message.orEmpty() }
+            load()
+        }
+    }
+    whyFor?.let { index ->
+        // Closing «Why?» goes back anyway, without a reason: the owner already confirmed it.
+        dev.sergiomoral.loro.ui.WhyDialog("Why go back?", "Go back", onDismiss = { whyFor = null; restore(index, "") }) { reason ->
+            whyFor = null
+            restore(index, reason)
+        }
+    }
     LoroAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Checkpoints") },
@@ -83,11 +99,7 @@ internal fun CheckpointsDialog(workspace: LoroApiClient.Workspace, conversationI
             confirmButton = {
                 LoroTextButton(style = LoroButtonStyle.Danger, onClick = {
                     pending = null
-                    scope.launch {
-                        catchingNonCancellation { workspace.restoreCheckpoint(conversationId, index) }
-                            .onSuccess { message = ""; }.onFailure { message = it.message.orEmpty() }
-                        load()
-                    }
+                    if (askWhy()) whyFor = index else restore(index, "")  // «Why?» first when learning from corrections is on
                 }) { Text("Go back") }
             },
             dismissButton = { LoroTextButton(onClick = { pending = null }) { Text("Cancel") } },

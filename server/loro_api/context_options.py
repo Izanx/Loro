@@ -13,7 +13,7 @@ TOOL_LEVELS = ("all", "read", "none")  # every Loro tool / only the ones that re
 # What the "read" level takes away: tools that write, run commands or hand over files.
 WRITING_TOOLS = (
     "loro_propose_memory", "loro_propose_skill", "loro_propose_orchestrator_profile",
-    "loro_send_file", "loro_git", "loro_project_action",
+    "loro_send_file", "loro_git", "loro_project_action", "loro_save_state",
 )
 
 

@@ -57,6 +57,14 @@ class ActivityHistoryTests(unittest.TestCase):
         self.assertEqual((nightly["state"], nightly["open_engine"], nightly["open_conversation"]), ("failed", "codex", "c2"))
         self.assertEqual((login["title"], login["project"]), ("Fix the login", self.project.name))
 
+    def test_an_automatic_review_is_named_as_such_not_by_its_request(self) -> None:
+        review = self.journal.start(engine="codex", conversation_id="r1", workdir=str(self.project),
+                                    prompt="A change was just made in this project. Review ONLY these files…", kind="review")
+        self.journal.finish(review, "finished")
+        (item,) = self.get("/activity")["items"]
+        self.assertEqual((item["source"], item["label"], item["title"]), ("review", "Revisión automática", "Revisión automática"))
+        self.assertEqual((item["open_engine"], item["open_conversation"]), ("codex", "r1"))
+
     def test_an_internal_prompt_never_becomes_the_title(self) -> None:
         self.journal.start(engine="claude", conversation_id="c1", workdir=None,
                            prompt="[Informes de 1 encargos en paralelo — ronda 1 de 3]\nlargo texto interno")
