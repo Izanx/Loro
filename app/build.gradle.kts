@@ -85,7 +85,7 @@ android {
 dependencies {
     // An older Fragment (1.0.0) comes in through another library and fails the release lint check
     // (InvalidFragmentVersionForActivityResult); the app itself has no fragments.
-    implementation("androidx.fragment:fragment:1.8.5")
+    implementation("androidx.fragment:fragment:1.9.2")
     testImplementation("junit:junit:4.13.2")
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
