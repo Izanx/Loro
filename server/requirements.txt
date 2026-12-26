@@ -1,22 +1,22 @@
-fastapi>=0.115.6
-uvicorn[standard]>=0.32.0
-python-dotenv>=1.2.2
-python-multipart>=0.0.31
-psutil>=6.0.0
-edge-tts>=7.0.0
-packaging>=24.2
+fastapi>=0.162.5
+uvicorn[standard]>=0.54.0
+python-dotenv>=1.2.4
+python-multipart>=0.0.32
+psutil>=7.2.2
+edge-tts>=7.4.2
+packaging>=26.4
 # Pinned: 2.x dropped the phonemizer the local voices need. Source installs only: loro.spec excludes them
 # from the app bundle (GPL-3 eSpeak NG inside); the packaged app downloads them on demand (49b).
 # 1.13.8 has no wheels for Python 3.15: there Loro installs without local voices instead of failing to compile them.
-sherpa-onnx==1.13.8; python_version < "3.15"
-sherpa-onnx-core==1.13.8; python_version < "3.15"
+sherpa-onnx==2.0.4; python_version < "3.15"
+sherpa-onnx-core==2.0.4; python_version < "3.15"
 pystray>=0.19.5
 pillow>=13.0.0
-qrcode>=8.0
+qrcode>=8.3.1
 # From 49 on there are no wheels for Intel Macs, and compiling it needs Rust.
 cryptography>=51.0.1; sys_platform != "darwin" or platform_machine != "x86_64"
 cryptography>=48.0.1,<49; sys_platform == "darwin" and platform_machine == "x86_64"
 # Windows has no system time-zone database: `zoneinfo` (quota reset times in the user's zone) needs this package there.
-tzdata>=2024.1; sys_platform == "win32"
+tzdata>=2026.6; sys_platform == "win32"
 # Windows consoles: ConPTY (Windows 10 1809 and later), so they have tabs, Ctrl+C and resizing like on macOS (MIT).
-pywinpty>=2.0.14; sys_platform == "win32"
+pywinpty>=3.1.2; sys_platform == "win32"
